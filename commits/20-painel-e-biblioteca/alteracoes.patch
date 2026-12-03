@@ -1,0 +1,2924 @@
+From 6c953c1fb846cc7bf3c3dcf6b665dd585f9b5d29 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Tiago=20Martins=20=28Simula=C3=A7=C3=A3o=29?=
+ <tiago.martins@example.invalid>
+Date: Wed, 18 Nov 2026 16:40:00 +0000
+Subject: [PATCH] Apresentar a biblioteca, o progresso e os certificados
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Reunir os cursos inscritos, o avanço guardado e as credenciais do aluno. O painel dá acesso à aprendizagem, enquanto a biblioteca permite reorganizar os cursos visíveis.
+---
+ .../CourseCompletion/CourseCompletion.css     |   39 +
+ .../CourseCompletion/CourseCompletion.jsx     |   63 +
+ .../CourseProgressChart.css                   |   89 ++
+ .../CourseProgressChart.jsx                   |   67 +
+ .../components/CourseProgressChart/index.js   |    1 +
+ .../CertificateViewPage.css                   |  106 ++
+ .../CertificateViewPage.jsx                   |  104 ++
+ .../src/pages/CertificateViewPage/index.js    |    3 +
+ .../src/pages/DashboardPage/DashboardPage.css |  369 ++++++
+ .../src/pages/DashboardPage/DashboardPage.jsx |  310 +++++
+ frontend/src/pages/DashboardPage/index.js     |    3 +
+ .../src/pages/LibraryPage/LibraryPage.css     | 1144 +++++++++++++++++
+ .../src/pages/LibraryPage/LibraryPage.jsx     |  498 +++++++
+ frontend/src/pages/LibraryPage/index.js       |    3 +
+ 14 files changed, 2799 insertions(+)
+ create mode 100644 frontend/src/components/CourseCompletion/CourseCompletion.css
+ create mode 100644 frontend/src/components/CourseCompletion/CourseCompletion.jsx
+ create mode 100644 frontend/src/components/CourseProgressChart/CourseProgressChart.css
+ create mode 100644 frontend/src/components/CourseProgressChart/CourseProgressChart.jsx
+ create mode 100644 frontend/src/components/CourseProgressChart/index.js
+ create mode 100644 frontend/src/pages/CertificateViewPage/CertificateViewPage.css
+ create mode 100644 frontend/src/pages/CertificateViewPage/CertificateViewPage.jsx
+ create mode 100644 frontend/src/pages/CertificateViewPage/index.js
+ create mode 100644 frontend/src/pages/DashboardPage/DashboardPage.css
+ create mode 100644 frontend/src/pages/DashboardPage/DashboardPage.jsx
+ create mode 100644 frontend/src/pages/DashboardPage/index.js
+ create mode 100644 frontend/src/pages/LibraryPage/LibraryPage.css
+ create mode 100644 frontend/src/pages/LibraryPage/LibraryPage.jsx
+ create mode 100644 frontend/src/pages/LibraryPage/index.js
+
+diff --git a/frontend/src/components/CourseCompletion/CourseCompletion.css b/frontend/src/components/CourseCompletion/CourseCompletion.css
+new file mode 100644
+index 0000000000000000000000000000000000000000..b841358f2f86624a15694aff5e209faf3064b4ef
+--- /dev/null
++++ b/frontend/src/components/CourseCompletion/CourseCompletion.css
+@@ -0,0 +1,39 @@
++@layer components {
++  .course-completion {
++    display: flex;
++    align-items: center;
++    flex-wrap: wrap;
++    gap: 1rem;
++    padding: 1.25rem;
++    margin: 1rem;
++    border: 1px solid var(--border-color);
++    border-radius: 1rem;
++    background: var(--bg-secondary);
++    color: var(--text-primary);
++  }
++  .course-completion > svg {
++    width: 2rem;
++    height: 2rem;
++    color: #6366f1;
++    flex-shrink: 0;
++  }
++  .course-completion > div {
++    flex: 1 1 15rem;
++  }
++  .course-completion h2 {
++    font-size: 1.125rem;
++    font-weight: 600;
++  }
++  .course-completion p {
++    margin-top: 0.5rem;
++    font-size: 0.875rem;
++    line-height: 1.5;
++  }
++  .course-completion__link {
++    padding: 0.75rem 1rem;
++    border-radius: 0.75rem;
++    background: #4f46e5;
++    color: white;
++    font-weight: 600;
++  }
++}
+diff --git a/frontend/src/components/CourseCompletion/CourseCompletion.jsx b/frontend/src/components/CourseCompletion/CourseCompletion.jsx
+new file mode 100644
+index 0000000000000000000000000000000000000000..3fc4ed031c48fc3c59cd8bad03afc8164d128520
+--- /dev/null
++++ b/frontend/src/components/CourseCompletion/CourseCompletion.jsx
+@@ -0,0 +1,63 @@
++import { useState, useRef } from 'react';
++import { Link, useNavigate } from 'react-router-dom';
++import { LuAward } from 'react-icons/lu';
++import { api } from '../../services/api';
++import { Botao } from '../Button';
++import './CourseCompletion.css';
++
++export default function CursoConclusao({ idCurso: cursoId, certificate: certificado }) {
++  const [busy, definirBusy] = useState(false);
++  const [erro, definirErro] = useState('');
++  const submitting = useRef(false);
++  const navigate = useNavigate();
++
++  async function abrirCertificado() {
++    if (submitting.current) return;
++    submitting.current = true;
++    definirBusy(true);
++    definirErro('');
++    try {
++      const { data: dados } = await api.post(`/certificados/gerar/${encodeURIComponent(cursoId)}`);
++      if (!dados.certificate?.id) throw new Error('Não foi possível obter o certificado.');
++      navigate(`/certificados/verificar/${encodeURIComponent(dados.certificate.id)}`);
++    } catch (erro2) {
++      definirErro(erro2.message || 'Não foi possível obter o certificado. Tente novamente.');
++    } finally {
++      submitting.current = false;
++      definirBusy(false);
++    }
++  }
++
++  return (
++    <section
++      className="course-completion"
++      aria-label="Curso concluído"
++    >
++      <LuAward aria-hidden="true" />
++      <div>
++        <h2>Parabéns, concluiu o curso!</h2>
++        <p>
++          Consulte o seu certificado na página de verificação, onde também pode imprimi-lo ou
++          guardá-lo em PDF.
++        </p>
++        {erro && <p role="alert">{erro}</p>}
++      </div>
++      {certificado?.id ? (
++        <Link
++          className="course-completion__link"
++          to={`/certificados/verificar/${encodeURIComponent(certificado.id)}`}
++        >
++          Ver certificado
++        </Link>
++      ) : (
++        <Botao
++          isLoading={busy}
++          disabled={busy}
++          onClick={abrirCertificado}
++        >
++          Ver certificado
++        </Botao>
++      )}
++    </section>
++  );
++}
+diff --git a/frontend/src/components/CourseProgressChart/CourseProgressChart.css b/frontend/src/components/CourseProgressChart/CourseProgressChart.css
+new file mode 100644
+index 0000000000000000000000000000000000000000..c4bab320f2a3f43193b8651aa03358ce7b3eb2fb
+--- /dev/null
++++ b/frontend/src/components/CourseProgressChart/CourseProgressChart.css
+@@ -0,0 +1,89 @@
++@layer components {
++  .course-status-chart {
++    min-width: 0;
++    padding: 24px;
++    border: 1px solid var(--border-color);
++    border-radius: 10px;
++    background: var(--bg-card);
++    color: var(--text-primary);
++    font-variant-numeric: tabular-nums;
++  }
++  .course-status-chart__header {
++    display: flex;
++    align-items: center;
++    justify-content: space-between;
++    flex-wrap: wrap;
++    gap: 16px;
++    margin-bottom: 26px;
++  }
++  .course-status-chart h2 {
++    margin: 0 0 6px;
++    font-size: 16px;
++    font-weight: 600;
++  }
++  .course-status-chart p {
++    margin: 0;
++    font-size: 13px;
++    color: var(--text-secondary);
++  }
++  .course-status-chart .course-status-chart__total {
++    display: flex;
++    align-items: baseline;
++    gap: 8px;
++  }
++  .course-status-chart__total strong {
++    font-size: 24px;
++    font-weight: 600;
++    line-height: 1;
++    color: var(--text-primary);
++  }
++  .course-status-chart__rows {
++    display: grid;
++    gap: 18px;
++    margin: 0;
++    padding: 0;
++    list-style: none;
++  }
++  .course-status-chart__row {
++    display: grid;
++    grid-template-columns: 100px minmax(0, 1fr) 28px 40px;
++    align-items: center;
++    gap: 16px;
++    font-size: 13px;
++  }
++  .course-status-chart__name {
++    color: var(--text-secondary);
++  }
++  .course-status-chart__track {
++    height: 7px;
++    overflow: hidden;
++    border-radius: 3px;
++    background: var(--border-color);
++  }
++  .course-status-chart__track > span {
++    display: block;
++    height: 100%;
++    border-radius: inherit;
++  }
++  .course-status-chart__count,
++  .course-status-chart__percentage {
++    text-align: right;
++  }
++  .course-status-chart__count {
++    font-weight: 600;
++  }
++  .course-status-chart__percentage {
++    font-size: 12px;
++    color: var(--text-secondary);
++  }
++  .course-status-chart__empty {
++    padding-block: 20px;
++  }
++  @media (max-width: 480px) {
++    .course-status-chart__row {
++      grid-template-columns: 88px minmax(0, 1fr) 20px 34px;
++      gap: 10px;
++      font-size: 12px;
++    }
++  }
++}
+diff --git a/frontend/src/components/CourseProgressChart/CourseProgressChart.jsx b/frontend/src/components/CourseProgressChart/CourseProgressChart.jsx
+new file mode 100644
+index 0000000000000000000000000000000000000000..1ac993d2f75e256209f63559ff54c68019e80b9b
+--- /dev/null
++++ b/frontend/src/components/CourseProgressChart/CourseProgressChart.jsx
+@@ -0,0 +1,67 @@
++import './CourseProgressChart.css';
++
++const estados = [
++  { valor: 'APPROVED', nome: 'Aprovados', cor: '#2563eb' },
++  { valor: 'PENDING', nome: 'Em revisão', cor: '#d97706' },
++  { valor: 'DRAFT', nome: 'Rascunhos', cor: '#737373' },
++  { valor: 'REJECTED', nome: 'Rejeitados', cor: '#dc2626' },
++];
++
++export default function CursoEstadoGrafico({ courses: cursos = [] }) {
++  const total = cursos.length;
++  const contagens = cursos.reduce((resultado, curso) => {
++    const estado = curso.estadoAprovacao || 'APPROVED';
++
++    resultado[estado] = (resultado[estado] || 0) + 1;
++
++    return resultado;
++  }, {});
++
++  return (
++    <section
++      className="course-status-chart"
++      aria-labelledby="course-status-heading"
++    >
++      <header className="course-status-chart__header">
++        <div>
++          <h2 id="course-status-heading">Estado dos cursos</h2>
++          <p>Publicação e revisão dos cursos da plataforma.</p>
++        </div>
++        <p className="course-status-chart__total">
++          <strong>{total}</strong>
++          <span>{total === 1 ? 'curso registado' : 'cursos registados'}</span>
++        </p>
++      </header>
++      {total ? (
++        <ul
++          className="course-status-chart__rows"
++          aria-label="Distribuição por estado"
++        >
++          {estados.map(({ valor, nome, cor }) => {
++            const quantidade = contagens[valor] || 0;
++            const percentagem = (quantidade / total) * 100;
++
++            return (
++              <li
++                key={valor}
++                className="course-status-chart__row"
++              >
++                <span className="course-status-chart__name">{nome}</span>
++                <span
++                  className="course-status-chart__track"
++                  aria-hidden="true"
++                >
++                  <span style={{ width: `${percentagem}%`, backgroundColor: cor }} />
++                </span>
++                <strong className="course-status-chart__count">{quantidade}</strong>
++                <span className="course-status-chart__percentage">{Math.round(percentagem)}%</span>
++              </li>
++            );
++          })}
++        </ul>
++      ) : (
++        <p className="course-status-chart__empty">Ainda não existem cursos registados.</p>
++      )}
++    </section>
++  );
++}
+diff --git a/frontend/src/components/CourseProgressChart/index.js b/frontend/src/components/CourseProgressChart/index.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..22b8de6a09c8ae5222311cc7d35e5c8effa0113b
+--- /dev/null
++++ b/frontend/src/components/CourseProgressChart/index.js
+@@ -0,0 +1 @@
++export { default } from './CourseProgressChart';
+diff --git a/frontend/src/pages/CertificateViewPage/CertificateViewPage.css b/frontend/src/pages/CertificateViewPage/CertificateViewPage.css
+new file mode 100644
+index 0000000000000000000000000000000000000000..12034f53e52b113bf361b67fabe9a074379d5811
+--- /dev/null
++++ b/frontend/src/pages/CertificateViewPage/CertificateViewPage.css
+@@ -0,0 +1,106 @@
++@layer pages {
++  .certificate-page {
++    width: min(56rem, calc(100% - 2rem));
++    margin: 0 auto;
++    padding: clamp(1.25rem, 4vw, 3rem) 0 4rem;
++  }
++
++  .certificate-toolbar {
++    display: flex;
++    flex-wrap: wrap;
++    align-items: center;
++    justify-content: space-between;
++    gap: 0.75rem;
++    margin-bottom: 1.25rem;
++  }
++
++  .certificate-toolbar svg {
++    width: 1rem;
++    height: 1rem;
++  }
++
++  .certificate-document,
++  .certificate-unavailable {
++    position: relative;
++    padding: clamp(1.5rem, 6vw, 4rem);
++    border: 1px solid #cbd8ec;
++    border-radius: 1rem;
++    background: #fff;
++    color: #172338;
++    text-align: center;
++    overflow-wrap: anywhere;
++  }
++
++  .certificate-document::before {
++    position: absolute;
++    inset: 0 0 auto;
++    width: 3rem;
++    height: 3px;
++    margin-inline: auto;
++    border-radius: 2px;
++    background: #0063ee;
++    content: '';
++  }
++
++  .certificate-document img {
++    display: block;
++    margin: 0 auto 1.75rem;
++  }
++
++  .certificate-document h1,
++  .certificate-unavailable h1 {
++    margin: 0 0 1.75rem;
++    font-weight: 700;
++    font-size: clamp(1.65rem, 4.5vw, 2.5rem);
++    letter-spacing: -0.035em;
++    line-height: 1.15;
++  }
++
++  .certificate-document p,
++  .certificate-unavailable p {
++    margin: 0;
++    color: #43526b;
++  }
++
++  .certificate-document .certificate-name {
++    margin: 0.35rem 0 1.25rem;
++    font-weight: 700;
++    font-size: clamp(2rem, 5vw, 3.25rem);
++    line-height: 1.1;
++    color: #172338;
++  }
++
++  .certificate-document h2 {
++    margin: 0.5rem 0 2.5rem;
++    font-weight: 700;
++    font-size: clamp(1.25rem, 3vw, 1.85rem);
++    line-height: 1.2;
++  }
++
++  .certificate-document dl {
++    display: flex;
++    flex-wrap: wrap;
++    justify-content: space-between;
++    gap: 1rem;
++    margin: 0;
++    padding-top: 1.25rem;
++    border-top: 1px solid #d9e2ef;
++    text-align: start;
++  }
++
++  .certificate-document dt {
++    margin-bottom: 0.25rem;
++    color: #43526b;
++    font-size: 0.82rem;
++    font-weight: 600;
++  }
++
++  .certificate-document dd {
++    margin: 0;
++    font-size: 0.95rem;
++  }
++
++  .certificate-error {
++    color: #a91a1a;
++  }
++}
+diff --git a/frontend/src/pages/CertificateViewPage/CertificateViewPage.jsx b/frontend/src/pages/CertificateViewPage/CertificateViewPage.jsx
+new file mode 100644
+index 0000000000000000000000000000000000000000..c4b4eed147511a4754eb92459f31e2d80c5f0f54
+--- /dev/null
++++ b/frontend/src/pages/CertificateViewPage/CertificateViewPage.jsx
+@@ -0,0 +1,104 @@
++import './CertificateViewPage.css';
++import { useEffect, useState } from 'react';
++import { Link, useParams } from 'react-router-dom';
++import { LuArrowLeft as ArrowLeft, LuDownload as Download } from 'react-icons/lu';
++import { Botao } from '../../components/Button';
++import { EsqueletoPagina } from '../../components/Skeleton';
++import { SEO } from '../../components/SEO';
++import { api } from '../../services/api';
++
++export const CertificadoVistaPagina = () => {
++  const { id } = useParams();
++  const [certificado, definirCertificado] = useState(null);
++  const [carregamento, definirCarregamento] = useState(true);
++  const [aDescarregar, definirADescarregar] = useState(false);
++  const [erroPdf, definirErroPdf] = useState('');
++
++  useEffect(() => {
++    const abortador = new AbortController();
++    definirCarregamento(true);
++    definirErroPdf('');
++    api.get(`/certificados/verificar/${encodeURIComponent(id)}`, { signal: abortador.signal })
++      .then(({ data }) => definirCertificado(data))
++      .catch(() => {
++        if (!abortador.signal.aborted) definirCertificado(null);
++      })
++      .finally(() => {
++        if (!abortador.signal.aborted) definirCarregamento(false);
++      });
++    return () => abortador.abort();
++  }, [id]);
++
++  const descarregarPdf = async () => {
++    definirADescarregar(true);
++    definirErroPdf('');
++    try {
++      const { data } = await api.get(`/certificados/pdf/${encodeURIComponent(id)}`, {
++        responseType: 'blob',
++      });
++      const url = URL.createObjectURL(data);
++      const ancora = document.createElement('a');
++      ancora.href = url;
++      ancora.download = 'certificado-nexo.pdf';
++      document.body.append(ancora);
++      ancora.click();
++      ancora.remove();
++      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
++    } catch {
++      definirErroPdf('Não foi possível descarregar o certificado. Tenta novamente.');
++    } finally {
++      definirADescarregar(false);
++    }
++  };
++
++  if (carregamento) return <EsqueletoPagina label="A carregar certificado" />;
++
++  return (
++    <div className="certificate-page">
++      <SEO title="Certificado de conclusão | NEXO" description="Consulta o certificado na tua conta NEXO." />
++      <div className="certificate-toolbar">
++        <Botao as={Link} to="/biblioteca" variant="secondary" leftIcon={<ArrowLeft />}>Voltar aos meus cursos</Botao>
++        {certificado && (
++          <Botao type="button" onClick={descarregarPdf} disabled={aDescarregar} leftIcon={<Download />}>
++            {aDescarregar ? 'A descarregar…' : 'Descarregar PDF'}
++          </Botao>
++        )}
++      </div>
++      {erroPdf && <p className="certificate-error" role="alert">{erroPdf}</p>}
++      {certificado ? (
++        <article className="certificate-document">
++          <img src="/nexo_wordmark.svg" alt="NEXO" width="100" height="22" />
++          <h1>Certificado de conclusão</h1>
++          <p>A NEXO certifica que</p>
++          <p className="certificate-name">{certificado.nomeDestinatario}</p>
++          <p>concluiu com aproveitamento o curso</p>
++          <h2>{certificado.tituloCurso}</h2>
++          <dl>
++            <div>
++              <dt>Data de emissão</dt>
++              <dd>
++                <time dateTime={certificado.emitidoEm}>
++                  {new Intl.DateTimeFormat('pt-PT', {
++                    dateStyle: 'long',
++                    timeZone: 'Europe/Lisbon',
++                  }).format(new Date(certificado.emitidoEm))}
++                </time>
++              </dd>
++            </div>
++            <div>
++              <dt>Código da credencial</dt>
++              <dd>{certificado.idCredencial}</dd>
++            </div>
++          </dl>
++        </article>
++      ) : (
++        <div className="certificate-unavailable">
++          <h1>Certificado indisponível</h1>
++          <p>Os certificados emitidos para a tua conta estão disponíveis nos respetivos cursos.</p>
++        </div>
++      )}
++    </div>
++  );
++};
++
++export default CertificadoVistaPagina;
+diff --git a/frontend/src/pages/CertificateViewPage/index.js b/frontend/src/pages/CertificateViewPage/index.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..f05892e2b1cf8502a0c450e36349bafe11e769e6
+--- /dev/null
++++ b/frontend/src/pages/CertificateViewPage/index.js
+@@ -0,0 +1,3 @@
++export { default } from './CertificateViewPage.jsx';
++
++export * from './CertificateViewPage.jsx';
+diff --git a/frontend/src/pages/DashboardPage/DashboardPage.css b/frontend/src/pages/DashboardPage/DashboardPage.css
+new file mode 100644
+index 0000000000000000000000000000000000000000..2dc7b4b43aa49991be9d1ee15489978a228ce2b7
+--- /dev/null
++++ b/frontend/src/pages/DashboardPage/DashboardPage.css
+@@ -0,0 +1,369 @@
++@layer pages {
++  .learning-dashboard {
++    --painel-tinta: #1c1c1c;
++    --painel-texto: #535353;
++    --painel-linha: #e2e2e2;
++    --painel-fundo: #f5f5f5;
++    --interface-azul: var(--painel-tinta);
++    --interface-hover: #000;
++    --interface-selecao: #ededed;
++    --interface-destaque: var(--painel-tinta);
++    --interface-linha: var(--painel-linha);
++    display: grid;
++    gap: clamp(1.7rem, 3.8vw, 2.8rem);
++    max-width: 76rem;
++    margin-inline: auto;
++    padding-block: clamp(0.7rem, 2vw, 1.65rem) 2rem;
++    color: var(--painel-tinta);
++  }
++
++  .learning-dashboard :where(h1, h2, h3, p, dl, dd, ul) {
++    margin: 0;
++  }
++
++  .learning-dashboard :where(a, button):focus-visible {
++    outline: 2px solid var(--painel-tinta);
++    outline-offset: 3px;
++  }
++
++  .learning-dashboard :where(svg) {
++    flex-shrink: 0;
++    width: 1.05rem;
++    height: 1.05rem;
++  }
++
++  .learning-dashboard__welcome,
++  .learning-dashboard__heading {
++    display: flex;
++    flex-wrap: wrap;
++    align-items: center;
++    justify-content: space-between;
++    gap: 0.75rem 1rem;
++  }
++
++  .learning-dashboard__welcome h1 {
++    font-size: clamp(2.15rem, 4vw, 3.7rem);
++    line-height: 1.05;
++    letter-spacing: -0.052em;
++    font-weight: 720;
++    overflow-wrap: anywhere;
++  }
++
++  .learning-dashboard__overview {
++    display: grid;
++    grid-template-columns: minmax(0, 2.3fr) minmax(14rem, 1fr);
++    gap: clamp(0.8rem, 2vw, 1.35rem);
++  }
++
++  .learning-dashboard__resume,
++  .learning-dashboard__summary {
++    border: 1px solid var(--painel-linha);
++    border-radius: 1.2rem;
++    min-width: 0;
++  }
++
++  .learning-dashboard__resume {
++    display: flex;
++    align-items: stretch;
++    min-height: 15rem;
++    overflow: hidden;
++    background: var(--painel-fundo);
++  }
++
++  .learning-dashboard__resume-copy {
++    display: grid;
++    align-content: center;
++    justify-items: start;
++    min-width: 0;
++    flex: 1 1 17rem;
++    gap: 0.9rem;
++    padding: clamp(1.2rem, 3vw, 2.3rem);
++  }
++
++  .learning-dashboard__resume h2 {
++    max-width: 23ch;
++    font-size: clamp(1.55rem, 3vw, 2.6rem);
++    font-weight: 700;
++    letter-spacing: -0.045em;
++    line-height: 1.08;
++    text-wrap: pretty;
++    overflow-wrap: anywhere;
++  }
++
++  .learning-dashboard__resume p {
++    color: var(--painel-texto);
++  }
++
++  .learning-dashboard__resume .learning-dashboard__category {
++    font-size: 0.83rem;
++    font-weight: 650;
++    color: var(--painel-texto);
++  }
++
++  .learning-dashboard__cover {
++    display: grid;
++    place-items: center;
++    background: #ededed;
++    color: var(--painel-texto);
++    overflow: hidden;
++  }
++
++  .learning-dashboard__cover img {
++    width: 100%;
++    height: 100%;
++    object-fit: cover;
++  }
++
++  .learning-dashboard__cover--featured {
++    position: relative;
++    flex: 0 0 34%;
++  }
++
++  .learning-dashboard__cover--featured img {
++    position: absolute;
++    inset: 0;
++  }
++
++  .learning-dashboard__cover--featured svg {
++    width: 2.3rem;
++    height: 2.3rem;
++  }
++
++  .learning-dashboard__progress {
++    display: grid;
++    gap: 0.45rem;
++    width: min(100%, 22rem);
++    color: var(--painel-texto);
++    font-size: 0.79rem;
++  }
++
++  .learning-dashboard__progress .progress-bar-panel-3 {
++    height: 0.36rem;
++    background: #dedede;
++  }
++
++  .learning-dashboard__progress .progress-bar-colors-brand {
++    background: var(--painel-tinta);
++  }
++
++  .learning-dashboard__actions {
++    display: flex;
++    flex-wrap: wrap;
++    align-items: center;
++    gap: 0.5rem 1rem;
++  }
++
++  .learning-dashboard__actions > a:last-child:not(:first-child) {
++    padding-block: 0.6rem;
++    color: var(--painel-tinta);
++    font-size: 0.875rem;
++    font-weight: 650;
++  }
++
++  .learning-dashboard__summary {
++    display: grid;
++    align-content: center;
++    gap: 1rem;
++    padding: clamp(1.05rem, 2.25vw, 1.6rem);
++    background: #fff;
++  }
++
++  .learning-dashboard__summary h2 {
++    font-size: 1.05rem;
++    font-weight: 700;
++    letter-spacing: -0.025em;
++  }
++
++  .learning-dashboard__summary dl > div {
++    display: flex;
++    align-items: baseline;
++    justify-content: space-between;
++    gap: 0.5rem;
++    padding-block: 0.6rem;
++    border-bottom: 1px solid var(--painel-linha);
++  }
++
++  .learning-dashboard__summary dt {
++    color: var(--painel-texto);
++    font-size: 0.88rem;
++  }
++
++  .learning-dashboard__summary dd {
++    font-size: 1.25rem;
++    font-variant-numeric: tabular-nums;
++    font-weight: 700;
++  }
++
++  .learning-dashboard__text-link {
++    display: inline-flex;
++    align-items: center;
++    justify-self: start;
++    gap: 0.45rem;
++    color: var(--painel-tinta);
++    font-size: 0.88rem;
++    font-weight: 650;
++  }
++
++  .learning-dashboard__text-link:hover,
++  .learning-dashboard__actions > a:last-child:not(:first-child):hover,
++  .learning-dashboard__row-copy a:hover {
++    text-decoration: underline;
++    text-underline-offset: 0.2em;
++  }
++
++  .learning-dashboard__section {
++    display: grid;
++    gap: 0.9rem;
++  }
++
++  .learning-dashboard__heading h2 {
++    font-size: clamp(1.35rem, 2.45vw, 1.85rem);
++    font-weight: 700;
++    letter-spacing: -0.038em;
++  }
++
++  .learning-dashboard__list,
++  .learning-dashboard__recommendations {
++    list-style: none;
++    padding: 0;
++  }
++
++  .learning-dashboard__list {
++    overflow: hidden;
++    border-radius: 1rem;
++    border: 1px solid var(--painel-linha);
++    background: #fff;
++  }
++
++  .learning-dashboard__row {
++    display: grid;
++    grid-template-columns: 3.8rem minmax(0, 1fr) auto;
++    align-items: center;
++    gap: 0.85rem;
++    padding: 0.65rem 0.9rem;
++  }
++
++  .learning-dashboard__row + .learning-dashboard__row {
++    border-top: 1px solid var(--painel-linha);
++  }
++
++  .learning-dashboard__row .learning-dashboard__cover {
++    aspect-ratio: 4 / 3;
++    border-radius: 0.4rem;
++  }
++
++  .learning-dashboard__row-copy a {
++    font-weight: 700;
++    overflow-wrap: anywhere;
++  }
++
++  .learning-dashboard__row-copy p,
++  .learning-dashboard__recommendation-copy p {
++    color: var(--painel-texto);
++    font-size: 0.8rem;
++    margin-top: 0.2rem;
++  }
++
++  .learning-dashboard__row-actions {
++    display: flex;
++    align-items: center;
++    gap: 0.25rem;
++  }
++
++  .learning-dashboard__icon {
++    display: grid;
++    place-items: center;
++    width: 2.25rem;
++    height: 2.25rem;
++    border-radius: 0.45rem;
++    color: var(--painel-texto);
++  }
++
++  .learning-dashboard__icon:hover,
++  .learning-dashboard__icon[aria-pressed='true'] {
++    background: #ededed;
++    color: var(--painel-tinta);
++  }
++
++  .learning-dashboard__recommendations {
++    display: grid;
++    grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
++    gap: clamp(0.7rem, 2vw, 1.2rem);
++  }
++
++  .learning-dashboard__recommendation {
++    height: 100%;
++    display: grid;
++    grid-template-rows: auto 1fr;
++    border: 1px solid var(--painel-linha);
++    border-radius: 1rem;
++    overflow: hidden;
++    background: #fff;
++  }
++
++  .learning-dashboard__recommendation:hover {
++    border-color: #a3a3a3;
++  }
++
++  .learning-dashboard__recommendation .learning-dashboard__cover {
++    aspect-ratio: 2.1 / 1;
++  }
++
++  .learning-dashboard__recommendation-copy {
++    display: grid;
++    grid-template-rows: auto 1fr auto;
++    gap: 0.35rem;
++    padding: 0.8rem 1rem 1rem;
++  }
++
++  .learning-dashboard__recommendation h3 {
++    font-size: 1.02rem;
++    line-height: 1.28;
++    font-weight: 700;
++    overflow-wrap: anywhere;
++  }
++
++  .learning-dashboard__recommendation span {
++    font-size: 0.83rem;
++    font-weight: 650;
++    color: var(--painel-tinta);
++  }
++
++  @media (max-width: 950px) {
++    .learning-dashboard__overview {
++      grid-template-columns: minmax(0, 1fr);
++    }
++
++    .learning-dashboard__summary dl {
++      display: grid;
++      grid-template-columns: repeat(2, minmax(0, 1fr));
++      gap: 0.75rem;
++    }
++  }
++
++  @media (max-width: 520px) {
++    .learning-dashboard__resume {
++      flex-direction: column-reverse;
++    }
++
++    .learning-dashboard__resume-copy {
++      flex-basis: auto;
++    }
++
++    .learning-dashboard__cover--featured {
++      flex-basis: auto;
++      aspect-ratio: 2.6 / 1;
++    }
++
++    .learning-dashboard__row {
++      grid-template-columns: 2.65rem minmax(0, 1fr) auto;
++      gap: 0.45rem;
++      padding-inline: 0.45rem;
++    }
++
++    .learning-dashboard__icon {
++      width: 2.75rem;
++      height: 2.75rem;
++    }
++  }
++}
+diff --git a/frontend/src/pages/DashboardPage/DashboardPage.jsx b/frontend/src/pages/DashboardPage/DashboardPage.jsx
+new file mode 100644
+index 0000000000000000000000000000000000000000..2b797ae0cdbaad23da94b62f6542980ae43c406e
+--- /dev/null
++++ b/frontend/src/pages/DashboardPage/DashboardPage.jsx
+@@ -0,0 +1,310 @@
++import { lerJsonCompativel } from '../../utils/fieldCompatibility.js';
++import { PaginaEstado } from '../../components/StatusPage';
++import './DashboardPage.css';
++import { useState, useEffect } from 'react';
++import { Link } from 'react-router-dom';
++import {
++  LuArrowRight as ArrowRight,
++  LuBookOpen as BookOpen,
++  LuCompass as Compass,
++  LuCirclePlay as PlayCircle,
++  LuEyeOff as EyeOff,
++  LuPin as Pin,
++} from 'react-icons/lu';
++import { useAutenticacao } from '../../contexts/AuthContext';
++import { BarraProgresso } from '../../components/ProgressBar';
++import { Botao } from '../../components/Button';
++import { api } from '../../services/api';
++import { formatarCursoPreco, formatarCategoria } from '../../utils/formatting';
++
++function progressoDoCurso(inscricao) {
++  return inscricao.isCompleted ? 100 : Math.min(100, Math.max(0, Math.round(inscricao.percentagemProgresso || 0)));
++}
++
++function CapaCurso({ curso }) {
++  return curso.urlMiniatura ? (
++    <img src={curso.urlMiniatura} alt="" decoding="async" />
++  ) : (
++    <BookOpen aria-hidden="true" />
++  );
++}
++
++export const PainelPagina = () => {
++  const { user: utilizador } = useAutenticacao();
++
++  const [meusCursos, definirMeusCursos] = useState([]);
++  const [recommendedCursos, definirRecommendedCursos] = useState([]);
++  const [carregamento, definirCarregamento] = useState(true);
++  const [erro, definirErro] = useState(false);
++  const [revision, definirRevision] = useState(0);
++  const [ocultarConcluido] = useState(() => {
++    return (
++      (localStorage.getItem('nexo_hide_completed') ??
++        localStorage.getItem('learnspace_hide_completed')) === 'true'
++    );
++  });
++  const [ocultoCursoIds, definirOcultoCursoIds] = useState(() => {
++    try {
++      return lerJsonCompativel(
++        localStorage.getItem('nexo_hidden_courses') ||
++          localStorage.getItem('learnspace_hidden_courses') ||
++          '[]',
++      );
++    } catch {
++      return [];
++    }
++  });
++  const [afixadoCursoIds, definirAfixadoCursoIds] = useState(() => {
++    try {
++      return lerJsonCompativel(
++        localStorage.getItem(`nexo_pinned_courses_${utilizador?.id}`) || '[]',
++      );
++    } catch {
++      return [];
++    }
++  });
++
++  const alternarAfixarCurso = (cursoId) => {
++    definirAfixadoCursoIds((anterior) => {
++      const isAfixado = anterior.includes(cursoId);
++      const seguinte = isAfixado ? anterior.filter((id) => id !== cursoId) : [cursoId, ...anterior];
++      if (utilizador?.id) {
++        localStorage.setItem(`nexo_pinned_courses_${utilizador.id}`, JSON.stringify(seguinte));
++        window.dispatchEvent(new Event('nexo_pins_changed'));
++      }
++
++      return seguinte;
++    });
++  };
++
++  const alternarOcultarCurso = (cursoId) => {
++    definirOcultoCursoIds((anterior) => {
++      const seguinte = anterior.includes(cursoId)
++        ? anterior.filter((id) => id !== cursoId)
++        : [...anterior, cursoId];
++
++      localStorage.setItem('nexo_hidden_courses', JSON.stringify(seguinte));
++      window.dispatchEvent(new Event('nexo_courses_visibility_changed'));
++
++      return seguinte;
++    });
++  };
++
++  useEffect(() => {
++    let ativo = true;
++
++    definirCarregamento(true);
++    definirErro(false);
++    Promise.all([
++      api.get('/cursos/minha-aprendizagem').then(({ data: dados }) => dados),
++      api
++        .get('/cursos', {
++          params: {
++            sort: 'popular',
++          },
++        })
++        .then(({ data: dados }) => dados),
++    ])
++      .then(([inscricoes, cursos]) => {
++        if (!ativo) return;
++        definirMeusCursos(inscricoes || []);
++
++        const enrolledIds = new Set((inscricoes || []).map((item) => item.idCurso));
++
++        definirRecommendedCursos(
++          (cursos || []).filter((curso) => !enrolledIds.has(curso.id)).slice(0, 3),
++        );
++      })
++      .catch(() => {
++        if (ativo) definirErro(true);
++      })
++      .finally(() => {
++        if (ativo) definirCarregamento(false);
++      });
++
++    return () => {
++      ativo = false;
++    };
++  }, [utilizador?.id, revision]);
++
++  const concluidoCursosContar = meusCursos.filter((inscricao) => progressoDoCurso(inscricao) === 100).length;
++  const obterTempoSaudacao = () => {
++    const hour = new Date().getHours();
++    if (hour < 12) return 'Bom dia';
++    if (hour < 18) return 'Boa tarde';
++
++    return 'Boa noite';
++  };
++
++  const visibleCursos = meusCursos
++    .filter((evento) => {
++      const cursoId = evento.course?.id || evento.idCurso;
++      const isFinished = progressoDoCurso(evento) === 100;
++      if (cursoId && ocultoCursoIds.includes(cursoId)) return false;
++      if (ocultarConcluido && isFinished) return false;
++
++      return true;
++    })
++    .sort((a, b) => {
++      const aId = a.course?.id || a.idCurso;
++      const bId = b.course?.id || b.idCurso;
++      const aAfixado = afixadoCursoIds.includes(aId);
++      const bAfixado = afixadoCursoIds.includes(bId);
++      if (aAfixado && !bAfixado) return -1;
++      if (!aAfixado && bAfixado) return 1;
++
++      return 0;
++    });
++  const pendentes = visibleCursos.filter((inscricao) => inscricao.course && progressoDoCurso(inscricao) < 100);
++  const primaryInscricao = pendentes.find((inscricao) => afixadoCursoIds.includes(inscricao.course.id)) ||
++    pendentes.find((inscricao) => progressoDoCurso(inscricao) > 0) || pendentes[0];
++  const cursoEmDestaque = primaryInscricao?.course;
++  const progressoDestaque = primaryInscricao ? progressoDoCurso(primaryInscricao) : 0;
++
++  if (carregamento)
++    return (
++      <PaginaEstado
++        loading
++        title="A preparar os teus cursos…"
++        loadingVariant="dashboard"
++      />
++    );
++  if (erro)
++    return (
++      <PaginaEstado
++        title="Não foi possível carregar o painel"
++        message="Verifica a ligação e tenta novamente. O teu progresso continua guardado."
++        onRetry={() => definirRevision((valor) => valor + 1)}
++      />
++    );
++
++  return (
++    <div className="learning-dashboard">
++      <header className="learning-dashboard__welcome">
++        <h1>{obterTempoSaudacao()}, {utilizador?.name?.trim().split(/\s+/)[0] || 'estudante'}!</h1>
++        {cursoEmDestaque && (
++          <Botao as={Link} to="/explorar" variant="outline" leftIcon={<Compass aria-hidden="true" />}>
++            Explorar cursos
++          </Botao>
++        )}
++      </header>
++
++      <div className="learning-dashboard__overview">
++        <section className="learning-dashboard__resume" aria-label="Continuar a aprender" data-skip-scroll-reveal>
++          {cursoEmDestaque ? (
++            <>
++              <div className="learning-dashboard__resume-copy">
++                <p className="learning-dashboard__category">
++                  {progressoDestaque > 0 ? 'Continua a aprender' : 'A tua próxima aula'}
++                </p>
++                <h2>{cursoEmDestaque.title}</h2>
++                <div className="learning-dashboard__progress">
++                  <BarraProgresso value={progressoDestaque} size="sm" />
++                  <span>{progressoDestaque}% concluído</span>
++                </div>
++                <div className="learning-dashboard__actions">
++                  <Botao as={Link} to={`/aprender/${cursoEmDestaque.id}`} leftIcon={<PlayCircle aria-hidden="true" />}>
++                    {progressoDestaque > 0 ? 'Continuar curso' : 'Começar curso'}
++                  </Botao>
++                  <Link to={`/cursos/${cursoEmDestaque.id}`}>Ver programa</Link>
++                </div>
++              </div>
++              <div className="learning-dashboard__cover learning-dashboard__cover--featured">
++                <CapaCurso curso={cursoEmDestaque} />
++              </div>
++            </>
++          ) : (
++            <div className="learning-dashboard__resume-copy">
++              <h2>{meusCursos.length ? 'Encontra o teu próximo curso' : 'O que queres aprender?'}</h2>
++              <p>{meusCursos.length ? 'Escolhe um novo tema ou revisita as aulas na tua biblioteca.' : 'Explora o catálogo e escolhe o teu primeiro curso.'}</p>
++              <div className="learning-dashboard__actions">
++                <Botao as={Link} to="/explorar" rightIcon={<ArrowRight aria-hidden="true" />}>Explorar cursos</Botao>
++              </div>
++            </div>
++          )}
++        </section>
++
++        <section className="learning-dashboard__summary" aria-labelledby="dashboard-summary" data-skip-scroll-reveal>
++          <h2 id="dashboard-summary">A tua aprendizagem</h2>
++          <dl>
++            <div>
++              <dt>Cursos inscritos</dt>
++              <dd>{meusCursos.length}</dd>
++            </div>
++            <div>
++              <dt>Cursos concluídos</dt>
++              <dd>{concluidoCursosContar}</dd>
++            </div>
++          </dl>
++          <Link className="learning-dashboard__text-link" to="/biblioteca">
++            Abrir biblioteca <ArrowRight aria-hidden="true" />
++          </Link>
++        </section>
++      </div>
++
++      {visibleCursos.length > 0 && (
++        <section className="learning-dashboard__section" aria-labelledby="dashboard-courses" data-skip-scroll-reveal>
++          <div className="learning-dashboard__heading">
++            <h2 id="dashboard-courses">Os teus cursos</h2>
++          </div>
++          <ul className="learning-dashboard__list">
++            {visibleCursos.filter(({ course }) => course).map((inscricao) => {
++              const { course: curso } = inscricao;
++              const progresso = progressoDoCurso(inscricao);
++              const afixado = afixadoCursoIds.includes(curso.id);
++              return (
++                <li key={curso.id} className="learning-dashboard__row">
++                  <div className="learning-dashboard__cover"><CapaCurso curso={curso} /></div>
++                  <div className="learning-dashboard__row-copy">
++                    <Link to={`/cursos/${curso.id}`}>{curso.title}</Link>
++                    <p>{progresso === 100 ? 'Concluído' : progresso === 0 ? 'Por começar' : `${progresso}% concluído`}</p>
++                  </div>
++                  <div className="learning-dashboard__row-actions">
++                    <button type="button" className="learning-dashboard__icon" aria-label={`Afixar ${curso.title}`} title={afixado ? 'Desafixar curso' : 'Afixar curso'} aria-pressed={afixado} onClick={() => alternarAfixarCurso(curso.id)}>
++                      <Pin aria-hidden="true" />
++                    </button>
++                    {progresso === 100 && (
++                      <button type="button" className="learning-dashboard__icon" onClick={() => alternarOcultarCurso(curso.id)} aria-label={`Ocultar ${curso.title}`} title="Ocultar curso concluído">
++                        <EyeOff aria-hidden="true" />
++                      </button>
++                    )}
++                    <Link to={`/aprender/${curso.id}`} className="learning-dashboard__icon" aria-label={`Abrir aulas de ${curso.title}`} title="Abrir aulas">
++                      <ArrowRight aria-hidden="true" />
++                    </Link>
++                  </div>
++                </li>
++              );
++            })}
++          </ul>
++        </section>
++      )}
++
++      {recommendedCursos.length > 0 && (
++        <section className="learning-dashboard__section" aria-labelledby="dashboard-recommended" data-skip-scroll-reveal>
++          <div className="learning-dashboard__heading">
++            <h2 id="dashboard-recommended">Cursos para descobrir</h2>
++            <Link className="learning-dashboard__text-link" to="/explorar">
++              Ver catálogo <ArrowRight aria-hidden="true" />
++            </Link>
++          </div>
++          <ul className="learning-dashboard__recommendations">
++            {recommendedCursos.map((curso) => (
++              <li key={curso.id}>
++                <Link to={`/cursos/${curso.id}`} className="learning-dashboard__recommendation">
++                  <div className="learning-dashboard__cover"><CapaCurso curso={curso} /></div>
++                  <div className="learning-dashboard__recommendation-copy">
++                    <p>{formatarCategoria(curso.category)}</p>
++                    <h3>{curso.title}</h3>
++                    <span>{formatarCursoPreco(curso)}</span>
++                  </div>
++                </Link>
++              </li>
++            ))}
++          </ul>
++        </section>
++      )}
++    </div>
++  );
++};
++
++export default PainelPagina;
+diff --git a/frontend/src/pages/DashboardPage/index.js b/frontend/src/pages/DashboardPage/index.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..db7997149c8f589c3cfa7fc0800e079d47c3eab7
+--- /dev/null
++++ b/frontend/src/pages/DashboardPage/index.js
+@@ -0,0 +1,3 @@
++export { default } from './DashboardPage.jsx';
++
++export * from './DashboardPage.jsx';
+diff --git a/frontend/src/pages/LibraryPage/LibraryPage.css b/frontend/src/pages/LibraryPage/LibraryPage.css
+new file mode 100644
+index 0000000000000000000000000000000000000000..dc5791f6caaf1f725ce404a5779517c022edc757
+--- /dev/null
++++ b/frontend/src/pages/LibraryPage/LibraryPage.css
+@@ -0,0 +1,1144 @@
++@layer pages {
++  .library-page-panel {
++    margin-left: auto;
++    margin-right: auto;
++    display: flex;
++    max-width: 80rem;
++    animation: fadeIn 0.15s ease-out forwards;
++    flex-direction: column;
++    gap: 2.5rem;
++    padding-bottom: 4rem;
++  }
++
++  .library-page-panel-2 {
++    display: flex;
++    flex-direction: column;
++    justify-content: space-between;
++    gap: 1.5rem;
++    border-bottom-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    padding-bottom: 1.5rem;
++  }
++
++  @media (min-width: 640px) {
++    .library-page-panel-2 {
++      flex-direction: row;
++      align-items: center;
++    }
++  }
++
++  .library-page-panel-3 {
++    margin-bottom: 0.5rem;
++    display: inline-flex;
++    align-items: center;
++    gap: 0.5rem;
++    border-radius: 9999px;
++    border-width: 1px;
++    border-color: rgb(59 130 246 / 0.2);
++    background-color: rgb(59 130 246 / 0.1);
++    padding-left: 0.75rem;
++    padding-right: 0.75rem;
++    padding-top: 0.25rem;
++    padding-bottom: 0.25rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(37 99 235 / var(--nexo-text-opacity, 1));
++  }
++
++  .library-page-book-open {
++    height: 0.875rem;
++    width: 0.875rem;
++  }
++
++  .library-page-title {
++    font-size: 1.875rem;
++    line-height: 2.25rem;
++    font-weight: 700;
++    letter-spacing: -0.025em;
++    --nexo-text-opacity: 1;
++    color: rgb(23 23 23 / var(--nexo-text-opacity, 1));
++  }
++
++  @media (min-width: 640px) {
++    .library-page-title {
++      font-size: 2.25rem;
++      line-height: 2.5rem;
++    }
++  }
++
++  .library-page-description {
++    margin-top: 0.25rem;
++    font-size: 1rem;
++    line-height: 1.5rem;
++    --nexo-text-opacity: 1;
++    color: rgb(82 82 82 / var(--nexo-text-opacity, 1));
++  }
++
++  .library-page-panel-4 {
++    display: flex;
++    max-width: 100%;
++    flex-shrink: 0;
++    align-items: center;
++    gap: 0.375rem;
++    overflow-x: auto;
++    border-radius: 1rem;
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(243 243 243 / var(--nexo-bg-opacity, 1));
++    padding: 0.375rem;
++    --nexo-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
++    --nexo-shadow-colored: 0 1px 2px var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++  }
++
++  .library-page-button {
++    cursor: pointer;
++    white-space: nowrap;
++    border-radius: 0.75rem;
++    padding-left: 0.75rem;
++    padding-right: 0.75rem;
++    padding-top: 0.5rem;
++    padding-bottom: 0.5rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 600;
++    transition-property: all;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 150ms;
++  }
++
++  @media (min-width: 640px) {
++    .library-page-button {
++      padding-left: 1rem;
++      padding-right: 1rem;
++    }
++  }
++
++  .library-page-button-2 {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(23 23 23 / var(--nexo-bg-opacity, 1));
++    --nexo-text-opacity: 1;
++    color: rgb(255 255 255 / var(--nexo-text-opacity, 1));
++    --nexo-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
++    --nexo-shadow-colored: 0 1px 2px var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++  }
++
++  .library-page-button-3 {
++    --nexo-text-opacity: 1;
++    color: rgb(82 82 82 / var(--nexo-text-opacity, 1));
++  }
++
++  .library-page-button-3:hover {
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++  }
++
++  .library-page-button-4 {
++    cursor: pointer;
++    white-space: nowrap;
++    border-radius: 0.5rem;
++    padding-left: 0.75rem;
++    padding-right: 0.75rem;
++    padding-top: 0.5rem;
++    padding-bottom: 0.5rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 600;
++    transition-property: all;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 150ms;
++  }
++
++  @media (min-width: 640px) {
++    .library-page-button-4 {
++      padding-left: 1rem;
++      padding-right: 1rem;
++    }
++  }
++
++  .library-page-button-5 {
++    display: flex;
++    cursor: pointer;
++    align-items: center;
++    gap: 0.375rem;
++    white-space: nowrap;
++    border-radius: 0.75rem;
++    padding-left: 0.75rem;
++    padding-right: 0.75rem;
++    padding-top: 0.5rem;
++    padding-bottom: 0.5rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 650;
++    transition-property: all;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 150ms;
++  }
++
++  @media (min-width: 640px) {
++    .library-page-button-5 {
++      padding-left: 1rem;
++      padding-right: 1rem;
++    }
++  }
++
++  .library-page-button-6 {
++    display: none;
++  }
++
++  .library-page-button-7 {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(245 158 11 / var(--nexo-bg-opacity, 1));
++    font-weight: 700;
++    --nexo-text-opacity: 1;
++    color: rgb(23 23 23 / var(--nexo-text-opacity, 1));
++    --nexo-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
++    --nexo-shadow-colored: 0 1px 2px 0 var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++  }
++
++  .library-page-button-8 {
++    border-width: 1px;
++    border-color: rgb(253 230 138 / 0.6);
++    background-color: rgb(255 251 235 / 0.8);
++    --nexo-text-opacity: 1;
++    color: rgb(217 119 6 / var(--nexo-text-opacity, 1));
++  }
++
++  .library-page-button-8:hover {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(254 243 199 / var(--nexo-bg-opacity, 1));
++  }
++
++  .library-page-button-9 {
++    display: flex;
++    flex-shrink: 0;
++    cursor: pointer;
++    align-items: center;
++    gap: 0.375rem;
++    white-space: nowrap;
++    border-radius: 0.5rem;
++    border-width: 1px;
++    padding-left: 0.625rem;
++    padding-right: 0.625rem;
++    padding-top: 0.5rem;
++    padding-bottom: 0.5rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 600;
++    transition-property: all;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 150ms;
++  }
++
++  @media (min-width: 640px) {
++    .library-page-button-9 {
++      padding-left: 0.75rem;
++      padding-right: 0.75rem;
++    }
++  }
++
++  .library-page-button-10 {
++    --nexo-border-opacity: 1;
++    border-color: rgb(59 130 246 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(37 99 235 / var(--nexo-bg-opacity, 1));
++    --nexo-text-opacity: 1;
++    color: rgb(255 255 255 / var(--nexo-text-opacity, 1));
++    --nexo-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
++    --nexo-shadow-colored: 0 1px 2px var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++  }
++
++  .library-page-button-11 {
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(255 255 255 / var(--nexo-bg-opacity, 1));
++    --nexo-text-opacity: 1;
++    color: rgb(64 64 64 / var(--nexo-text-opacity, 1));
++  }
++
++  .library-page-button-11:hover {
++    --nexo-border-opacity: 1;
++    border-color: rgb(212 212 212 / var(--nexo-border-opacity, 1));
++  }
++
++  .library-page-label {
++    display: none;
++  }
++
++  @media (min-width: 640px) {
++    .library-page-label {
++      display: inline;
++    }
++  }
++
++  .library-page-panel-5 {
++    padding-top: 6rem;
++    padding-bottom: 6rem;
++    text-align: center;
++  }
++
++  .library-page-panel-6 {
++    margin-left: auto;
++    margin-right: auto;
++    margin-bottom: 1rem;
++    height: 2.5rem;
++    width: 2.5rem;
++    animation: spin 1s linear infinite;
++    border-radius: 9999px;
++    border-width: 4px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(28 28 28 / var(--nexo-border-opacity, 1));
++    border-top-color: transparent;
++  }
++
++  .library-page-description-2 {
++    font-size: 0.875rem;
++    line-height: 1.25rem;
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(115 115 115 / var(--nexo-text-opacity, 1));
++  }
++
++  .library-page-panel-7 {
++    margin-left: auto;
++    margin-right: auto;
++    max-width: 36rem;
++    border-radius: 1rem;
++    border-width: 2px;
++    border-style: dashed;
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(255 255 255 / var(--nexo-bg-opacity, 1));
++    padding: 1.5rem;
++    padding-top: 5rem;
++    padding-bottom: 5rem;
++    text-align: center;
++    --nexo-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
++    --nexo-shadow-colored: 0 1px 2px var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++  }
++
++  @media (min-width: 640px) {
++    .library-page-panel-7 {
++      padding: 2.5rem;
++    }
++  }
++
++  .library-page-panel-8 {
++    margin-left: auto;
++    margin-right: auto;
++    margin-bottom: 1rem;
++    display: flex;
++    height: 4rem;
++    width: 4rem;
++    align-items: center;
++    justify-content: center;
++    border-radius: 1rem;
++    border-width: 1px;
++    border-color: rgb(253 230 138 / 0.5);
++    --nexo-bg-opacity: 1;
++    background-color: rgb(255 251 235 / var(--nexo-bg-opacity, 1));
++    --nexo-text-opacity: 1;
++    color: rgb(217 119 6 / var(--nexo-text-opacity, 1));
++  }
++
++  .library-page-eye {
++    height: 2rem;
++    width: 2rem;
++  }
++
++  .library-page-subheading {
++    font-size: 1.25rem;
++    line-height: 1.75rem;
++    font-weight: 650;
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++  }
++
++  .library-page-description-3 {
++    margin-top: 0.5rem;
++    margin-bottom: 1.5rem;
++    font-size: 0.875rem;
++    line-height: 1.25rem;
++    --nexo-text-opacity: 1;
++    color: rgb(115 115 115 / var(--nexo-text-opacity, 1));
++  }
++
++  .library-page-button-12 {
++    font-weight: 600;
++  }
++
++  .library-page-panel-9 {
++    margin-left: auto;
++    margin-right: auto;
++    max-width: 36rem;
++    border-radius: 0.75rem;
++    border-width: 2px;
++    border-style: dashed;
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(255 255 255 / var(--nexo-bg-opacity, 1));
++    padding: 1.5rem;
++    padding-top: 5rem;
++    padding-bottom: 5rem;
++    text-align: center;
++    --nexo-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
++    --nexo-shadow-colored: 0 1px 2px var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++  }
++
++  @media (min-width: 640px) {
++    .library-page-panel-9 {
++      padding: 2.5rem;
++    }
++  }
++
++  .library-page-panel-10 {
++    margin-left: auto;
++    margin-right: auto;
++    margin-bottom: 1rem;
++    display: flex;
++    height: 4rem;
++    width: 4rem;
++    align-items: center;
++    justify-content: center;
++    border-radius: 0.5rem;
++    --nexo-bg-opacity: 1;
++    background-color: rgb(243 243 243 / var(--nexo-bg-opacity, 1));
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++  }
++
++  .library-page-panel-11 {
++    display: grid;
++    grid-template-columns: repeat(1, minmax(0, 1fr));
++    gap: 1.5rem;
++  }
++
++  @media (min-width: 640px) {
++    .library-page-panel-11 {
++      gap: 2rem;
++    }
++  }
++
++  @media (min-width: 768px) {
++    .library-page-panel-11 {
++      grid-template-columns: repeat(2, minmax(0, 1fr));
++    }
++  }
++
++  @media (min-width: 1024px) {
++    .library-page-panel-11 {
++      grid-template-columns: repeat(3, minmax(0, 1fr));
++    }
++  }
++
++  .library-page-panel-12 {
++    display: flex;
++    flex-direction: column;
++    justify-content: space-between;
++    overflow: hidden;
++    border-radius: 0.75rem;
++    border-width: 1px;
++    border-color: rgb(229 229 229 / 0.9);
++    --nexo-bg-opacity: 1;
++    background-color: rgb(255 255 255 / var(--nexo-bg-opacity, 1));
++    --nexo-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
++    --nexo-shadow-colored: 0 1px 2px var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++    transition-property: color, background-color, border-color, text-decoration-color, fill, stroke;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 150ms;
++  }
++
++  .library-page-panel-12:hover {
++    --nexo-border-opacity: 1;
++    border-color: rgb(212 212 212 / var(--nexo-border-opacity, 1));
++    --nexo-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
++    --nexo-shadow-colored: 0 1px 2px 0 var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++  }
++
++  .library-page-link {
++    position: relative;
++    display: block;
++    aspect-ratio: 16 / 9;
++    width: 100%;
++    cursor: pointer;
++    overflow: hidden;
++    --nexo-bg-opacity: 1;
++    background-color: rgb(28 28 28 / var(--nexo-bg-opacity, 1));
++  }
++
++  .library-page-image {
++    height: 100%;
++    width: 100%;
++    object-fit: cover;
++    opacity: 0.9;
++    transition-property: all;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 300ms;
++  }
++
++  .group\/thumb:hover .library-page-image {
++    --nexo-scale-x: 1.05;
++    --nexo-scale-y: 1.05;
++    transform: translate(var(--nexo-translate-x), var(--nexo-translate-y))
++      rotate(var(--nexo-rotate)) skewX(var(--nexo-skew-x)) skewY(var(--nexo-skew-y))
++      scaleX(var(--nexo-scale-x)) scaleY(var(--nexo-scale-y));
++  }
++
++  .ui-group:hover .library-page-image {
++    opacity: 1;
++  }
++
++  .library-page-panel-13 {
++    pointer-events: none;
++    position: absolute;
++    inset: 0px;
++    background-image: linear-gradient(to top, var(--nexo-gradient-stops));
++    --nexo-gradient-from: rgb(0 0 0 / 0.8) var(--nexo-gradient-from-position);
++    --nexo-gradient-to: rgb(0 0 0 / 0) var(--nexo-gradient-to-position);
++    --nexo-gradient-stops: var(--nexo-gradient-from), var(--nexo-gradient-to);
++    --nexo-gradient-to: rgb(0 0 0 / 0) var(--nexo-gradient-to-position);
++    --nexo-gradient-stops:
++      var(--nexo-gradient-from), rgb(0 0 0 / 0.2) var(--nexo-gradient-via-position),
++      var(--nexo-gradient-to);
++    --nexo-gradient-to: transparent var(--nexo-gradient-to-position);
++  }
++
++  .library-page-panel-14 {
++    pointer-events: none;
++    position: absolute;
++    top: 0.875rem;
++    left: 0.875rem;
++    display: flex;
++    align-items: center;
++    gap: 0.5rem;
++  }
++
++  .library-page-label-2 {
++    border-radius: 0.375rem;
++    border-width: 1px;
++    border-color: rgb(255 255 255 / 0.1);
++    background-color: rgb(0 0 0 / 0.75);
++    padding-left: 0.625rem;
++    padding-right: 0.625rem;
++    padding-top: 0.25rem;
++    padding-bottom: 0.25rem;
++    font-size: 11px;
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(255 255 255 / var(--nexo-text-opacity, 1));
++    --nexo-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
++    --nexo-shadow-colored: 0 1px 2px var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++    --nexo-backdrop-blur: blur(12px);
++    -webkit-backdrop-filter: var(--nexo-backdrop-blur) var(--nexo-backdrop-brightness)
++      var(--nexo-backdrop-contrast) var(--nexo-backdrop-grayscale) var(--nexo-backdrop-hue-rotate)
++      var(--nexo-backdrop-invert) var(--nexo-backdrop-opacity) var(--nexo-backdrop-saturate)
++      var(--nexo-backdrop-sepia);
++    backdrop-filter: var(--nexo-backdrop-blur) var(--nexo-backdrop-brightness)
++      var(--nexo-backdrop-contrast) var(--nexo-backdrop-grayscale) var(--nexo-backdrop-hue-rotate)
++      var(--nexo-backdrop-invert) var(--nexo-backdrop-opacity) var(--nexo-backdrop-saturate)
++      var(--nexo-backdrop-sepia);
++  }
++
++  .library-page-label-3 {
++    border-radius: 0.375rem;
++    border-width: 1px;
++    border-color: rgb(96 165 250 / 0.3);
++    background-color: rgb(37 99 235 / 0.9);
++    padding-left: 0.625rem;
++    padding-right: 0.625rem;
++    padding-top: 0.25rem;
++    padding-bottom: 0.25rem;
++    font-size: 11px;
++    font-weight: 700;
++    text-transform: uppercase;
++    letter-spacing: 0.05em;
++    --nexo-text-opacity: 1;
++    color: rgb(255 255 255 / var(--nexo-text-opacity, 1));
++    --nexo-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
++    --nexo-shadow-colored: 0 1px 2px var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++    --nexo-backdrop-blur: blur(12px);
++    -webkit-backdrop-filter: var(--nexo-backdrop-blur) var(--nexo-backdrop-brightness)
++      var(--nexo-backdrop-contrast) var(--nexo-backdrop-grayscale) var(--nexo-backdrop-hue-rotate)
++      var(--nexo-backdrop-invert) var(--nexo-backdrop-opacity) var(--nexo-backdrop-saturate)
++      var(--nexo-backdrop-sepia);
++    backdrop-filter: var(--nexo-backdrop-blur) var(--nexo-backdrop-brightness)
++      var(--nexo-backdrop-contrast) var(--nexo-backdrop-grayscale) var(--nexo-backdrop-hue-rotate)
++      var(--nexo-backdrop-invert) var(--nexo-backdrop-opacity) var(--nexo-backdrop-saturate)
++      var(--nexo-backdrop-sepia);
++  }
++
++  .library-page-label-4 {
++    display: flex;
++    align-items: center;
++    gap: 0.25rem;
++    border-radius: 0.375rem;
++    border-width: 1px;
++    border-color: rgb(96 165 250 / 0.3);
++    --nexo-bg-opacity: 1;
++    background-color: rgb(37 99 235 / var(--nexo-bg-opacity, 1));
++    padding-left: 0.625rem;
++    padding-right: 0.625rem;
++    padding-top: 0.25rem;
++    padding-bottom: 0.25rem;
++    font-size: 11px;
++    font-weight: 650;
++    --nexo-text-opacity: 1;
++    color: rgb(255 255 255 / var(--nexo-text-opacity, 1));
++    --nexo-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
++    --nexo-shadow-colored: 0 1px 2px var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++    --nexo-backdrop-blur: blur(12px);
++    -webkit-backdrop-filter: var(--nexo-backdrop-blur) var(--nexo-backdrop-brightness)
++      var(--nexo-backdrop-contrast) var(--nexo-backdrop-grayscale) var(--nexo-backdrop-hue-rotate)
++      var(--nexo-backdrop-invert) var(--nexo-backdrop-opacity) var(--nexo-backdrop-saturate)
++      var(--nexo-backdrop-sepia);
++    backdrop-filter: var(--nexo-backdrop-blur) var(--nexo-backdrop-brightness)
++      var(--nexo-backdrop-contrast) var(--nexo-backdrop-grayscale) var(--nexo-backdrop-hue-rotate)
++      var(--nexo-backdrop-invert) var(--nexo-backdrop-opacity) var(--nexo-backdrop-saturate)
++      var(--nexo-backdrop-sepia);
++  }
++
++  .library-page-pin {
++    height: 0.75rem;
++    width: 0.75rem;
++    fill: #fff;
++  }
++
++  .library-page-panel-15 {
++    position: absolute;
++    top: 0.875rem;
++    right: 0.875rem;
++    z-index: 10;
++    display: flex;
++    align-items: center;
++    gap: 0.375rem;
++  }
++
++  .library-page-button-13 {
++    display: flex;
++    cursor: pointer;
++    align-items: center;
++    gap: 0.25rem;
++    border-radius: 0.375rem;
++    padding: 0.375rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 600;
++    --nexo-backdrop-blur: blur(12px);
++    -webkit-backdrop-filter: var(--nexo-backdrop-blur) var(--nexo-backdrop-brightness)
++      var(--nexo-backdrop-contrast) var(--nexo-backdrop-grayscale) var(--nexo-backdrop-hue-rotate)
++      var(--nexo-backdrop-invert) var(--nexo-backdrop-opacity) var(--nexo-backdrop-saturate)
++      var(--nexo-backdrop-sepia);
++    backdrop-filter: var(--nexo-backdrop-blur) var(--nexo-backdrop-brightness)
++      var(--nexo-backdrop-contrast) var(--nexo-backdrop-grayscale) var(--nexo-backdrop-hue-rotate)
++      var(--nexo-backdrop-invert) var(--nexo-backdrop-opacity) var(--nexo-backdrop-saturate)
++      var(--nexo-backdrop-sepia);
++    transition-property: color, background-color, border-color, text-decoration-color, fill, stroke;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 150ms;
++  }
++
++  .library-page-button-14 {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(37 99 235 / var(--nexo-bg-opacity, 1));
++    --nexo-text-opacity: 1;
++    color: rgb(255 255 255 / var(--nexo-text-opacity, 1));
++    --nexo-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
++    --nexo-shadow-colored:
++      0 4px 6px -1px var(--nexo-shadow-color), 0 2px 4px -2px var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++  }
++
++  .library-page-button-15 {
++    background-color: rgb(0 0 0 / 0.75);
++    color: rgb(255 255 255 / 0.8);
++  }
++
++  .library-page-button-15:hover {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(0 0 0 / var(--nexo-bg-opacity, 1));
++    --nexo-text-opacity: 1;
++    color: rgb(255 255 255 / var(--nexo-text-opacity, 1));
++  }
++
++  .library-page-pin-2 {
++    fill: #fff;
++  }
++
++  .library-page-label-5 {
++    pointer-events: none;
++    display: flex;
++    align-items: center;
++    gap: 0.25rem;
++    border-radius: 0.375rem;
++    --nexo-bg-opacity: 1;
++    background-color: rgb(245 158 11 / var(--nexo-bg-opacity, 1));
++    padding-left: 0.625rem;
++    padding-right: 0.625rem;
++    padding-top: 0.25rem;
++    padding-bottom: 0.25rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 700;
++    --nexo-text-opacity: 1;
++    color: rgb(0 0 0 / var(--nexo-text-opacity, 1));
++    --nexo-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
++    --nexo-shadow-colored: 0 1px 2px var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++    --nexo-backdrop-blur: blur(12px);
++    -webkit-backdrop-filter: var(--nexo-backdrop-blur) var(--nexo-backdrop-brightness)
++      var(--nexo-backdrop-contrast) var(--nexo-backdrop-grayscale) var(--nexo-backdrop-hue-rotate)
++      var(--nexo-backdrop-invert) var(--nexo-backdrop-opacity) var(--nexo-backdrop-saturate)
++      var(--nexo-backdrop-sepia);
++    backdrop-filter: var(--nexo-backdrop-blur) var(--nexo-backdrop-brightness)
++      var(--nexo-backdrop-contrast) var(--nexo-backdrop-grayscale) var(--nexo-backdrop-hue-rotate)
++      var(--nexo-backdrop-invert) var(--nexo-backdrop-opacity) var(--nexo-backdrop-saturate)
++      var(--nexo-backdrop-sepia);
++  }
++
++  .library-page-button-16 {
++    display: flex;
++    cursor: pointer;
++    align-items: center;
++    gap: 0.25rem;
++    border-radius: 0.375rem;
++    --nexo-bg-opacity: 1;
++    background-color: rgb(255 255 255 / var(--nexo-bg-opacity, 1));
++    padding-left: 0.625rem;
++    padding-right: 0.625rem;
++    padding-top: 0.25rem;
++    padding-bottom: 0.25rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(23 23 23 / var(--nexo-text-opacity, 1));
++    --nexo-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
++    --nexo-shadow-colored: 0 1px 2px 0 var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++    transition-property: all;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 150ms;
++  }
++
++  .library-page-button-16:hover {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(243 243 243 / var(--nexo-bg-opacity, 1));
++  }
++
++  .library-page-eye-2 {
++    height: 0.875rem;
++    width: 0.875rem;
++    --nexo-text-opacity: 1;
++    color: rgb(37 99 235 / var(--nexo-text-opacity, 1));
++  }
++
++  .library-page-label-6 {
++    pointer-events: none;
++    display: flex;
++    align-items: center;
++    gap: 0.375rem;
++    border-radius: 0.375rem;
++    background-color: rgb(16 185 129 / 0.9);
++    padding-left: 0.75rem;
++    padding-right: 0.75rem;
++    padding-top: 0.25rem;
++    padding-bottom: 0.25rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 650;
++    --nexo-text-opacity: 1;
++    color: rgb(255 255 255 / var(--nexo-text-opacity, 1));
++    --nexo-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
++    --nexo-shadow-colored: 0 1px 2px var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++    --nexo-backdrop-blur: blur(12px);
++    -webkit-backdrop-filter: var(--nexo-backdrop-blur) var(--nexo-backdrop-brightness)
++      var(--nexo-backdrop-contrast) var(--nexo-backdrop-grayscale) var(--nexo-backdrop-hue-rotate)
++      var(--nexo-backdrop-invert) var(--nexo-backdrop-opacity) var(--nexo-backdrop-saturate)
++      var(--nexo-backdrop-sepia);
++    backdrop-filter: var(--nexo-backdrop-blur) var(--nexo-backdrop-brightness)
++      var(--nexo-backdrop-contrast) var(--nexo-backdrop-grayscale) var(--nexo-backdrop-hue-rotate)
++      var(--nexo-backdrop-invert) var(--nexo-backdrop-opacity) var(--nexo-backdrop-saturate)
++      var(--nexo-backdrop-sepia);
++  }
++
++  .library-page-label-7 {
++    pointer-events: none;
++    border-radius: 0.375rem;
++    background-color: rgb(37 99 235 / 0.9);
++    padding-left: 0.625rem;
++    padding-right: 0.625rem;
++    padding-top: 0.25rem;
++    padding-bottom: 0.25rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 650;
++    --nexo-text-opacity: 1;
++    color: rgb(255 255 255 / var(--nexo-text-opacity, 1));
++    --nexo-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
++    --nexo-shadow-colored: 0 1px 2px var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++    --nexo-backdrop-blur: blur(12px);
++    -webkit-backdrop-filter: var(--nexo-backdrop-blur) var(--nexo-backdrop-brightness)
++      var(--nexo-backdrop-contrast) var(--nexo-backdrop-grayscale) var(--nexo-backdrop-hue-rotate)
++      var(--nexo-backdrop-invert) var(--nexo-backdrop-opacity) var(--nexo-backdrop-saturate)
++      var(--nexo-backdrop-sepia);
++    backdrop-filter: var(--nexo-backdrop-blur) var(--nexo-backdrop-brightness)
++      var(--nexo-backdrop-contrast) var(--nexo-backdrop-grayscale) var(--nexo-backdrop-hue-rotate)
++      var(--nexo-backdrop-invert) var(--nexo-backdrop-opacity) var(--nexo-backdrop-saturate)
++      var(--nexo-backdrop-sepia);
++  }
++
++  .library-page-button-17 {
++    display: flex;
++    cursor: pointer;
++    align-items: center;
++    gap: 0.25rem;
++    border-radius: 0.375rem;
++    background-color: rgb(0 0 0 / 0.75);
++    padding: 0.375rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 600;
++    color: rgb(255 255 255 / 0.8);
++    --nexo-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
++    --nexo-shadow-colored: 0 1px 2px var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++    --nexo-backdrop-blur: blur(12px);
++    -webkit-backdrop-filter: var(--nexo-backdrop-blur) var(--nexo-backdrop-brightness)
++      var(--nexo-backdrop-contrast) var(--nexo-backdrop-grayscale) var(--nexo-backdrop-hue-rotate)
++      var(--nexo-backdrop-invert) var(--nexo-backdrop-opacity) var(--nexo-backdrop-saturate)
++      var(--nexo-backdrop-sepia);
++    backdrop-filter: var(--nexo-backdrop-blur) var(--nexo-backdrop-brightness)
++      var(--nexo-backdrop-contrast) var(--nexo-backdrop-grayscale) var(--nexo-backdrop-hue-rotate)
++      var(--nexo-backdrop-invert) var(--nexo-backdrop-opacity) var(--nexo-backdrop-saturate)
++      var(--nexo-backdrop-sepia);
++    transition-property: color, background-color, border-color, text-decoration-color, fill, stroke;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 150ms;
++  }
++
++  .library-page-button-17:hover {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(0 0 0 / var(--nexo-bg-opacity, 1));
++    --nexo-text-opacity: 1;
++    color: rgb(255 255 255 / var(--nexo-text-opacity, 1));
++  }
++
++  .library-page-eye-off {
++    height: 0.875rem;
++    width: 0.875rem;
++    --nexo-text-opacity: 1;
++    color: rgb(251 191 36 / var(--nexo-text-opacity, 1));
++  }
++
++  .library-page-panel-16 {
++    pointer-events: none;
++    position: absolute;
++    bottom: 0.75rem;
++    left: 0.875rem;
++    right: 0.875rem;
++    display: flex;
++    align-items: center;
++    justify-content: space-between;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    --nexo-text-opacity: 1;
++    color: rgb(255 255 255 / var(--nexo-text-opacity, 1));
++  }
++
++  .library-page-label-8 {
++    overflow: hidden;
++    text-overflow: ellipsis;
++    white-space: nowrap;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 500;
++    --nexo-text-opacity: 1;
++    color: rgb(229 229 229 / var(--nexo-text-opacity, 1));
++  }
++
++  .library-page-label-9 {
++    font-family: var(--font-sans);
++    font-size: 11px;
++    --nexo-text-opacity: 1;
++    color: rgb(212 212 216 / var(--nexo-text-opacity, 1));
++  }
++
++  .library-page-panel-17 {
++    display: flex;
++    flex: 1 1 0%;
++    flex-direction: column;
++    justify-content: space-between;
++    gap: 1.25rem;
++    padding: 1.5rem;
++  }
++
++  .library-page-link-2 {
++    display: block;
++  }
++
++  .library-page-subheading-2 {
++    overflow: hidden;
++    display: -webkit-box;
++    -webkit-box-orient: vertical;
++    -webkit-line-clamp: 2;
++    cursor: pointer;
++    font-size: 1.125rem;
++    line-height: 1.75rem;
++    font-weight: 650;
++    line-height: 1.375;
++    --nexo-text-opacity: 1;
++    color: rgb(23 23 23 / var(--nexo-text-opacity, 1));
++    transition-property: color, background-color, border-color, text-decoration-color, fill, stroke;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 150ms;
++  }
++
++  .library-page-subheading-2:hover {
++    --nexo-text-opacity: 1;
++    color: rgb(37 99 235 / var(--nexo-text-opacity, 1));
++  }
++
++  .library-page-panel-18 {
++    margin-top: 1rem;
++    border-top-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(243 243 243 / var(--nexo-border-opacity, 1));
++    padding-top: 0.75rem;
++  }
++
++  .library-page-panel-19 {
++    margin-bottom: 0.375rem;
++    display: flex;
++    align-items: center;
++    justify-content: space-between;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 600;
++  }
++
++  .library-page-label-10 {
++    --nexo-text-opacity: 1;
++    color: rgb(115 115 115 / var(--nexo-text-opacity, 1));
++  }
++
++  .library-page-label-11 {
++    --nexo-text-opacity: 1;
++    color: rgb(5 150 105 / var(--nexo-text-opacity, 1));
++  }
++
++  .library-page-label-12 {
++    --nexo-text-opacity: 1;
++    color: rgb(37 99 235 / var(--nexo-text-opacity, 1));
++  }
++
++  .library-page-panel-20 {
++    height: 0.5rem;
++    width: 100%;
++    overflow: hidden;
++    border-radius: 9999px;
++    --nexo-bg-opacity: 1;
++    background-color: rgb(243 243 243 / var(--nexo-bg-opacity, 1));
++  }
++
++  .library-page-panel-21 {
++    height: 100%;
++    border-radius: 9999px;
++    transition-property: all;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 500ms;
++  }
++
++  .library-page-panel-22 {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(16 185 129 / var(--nexo-bg-opacity, 1));
++  }
++
++  .library-page-panel-23 {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(37 99 235 / var(--nexo-bg-opacity, 1));
++  }
++
++  .library-page-panel-24 {
++    display: flex;
++    flex-direction: column;
++    gap: 0.5rem;
++    padding-top: 0.5rem;
++  }
++
++  .library-page-panel-25 {
++    display: grid;
++    grid-template-columns: repeat(2, minmax(0, 1fr));
++    gap: 0.5rem;
++  }
++
++  .library-page-link-3 {
++    width: 100%;
++  }
++
++  .library-page-button-18 {
++    display: flex;
++    width: 100%;
++    cursor: pointer;
++    align-items: center;
++    justify-content: center;
++    gap: 0.375rem;
++    border-radius: 0.5rem;
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    padding-top: 0.625rem;
++    padding-bottom: 0.625rem;
++    padding-left: 0.75rem;
++    padding-right: 0.75rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(41 41 41 / var(--nexo-text-opacity, 1));
++    transition-property: color, background-color, border-color, text-decoration-color, fill, stroke;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 150ms;
++  }
++
++  .library-page-button-18:hover {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(243 243 243 / var(--nexo-bg-opacity, 1));
++  }
++
++  .library-page-book-open-2 {
++    height: 0.875rem;
++    width: 0.875rem;
++    --nexo-text-opacity: 1;
++    color: rgb(59 130 246 / var(--nexo-text-opacity, 1));
++  }
++
++  .library-page-button-19 {
++    display: flex;
++    width: 100%;
++    cursor: pointer;
++    align-items: center;
++    justify-content: center;
++    gap: 0.375rem;
++    border-radius: 0.5rem;
++    --nexo-bg-opacity: 1;
++    background-color: rgb(37 99 235 / var(--nexo-bg-opacity, 1));
++    padding-top: 0.625rem;
++    padding-bottom: 0.625rem;
++    padding-left: 0.75rem;
++    padding-right: 0.75rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 700;
++    --nexo-text-opacity: 1;
++    color: rgb(255 255 255 / var(--nexo-text-opacity, 1));
++    --nexo-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
++    --nexo-shadow-colored: 0 1px 2px var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++    transition-property: all;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 150ms;
++  }
++
++  .library-page-button-19:hover {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(59 130 246 / var(--nexo-bg-opacity, 1));
++  }
++
++  .library-page-play {
++    height: 0.875rem;
++    width: 0.875rem;
++    fill: currentColor;
++  }
++
++  .library-page-button-20 {
++    display: flex;
++    width: 100%;
++    cursor: pointer;
++    align-items: center;
++    justify-content: center;
++    gap: 0.375rem;
++    border-radius: 0.5rem;
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    padding-top: 0.5rem;
++    padding-bottom: 0.5rem;
++    padding-left: 0.75rem;
++    padding-right: 0.75rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(64 64 64 / var(--nexo-text-opacity, 1));
++    transition-property: color, background-color, border-color, text-decoration-color, fill, stroke;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 150ms;
++  }
++
++  .library-page-button-20:hover {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(243 243 243 / var(--nexo-bg-opacity, 1));
++  }
++}
++
++@layer pages {
++  .library-page-dynamic-1 {
++    width: var(--library-page-width);
++  }
++}
+diff --git a/frontend/src/pages/LibraryPage/LibraryPage.jsx b/frontend/src/pages/LibraryPage/LibraryPage.jsx
+new file mode 100644
+index 0000000000000000000000000000000000000000..f4647ac6bea17decb19f9221f1d09e6f576f0f08
+--- /dev/null
++++ b/frontend/src/pages/LibraryPage/LibraryPage.jsx
+@@ -0,0 +1,498 @@
++import { lerJsonCompativel } from '../../utils/fieldCompatibility.js';
++import './LibraryPage.css';
++import { PaginaEstado } from '../../components/StatusPage';
++import { useState, useEffect } from 'react';
++import { Link, useSearchParams } from 'react-router-dom';
++import {
++  LuBookOpen as BookOpen,
++  LuPlay as Play,
++  LuCircleCheck as CheckCircle2,
++  LuEye as Eye,
++  LuEyeOff as EyeOff,
++  LuPin as Pin,
++} from 'react-icons/lu';
++import { Botao } from '../../components/Button';
++import { useAvisos } from '../../components/Alerts';
++import { useAutenticacao } from '../../contexts/AuthContext';
++import { api } from '../../services/api';
++import { formatarCategoria } from '../../utils/formatting';
++import { EsqueletoCartoes } from '../../components/Skeleton';
++
++export const BibliotecaPagina = () => {
++  const { user: utilizador } = useAutenticacao();
++  const [inscricoes, definirInscricoes] = useState([]);
++  const [pesquisarParametros, definirPesquisarParametros] = useSearchParams();
++  const inicialFiltrar = pesquisarParametros.get('filter') || 'all';
++  const [filtrar, definirFiltrar] = useState(inicialFiltrar);
++  const [carregamento, definirCarregamento] = useState(true);
++  const [erro, definirErro] = useState('');
++  const [revision, definirRevision] = useState(0);
++  const { toast: aviso } = useAvisos();
++  const [ocultarConcluido, definirOcultarConcluido] = useState(() => {
++    return (
++      (localStorage.getItem('nexo_hide_completed') ??
++        localStorage.getItem('learnspace_hide_completed')) === 'true'
++    );
++  });
++  const [ocultoCursoIds, definirOcultoCursoIds] = useState(() => {
++    try {
++      return lerJsonCompativel(
++        localStorage.getItem('nexo_hidden_courses') ||
++          localStorage.getItem('learnspace_hidden_courses') ||
++          '[]',
++      );
++    } catch {
++      return [];
++    }
++  });
++  const [afixadoCursoIds, definirAfixadoCursoIds] = useState(() => {
++    try {
++      return lerJsonCompativel(
++        localStorage.getItem(`nexo_pinned_courses_${utilizador?.id}`) || '[]',
++      );
++    } catch {
++      return [];
++    }
++  });
++  const alternarAfixarCurso = (cursoId, titulo = 'Curso', evento) => {
++    if (evento) {
++      evento.preventDefault();
++      evento.stopPropagation();
++    }
++
++    definirAfixadoCursoIds((anterior) => {
++      const isAfixado = anterior.includes(cursoId);
++      const seguinte = isAfixado ? anterior.filter((id) => id !== cursoId) : [cursoId, ...anterior];
++      if (utilizador?.id) {
++        localStorage.setItem(`nexo_pinned_courses_${utilizador.id}`, JSON.stringify(seguinte));
++        window.dispatchEvent(new Event('nexo_pins_changed'));
++      }
++
++      aviso({
++        title: isAfixado ? 'Curso Desafixado' : 'Curso Afixado',
++        message: isAfixado
++          ? `"${titulo}" foi removido dos seus cursos afixados.`
++          : `"${titulo}" foi afixado no topo da sua biblioteca.`,
++        type: 'info',
++      });
++
++      return seguinte;
++    });
++  };
++
++  useEffect(() => {
++    const qFiltrar = pesquisarParametros.get('filter');
++    if (qFiltrar && ['all', 'in-progress', 'completed', 'created', 'hidden'].includes(qFiltrar)) {
++      definirFiltrar(qFiltrar);
++    }
++  }, [pesquisarParametros]);
++
++  const alternarOcultarCurso = (cursoId, titulo = 'Curso') => {
++    definirOcultoCursoIds((anterior) => {
++      let seguinte;
++      if (anterior.includes(cursoId)) {
++        seguinte = anterior.filter((id) => id !== cursoId);
++        aviso({
++          title: 'Curso Reexibido',
++          message: `"${titulo}" está novamente visível na biblioteca e na barra lateral.`,
++          type: 'success',
++        });
++      } else {
++        seguinte = [...anterior, cursoId];
++        aviso({
++          title: 'Curso Ocultado',
++          message: `"${titulo}" foi ocultado da lista principal e da barra lateral.`,
++          type: 'info',
++        });
++      }
++
++      localStorage.setItem('nexo_hidden_courses', JSON.stringify(seguinte));
++      window.dispatchEvent(new Event('nexo_courses_visibility_changed'));
++
++      return seguinte;
++    });
++  };
++
++  const alternarOcultarTodosConcluido = () => {
++    definirOcultarConcluido((anterior) => {
++      const seguinte = !anterior;
++
++      localStorage.setItem('nexo_hide_completed', String(seguinte));
++      window.dispatchEvent(new Event('nexo_courses_visibility_changed'));
++      aviso({
++        title: seguinte ? 'Cursos Concluídos Ocultados' : 'Cursos Concluídos Visíveis',
++        message: seguinte
++          ? 'Os cursos finalizados foram ocultados da lista principal e barra lateral.'
++          : 'Todos os cursos concluídos estão agora visíveis.',
++        type: 'info',
++      });
++
++      return seguinte;
++    });
++  };
++
++  useEffect(() => {
++    let ativo = true;
++
++    definirCarregamento(true);
++    definirErro('');
++    api
++      .get('/cursos/minha-aprendizagem')
++      .then(({ data: dados }) => {
++        if (ativo) definirInscricoes(dados || []);
++      })
++      .catch((erro2) => {
++        if (ativo) definirErro(erro2.message || 'Não foi possível carregar os seus cursos.');
++      })
++      .finally(() => {
++        if (ativo) definirCarregamento(false);
++      });
++
++    return () => {
++      ativo = false;
++    };
++  }, [utilizador?.id, revision]);
++
++  const isCursoOculto = (evento) => {
++    const isFinished = evento.isCompleted || (evento.percentagemProgresso || 0) >= 100;
++    const isManuallyOculto = ocultoCursoIds.includes(evento.course?.id);
++
++    return isManuallyOculto || (ocultarConcluido && isFinished);
++  };
++
++  const ocultoInscricoes = inscricoes.filter(isCursoOculto);
++  const visibleInscricoes = inscricoes.filter((evento) => !isCursoOculto(evento));
++  const criadoContar = inscricoes.filter((evento) => evento.isCreator).length;
++  const tratarSelecionarFiltrar = (novoFiltrar) => {
++    definirFiltrar(novoFiltrar);
++    if (novoFiltrar === 'all') {
++      pesquisarParametros.delete('filter');
++      definirPesquisarParametros(pesquisarParametros);
++    } else {
++      definirPesquisarParametros({
++        filter: novoFiltrar,
++      });
++    }
++  };
++
++  const baseFiltered =
++    filtrar === 'hidden'
++      ? ocultoInscricoes
++      : visibleInscricoes.filter((evento) => {
++          if (filtrar === 'in-progress')
++            return (
++              !evento.isCompleted && !evento.isCreator && (evento.percentagemProgresso || 0) < 100
++            );
++          if (filtrar === 'completed')
++            return (
++              (evento.isCompleted || (evento.percentagemProgresso || 0) >= 100) && !evento.isCreator
++            );
++          if (filtrar === 'created') return evento.isCreator;
++
++          return true;
++        });
++  const filtered = [...baseFiltered].sort((a, b) => {
++    const aId = a.course?.id || a.idCurso;
++    const bId = b.course?.id || b.idCurso;
++    const aAfixado = afixadoCursoIds.includes(aId);
++    const bAfixado = afixadoCursoIds.includes(bId);
++    if (aAfixado && !bAfixado) return -1;
++    if (!aAfixado && bAfixado) return 1;
++
++    return 0;
++  });
++  if (erro)
++    return (
++      <PaginaEstado
++        title="Não foi possível carregar a biblioteca"
++        message={erro}
++        onRetry={() => definirRevision((valor) => valor + 1)}
++      />
++    );
++
++  return (
++    <div className="library-page-panel">
++      <div className="library-page-panel-2">
++        <div>
++          <h1 className="library-page-title">Os Meus Cursos</h1>
++          <p className="library-page-description">
++            Aceda aos seus cursos ativos, continue de onde parou e interaja com os colegas de turma.
++          </p>
++        </div>
++
++        <div className="library-page-panel-4 no-scrollbar">
++          <button
++            onClick={() => tratarSelecionarFiltrar('all')}
++            className={`library-page-button ${filtrar === 'all' ? 'library-page-button-2' : 'library-page-button-3'}`}
++          >
++            Todos ({visibleInscricoes.length})
++          </button>
++          <button
++            onClick={() => tratarSelecionarFiltrar('in-progress')}
++            className={`library-page-button ${filtrar === 'in-progress' ? 'library-page-button-2' : 'library-page-button-3'}`}
++          >
++            Em Progresso
++          </button>
++          <button
++            onClick={() => tratarSelecionarFiltrar('completed')}
++            className={`library-page-button ${filtrar === 'completed' ? 'library-page-button-2' : 'library-page-button-3'}`}
++          >
++            Concluídos
++          </button>
++          {criadoContar > 0 && (
++            <button
++              onClick={() => tratarSelecionarFiltrar('created')}
++              className={`library-page-button-4 ${filtrar === 'created' ? 'library-page-button-2' : 'library-page-button-3'}`}
++            >
++              Criados ({criadoContar})
++            </button>
++          )}
++          <button
++            onClick={() => tratarSelecionarFiltrar('hidden')}
++            className={`library-page-button-5 ${filtrar === 'hidden' ? 'library-page-button-7' : 'library-page-button-8'}`}
++            title="Ver cursos ocultados"
++          >
++            <EyeOff className="library-page-book-open" />
++            <span>Ver Ocultos ({ocultoInscricoes.length})</span>
++          </button>
++          <button
++            onClick={alternarOcultarTodosConcluido}
++            className={`library-page-button-9 ${ocultarConcluido ? 'library-page-button-10' : 'library-page-button-11'}`}
++            title="Ocultar ou mostrar cursos já finalizados"
++          >
++            {ocultarConcluido ? (
++              <EyeOff className="library-page-book-open" />
++            ) : (
++              <Eye className="library-page-book-open" />
++            )}
++            <span className="library-page-label">
++              {ocultarConcluido ? 'Concluídos Ocultos' : 'Ocultar Concluídos'}
++            </span>
++          </button>
++        </div>
++      </div>
++
++      {carregamento ? (
++        <EsqueletoCartoes count={6} label="A carregar os seus cursos" />
++      ) : filtered.length === 0 ? (
++        filtrar === 'hidden' ? (
++          <div className="library-page-panel-7">
++            <div className="library-page-panel-8">
++              <Eye className="library-page-eye" />
++            </div>
++            <h3 className="library-page-subheading">Nenhum curso oculto</h3>
++            <p className="library-page-description-3">
++              Todos os seus cursos estão visíveis na biblioteca principal. Para ocultar um curso,
++              clique no ícone de ocultar no cartão respetivo.
++            </p>
++            <Botao
++              variant="secondary"
++              size="md"
++              onClick={() => definirFiltrar('all')}
++              className="library-page-button-12"
++            >
++              Ver Todos os Cursos
++            </Botao>
++          </div>
++        ) : (
++          <div className="library-page-panel-9">
++            <div className="library-page-panel-10">
++              <BookOpen className="library-page-eye" />
++            </div>
++            <h3 className="library-page-subheading">Ainda não está inscrito em nenhum curso</h3>
++            <p className="library-page-description-3">
++              Explore o nosso catálogo e inscreva-se em cursos com aulas práticas, comunidade e
++              salas de dúvidas.
++            </p>
++            <Link to="/explorar">
++              <Botao
++                as="span"
++                variant="primary"
++                size="lg"
++                className="library-page-button-12"
++              >
++                Explorar Catálogo de Cursos
++              </Botao>
++            </Link>
++          </div>
++        )
++      ) : (
++        <div className="library-page-panel-11">
++          {filtered.map((inscricao) => {
++            const curso = inscricao.course;
++            if (!curso) return null;
++            const progresso = inscricao.percentagemProgresso || inscricao.progressPercentage || 0;
++            const isFinished = inscricao.isCompleted || progresso >= 100;
++
++            return (
++              <div
++                key={inscricao.id}
++                className="library-page-panel-12 ui-group"
++              >
++                <Link
++                  to={`/cursos/${curso.id}`}
++                  className="library-page-link group/thumb"
++                >
++                  <img
++                    src={curso.urlMiniatura || '/images/curso-sem-capa.svg'}
++                    alt={curso.title}
++                    className="library-page-image"
++                  />
++                  <div className="library-page-panel-13" />
++
++                  <div className="library-page-panel-14">
++                    <span className="library-page-label-2">
++                      {formatarCategoria(curso.category)}
++                    </span>
++                    {inscricao.isCreator && <span className="library-page-label-3">Criador</span>}
++                    {afixadoCursoIds.includes(curso.id) && (
++                      <span className="library-page-label-4">
++                        <Pin className="library-page-pin" />
++                        <span>Afixado</span>
++                      </span>
++                    )}
++                  </div>
++
++                  <div className="library-page-panel-15">
++                    <button
++                      onClick={(evento) => alternarAfixarCurso(curso.id, curso.title, evento)}
++                      className={`library-page-button-13 ${afixadoCursoIds.includes(curso.id) ? 'library-page-button-14' : 'library-page-button-15'}`}
++                      title={
++                        afixadoCursoIds.includes(curso.id) ? 'Desafixar curso' : 'Afixar curso'
++                      }
++                    >
++                      <Pin
++                        className={`library-page-book-open ${afixadoCursoIds.includes(curso.id) ? 'library-page-pin-2' : ''}`}
++                      />
++                    </button>
++                    {filtrar === 'hidden' ? (
++                      <>
++                        <span className="library-page-label-5">
++                          <EyeOff className="library-page-book-open" />
++                          <span>Oculto</span>
++                        </span>
++                        <button
++                          onClick={(evento) => {
++                            evento.preventDefault();
++                            evento.stopPropagation();
++                            alternarOcultarCurso(curso.id, curso.title);
++                          }}
++                          className="library-page-button-16"
++                          title="Voltar a mostrar curso na biblioteca"
++                        >
++                          <Eye className="library-page-eye-2" />
++                          <span>Mostrar</span>
++                        </button>
++                      </>
++                    ) : (
++                      <>
++                        {isFinished ? (
++                          <span className="library-page-label-6">
++                            <CheckCircle2 className="library-page-book-open" />
++                            <span>Concluído</span>
++                          </span>
++                        ) : (
++                          <span className="library-page-label-7">{progresso}%</span>
++                        )}
++                        <button
++                          onClick={(evento) => {
++                            evento.preventDefault();
++                            evento.stopPropagation();
++                            alternarOcultarCurso(curso.id, curso.title);
++                          }}
++                          className="library-page-button-17"
++                          title="Ocultar curso"
++                        >
++                          <EyeOff className="library-page-eye-off" />
++                        </button>
++                      </>
++                    )}
++                  </div>
++
++                  <div className="library-page-panel-16">
++                    <span className="library-page-label-8">
++                      {curso.creator?.name
++                        ? `Prof. ${curso.creator.name}`
++                        : 'Formador Especialista'}
++                    </span>
++                    <span className="library-page-label-9">
++                      {curso.duracaoHoras || 12}h conteúdo
++                    </span>
++                  </div>
++                </Link>
++
++                <div className="library-page-panel-17">
++                  <div>
++                    <Link
++                      to={`/cursos/${curso.id}`}
++                      className="library-page-link-2"
++                    >
++                      <h3 className="library-page-subheading-2">{curso.title}</h3>
++                    </Link>
++
++                    <div className="library-page-panel-18">
++                      <div className="library-page-panel-19">
++                        <span className="library-page-label-10">Progresso do Curso</span>
++                        <span
++                          className={isFinished ? 'library-page-label-11' : 'library-page-label-12'}
++                        >
++                          {progresso}% Concluído
++                        </span>
++                      </div>
++                      <div className="library-page-panel-20">
++                        <div
++                          className={[
++                            `library-page-panel-21 ${isFinished ? 'library-page-panel-22' : 'library-page-panel-23'}`,
++                            'library-page-dynamic-1',
++                          ]
++                            .filter(Boolean)
++                            .join(' ')}
++                          style={{
++                            '--library-page-width': `${Math.max(5, progresso)}%`,
++                          }}
++                        />
++                      </div>
++                    </div>
++                  </div>
++
++                  <div className="library-page-panel-24">
++                    <div className="library-page-panel-25">
++                      <Link
++                        to={`/cursos/${curso.id}`}
++                        className="library-page-link-3 library-page-button-18"
++                        title="Ver detalhes do curso, currículo e formador"
++                      >
++                        <BookOpen className="library-page-book-open-2" />
++                        <span>Ver Detalhes</span>
++                      </Link>
++                      <Link
++                        to={`/aprender/${curso.id}`}
++                        className="library-page-link-3 library-page-button-19"
++                        title="Aceder à sala de aulas"
++                      >
++                        <Play className="library-page-play" />
++                        <span>{isFinished ? 'Rever' : 'Aulas'}</span>
++                      </Link>
++                    </div>
++
++                    {filtrar === 'hidden' && (
++                      <button
++                        onClick={() => alternarOcultarCurso(curso.id, curso.title)}
++                        className="library-page-button-20"
++                      >
++                        <Eye className="library-page-book-open-2" />
++                        <span>Reexibir na Biblioteca</span>
++                      </button>
++                    )}
++                  </div>
++                </div>
++              </div>
++            );
++          })}
++        </div>
++      )}
++    </div>
++  );
++};
++
++export default BibliotecaPagina;
+diff --git a/frontend/src/pages/LibraryPage/index.js b/frontend/src/pages/LibraryPage/index.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..2b661f603b6d85176d947ad12702f83c52049237
+--- /dev/null
++++ b/frontend/src/pages/LibraryPage/index.js
+@@ -0,0 +1,3 @@
++export { default } from './LibraryPage.jsx';
++
++export * from './LibraryPage.jsx';

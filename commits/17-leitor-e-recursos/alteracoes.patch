@@ -1,0 +1,4940 @@
+From e937d447522d971103ba71441ac563948e0ba507 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Mariana=20Rocha=20=28Simula=C3=A7=C3=A3o=29?=
+ <mariana.rocha@example.invalid>
+Date: Tue, 17 Nov 2026 10:15:00 +0000
+Subject: [PATCH] =?UTF-8?q?Montar=20o=20leitor,=20o=20v=C3=ADdeo=20e=20os?=
+ =?UTF-8?q?=20recursos?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Apresentar o programa, mostrar cada tipo de aula e integrar materiais, notas e vídeo. O leitor usa o estado da inscrição para mostrar o avanço e o bloqueio de aulas.
+---
+ .../CourseDocumentsView.css                   |  161 ++
+ .../CourseDocumentsView.jsx                   |   59 +
+ .../components/CourseDocumentsView/index.js   |    1 +
+ .../LessonNotesTab/LessonNotesTab.css         |  116 +
+ .../LessonNotesTab/LessonNotesTab.jsx         |  123 ++
+ .../src/components/LessonNotesTab/index.js    |    1 +
+ .../LessonResourcesTab/LessonResourcesTab.css |  106 +
+ .../LessonResourcesTab/LessonResourcesTab.jsx |   46 +
+ .../components/LessonResourcesTab/index.js    |    1 +
+ .../LessonVideoPlayer/LessonVideoPlayer.css   |  453 ++++
+ .../LessonVideoPlayer/LessonVideoPlayer.jsx   |  303 +++
+ .../src/components/LessonVideoPlayer/index.js |    1 +
+ .../CoursePlayerPage/CoursePlayerPage.css     | 1950 +++++++++++++++++
+ .../CoursePlayerPage/CoursePlayerPage.jsx     | 1482 +++++++++++++
+ frontend/src/pages/CoursePlayerPage/index.js  |    3 +
+ 15 files changed, 4806 insertions(+)
+ create mode 100644 frontend/src/components/CourseDocumentsView/CourseDocumentsView.css
+ create mode 100644 frontend/src/components/CourseDocumentsView/CourseDocumentsView.jsx
+ create mode 100644 frontend/src/components/CourseDocumentsView/index.js
+ create mode 100644 frontend/src/components/LessonNotesTab/LessonNotesTab.css
+ create mode 100644 frontend/src/components/LessonNotesTab/LessonNotesTab.jsx
+ create mode 100644 frontend/src/components/LessonNotesTab/index.js
+ create mode 100644 frontend/src/components/LessonResourcesTab/LessonResourcesTab.css
+ create mode 100644 frontend/src/components/LessonResourcesTab/LessonResourcesTab.jsx
+ create mode 100644 frontend/src/components/LessonResourcesTab/index.js
+ create mode 100644 frontend/src/components/LessonVideoPlayer/LessonVideoPlayer.css
+ create mode 100644 frontend/src/components/LessonVideoPlayer/LessonVideoPlayer.jsx
+ create mode 100644 frontend/src/components/LessonVideoPlayer/index.js
+ create mode 100644 frontend/src/pages/CoursePlayerPage/CoursePlayerPage.css
+ create mode 100644 frontend/src/pages/CoursePlayerPage/CoursePlayerPage.jsx
+ create mode 100644 frontend/src/pages/CoursePlayerPage/index.js
+
+diff --git a/frontend/src/components/CourseDocumentsView/CourseDocumentsView.css b/frontend/src/components/CourseDocumentsView/CourseDocumentsView.css
+new file mode 100644
+index 0000000000000000000000000000000000000000..ea2aab26850309eefd81d707c8c1053102ced198
+--- /dev/null
++++ b/frontend/src/components/CourseDocumentsView/CourseDocumentsView.css
+@@ -0,0 +1,161 @@
++@layer components {
++  .course-documents-view-panel {
++    margin-left: auto;
++    margin-right: auto;
++    display: flex;
++    width: 100%;
++    max-width: 64rem;
++    flex: 1 1 0%;
++    animation: fadeIn 0.15s ease-out forwards;
++    flex-direction: column;
++    gap: 1.5rem;
++    overflow-y: auto;
++    padding: 1.5rem;
++  }
++
++  @media (min-width: 640px) {
++    .course-documents-view-panel {
++      padding: 2rem;
++    }
++  }
++
++  .course-documents-view-subheading {
++    margin-bottom: 0.25rem;
++    font-size: 1.5rem;
++    line-height: 2rem;
++    font-weight: 650;
++    --nexo-text-opacity: 1;
++    color: rgb(23 23 23 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-documents-view-description {
++    font-size: 0.875rem;
++    line-height: 1.25rem;
++    --nexo-text-opacity: 1;
++    color: rgb(82 82 82 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-documents-view-panel-2 {
++    border-radius: 1rem;
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(255 255 255 / var(--nexo-bg-opacity, 1));
++    padding: 3rem;
++    text-align: center;
++  }
++
++  .course-documents-view-file-text {
++    margin-left: auto;
++    margin-right: auto;
++    margin-bottom: 0.75rem;
++    height: 2.5rem;
++    width: 2.5rem;
++    --nexo-text-opacity: 1;
++    color: rgb(150 150 150 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-documents-view-caption {
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-documents-view-description-2 {
++    margin-top: 0.25rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    --nexo-text-opacity: 1;
++    color: rgb(115 115 115 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-documents-view-panel-3 {
++    display: grid;
++    grid-template-columns: repeat(1, minmax(0, 1fr));
++    gap: 1rem;
++  }
++
++  @media (min-width: 640px) {
++    .course-documents-view-panel-3 {
++      grid-template-columns: repeat(2, minmax(0, 1fr));
++    }
++  }
++
++  .course-documents-view-panel-4 {
++    display: flex;
++    align-items: center;
++    justify-content: space-between;
++    gap: 0.75rem;
++    border-radius: 0.75rem;
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(255 255 255 / var(--nexo-bg-opacity, 1));
++    padding: 1rem;
++    --nexo-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
++    --nexo-shadow-colored: 0 1px 2px var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++  }
++
++  .course-documents-view-panel-5 {
++    display: flex;
++    min-width: 0px;
++    align-items: center;
++    gap: 0.75rem;
++  }
++
++  .course-documents-view-file-text-2 {
++    height: 1rem;
++    width: 1rem;
++    flex-shrink: 0;
++    --nexo-text-opacity: 1;
++    color: rgb(59 130 246 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-documents-view-label {
++    overflow: hidden;
++    text-overflow: ellipsis;
++    white-space: nowrap;
++    font-size: 0.875rem;
++    line-height: 1.25rem;
++    font-weight: 500;
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-documents-view-link {
++    display: flex;
++    flex-shrink: 0;
++    align-items: center;
++    gap: 0.375rem;
++    border-radius: 0.5rem;
++    --nexo-bg-opacity: 1;
++    background-color: rgb(239 246 255 / var(--nexo-bg-opacity, 1));
++    padding-left: 0.75rem;
++    padding-right: 0.75rem;
++    padding-top: 0.375rem;
++    padding-bottom: 0.375rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(37 99 235 / var(--nexo-text-opacity, 1));
++    transition-property: color, background-color, border-color, text-decoration-color, fill, stroke;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 150ms;
++  }
++
++  .course-documents-view-link:hover {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(219 234 254 / var(--nexo-bg-opacity, 1));
++  }
++
++  .course-documents-view-download {
++    height: 0.875rem;
++    width: 0.875rem;
++  }
++}
+diff --git a/frontend/src/components/CourseDocumentsView/CourseDocumentsView.jsx b/frontend/src/components/CourseDocumentsView/CourseDocumentsView.jsx
+new file mode 100644
+index 0000000000000000000000000000000000000000..8e3704ddcec7083b58b21e40057e84afee57e55d
+--- /dev/null
++++ b/frontend/src/components/CourseDocumentsView/CourseDocumentsView.jsx
+@@ -0,0 +1,59 @@
++import { seguroDescarregarUrl } from '../../utils/safeUrl';
++import './CourseDocumentsView.css';
++import { LuFileText as FileText, LuDownload as Download } from 'react-icons/lu';
++
++export const CursoDocumentosVista = ({ documents: documentos = [] }) => {
++  const docsToRender = Array.isArray(documentos) && documentos.length > 0 ? documentos : [];
++
++  return (
++    <div className="course-documents-view-panel custom-scrollbar">
++      <div>
++        <h3 className="course-documents-view-subheading">Documentos e Recursos do Curso</h3>
++        <p className="course-documents-view-description">
++          Lista de ficheiros e materiais associados pelo formador.
++        </p>
++      </div>
++
++      {docsToRender.length === 0 ? (
++        <div className="course-documents-view-panel-2">
++          <FileText className="course-documents-view-file-text" />
++          <h4 className="course-documents-view-caption">Sem ficheiros adicionais</h4>
++          <p className="course-documents-view-description-2">
++            Não existem documentos associados a este curso.
++          </p>
++        </div>
++      ) : (
++        <div className="course-documents-view-panel-3">
++          {docsToRender.map((doc, idx) => {
++            const docTitulo = doc.title || doc.name || `Documento ${idx + 1}`;
++            const ficheiroHref = seguroDescarregarUrl(doc.url || doc.data);
++
++            return (
++              <div
++                key={doc.id || doc.title || idx}
++                className="course-documents-view-panel-4"
++              >
++                <div className="course-documents-view-panel-5">
++                  <FileText className="course-documents-view-file-text-2" />
++                  <span className="course-documents-view-label">{docTitulo}</span>
++                </div>
++                {ficheiroHref && (
++                  <a
++                    href={ficheiroHref}
++                    download={doc.fileName || docTitulo}
++                    target="_blank"
++                    rel="noopener noreferrer"
++                    className="course-documents-view-link"
++                  >
++                    <Download className="course-documents-view-download" />
++                    <span>Transferir</span>
++                  </a>
++                )}
++              </div>
++            );
++          })}
++        </div>
++      )}
++    </div>
++  );
++};
+diff --git a/frontend/src/components/CourseDocumentsView/index.js b/frontend/src/components/CourseDocumentsView/index.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..b13d4eb024e0038c250cfbe47deb4fb358f4d75f
+--- /dev/null
++++ b/frontend/src/components/CourseDocumentsView/index.js
+@@ -0,0 +1 @@
++export * from './CourseDocumentsView';
+diff --git a/frontend/src/components/LessonNotesTab/LessonNotesTab.css b/frontend/src/components/LessonNotesTab/LessonNotesTab.css
+new file mode 100644
+index 0000000000000000000000000000000000000000..81fe7c1084b21cb526b7c1d98dfe2fbfc6fd5d5a
+--- /dev/null
++++ b/frontend/src/components/LessonNotesTab/LessonNotesTab.css
+@@ -0,0 +1,116 @@
++@layer components {
++  .lesson-notes-tab-panel {
++    display: flex;
++    animation: fadeIn 0.15s ease-out forwards;
++    flex-direction: column;
++    gap: 1rem;
++    border-radius: 0.75rem;
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(255 255 255 / var(--nexo-bg-opacity, 1));
++    padding: 1.5rem;
++    --nexo-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
++    --nexo-shadow-colored: 0 1px 2px var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++  }
++
++  .lesson-notes-tab-panel-2 {
++    display: flex;
++    align-items: center;
++    justify-content: space-between;
++  }
++
++  .lesson-notes-tab-caption {
++    font-size: 1rem;
++    line-height: 1.5rem;
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++  }
++
++  .lesson-notes-tab-description {
++    margin-top: 0.125rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    --nexo-text-opacity: 1;
++    color: rgb(115 115 115 / var(--nexo-text-opacity, 1));
++  }
++
++  .lesson-notes-tab-button {
++    cursor: pointer;
++    border-radius: 0.5rem;
++    --nexo-bg-opacity: 1;
++    background-color: rgb(37 99 235 / var(--nexo-bg-opacity, 1));
++    padding-left: 1.25rem;
++    padding-right: 1.25rem;
++    padding-top: 0.5rem;
++    padding-bottom: 0.5rem;
++    font-size: 0.875rem;
++    line-height: 1.25rem;
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(255 255 255 / var(--nexo-text-opacity, 1));
++    --nexo-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
++    --nexo-shadow-colored: 0 1px 2px var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++    transition-property: all;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 150ms;
++  }
++
++  .lesson-notes-tab-button:hover {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(29 78 216 / var(--nexo-bg-opacity, 1));
++  }
++
++  .lesson-notes-tab-button:disabled {
++    opacity: 0.5;
++  }
++
++  .lesson-notes-tab-textarea {
++    width: 100%;
++    border-radius: 0.5rem;
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(212 212 212 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(250 250 250 / var(--nexo-bg-opacity, 1));
++    padding: 0.75rem;
++    font-family: var(--font-sans);
++    font-size: 0.875rem;
++    line-height: 1.25rem;
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++    transition-property: all;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 150ms;
++  }
++
++  .lesson-notes-tab-textarea::placeholder {
++    --nexo-text-opacity: 1;
++    color: rgb(150 150 150 / var(--nexo-text-opacity, 1));
++  }
++
++  .lesson-notes-tab-textarea:focus {
++    --nexo-border-opacity: 1;
++    border-color: rgb(37 99 235 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(255 255 255 / var(--nexo-bg-opacity, 1));
++    outline: 2px solid transparent;
++    outline-offset: 2px;
++    --nexo-ring-offset-shadow: var(--nexo-ring-inset) 0 0 0 var(--nexo-ring-offset-width)
++      var(--nexo-ring-offset-color);
++    --nexo-ring-shadow: var(--nexo-ring-inset) 0 0 0 calc(2px + var(--nexo-ring-offset-width))
++      var(--nexo-ring-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow), var(--nexo-ring-shadow), var(--nexo-shadow, 0 0 #0000);
++    --nexo-ring-opacity: 1;
++    --nexo-ring-color: rgb(219 234 254 / var(--nexo-ring-opacity, 1));
++  }
++}
+diff --git a/frontend/src/components/LessonNotesTab/LessonNotesTab.jsx b/frontend/src/components/LessonNotesTab/LessonNotesTab.jsx
+new file mode 100644
+index 0000000000000000000000000000000000000000..fa162ade5bfcc67002edae4dfec0cc480faf7034
+--- /dev/null
++++ b/frontend/src/components/LessonNotesTab/LessonNotesTab.jsx
+@@ -0,0 +1,123 @@
++import './LessonNotesTab.css';
++import { useState, useEffect, useRef } from 'react';
++import { api } from '../../services/api';
++import { soundEffects } from '../../services/soundEffects';
++import { EsqueletoLinhas } from '../Skeleton';
++
++export const AulaNotasSeparador = ({
++  idAula: aulaId,
++  initialNote: inicialNota = '',
++  onSave: onGuardar,
++}) => {
++  const [notaConteudo, definirNotaConteudo] = useState(inicialNota);
++  const [isSaving, definirIsSaving] = useState(false);
++  const [carregamento, definirCarregamento] = useState(true);
++  const [erro, definirErro] = useState('');
++  const [carregarErro, definirCarregarErro] = useState(false);
++  const [guardado, definirGuardado] = useState(false);
++  const [retry, definirRetry] = useState(0);
++  const submitting = useRef(false);
++
++  useEffect(() => {
++    let ativo = true;
++
++    definirNotaConteudo(inicialNota);
++    definirCarregamento(true);
++    definirErro('');
++    definirCarregarErro(false);
++    definirGuardado(false);
++    if (!aulaId) {
++      definirCarregamento(false);
++
++      return;
++    }
++
++    api
++      .get(`/notas/${encodeURIComponent(aulaId)}`)
++      .then(({ data: dados }) => {
++        if (ativo) definirNotaConteudo(dados.content || '');
++      })
++      .catch((erro2) => {
++        if (ativo) {
++          definirCarregarErro(true);
++          definirErro(erro2.message || 'Não foi possível carregar as notas.');
++        }
++      })
++      .finally(() => {
++        if (ativo) definirCarregamento(false);
++      });
++
++    return () => {
++      ativo = false;
++    };
++  }, [inicialNota, aulaId, retry]);
++
++  const tratarGuardar = async () => {
++    if (!aulaId || carregamento || submitting.current) return;
++    submitting.current = true;
++    definirErro('');
++    definirGuardado(false);
++    definirIsSaving(true);
++    try {
++      await api
++        .post(`/notas/${aulaId}`, {
++          content: notaConteudo,
++        })
++        .then(({ data: dados }) => dados);
++      soundEffects.reproduzirSucesso();
++      definirGuardado(true);
++      if (onGuardar) onGuardar(notaConteudo);
++    } catch (erro2) {
++      definirErro(erro2.message || 'Não foi possível guardar as notas.');
++    } finally {
++      submitting.current = false;
++      definirIsSaving(false);
++    }
++  };
++
++  return (
++    <div className="lesson-notes-tab-panel">
++      <div className="lesson-notes-tab-panel-2">
++        <div>
++          <h4 className="lesson-notes-tab-caption">Notas Pessoais da Aula</h4>
++          <p className="lesson-notes-tab-description">
++            Guardadas na sua conta ao selecionar «Guardar Notas».
++          </p>
++        </div>
++        <button
++          onClick={tratarGuardar}
++          disabled={isSaving || carregamento || carregarErro}
++          className="lesson-notes-tab-button"
++        >
++          {isSaving ? 'A guardar...' : 'Guardar Notas'}
++        </button>
++      </div>
++      {carregamento && <EsqueletoLinhas count={2} label="A carregar notas" />}
++      {guardado && <p role="status">Notas guardadas.</p>}
++      {erro && (
++        <p role="alert">
++          {erro}{' '}
++          <button
++            type="button"
++            onClick={() => (carregarErro ? definirRetry((n) => n + 1) : tratarGuardar())}
++          >
++            Tentar novamente
++          </button>
++        </p>
++      )}
++      <textarea
++        aria-label="Notas pessoais da aula"
++        maxLength={20000}
++        disabled={carregamento || isSaving || carregarErro}
++        rows={6}
++        value={notaConteudo}
++        onChange={(evento) => {
++          definirNotaConteudo(evento.target.value);
++          definirGuardado(false);
++        }}
++        placeholder="Escreva as suas anotações técnicas aqui..."
++        className="lesson-notes-tab-textarea"
++      />
++    </div>
++  );
++};
+diff --git a/frontend/src/components/LessonNotesTab/index.js b/frontend/src/components/LessonNotesTab/index.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..223aa7601ebc99194fa2d54ffc571a0fff80cdec
+--- /dev/null
++++ b/frontend/src/components/LessonNotesTab/index.js
+@@ -0,0 +1 @@
++export * from './LessonNotesTab';
+diff --git a/frontend/src/components/LessonResourcesTab/LessonResourcesTab.css b/frontend/src/components/LessonResourcesTab/LessonResourcesTab.css
+new file mode 100644
+index 0000000000000000000000000000000000000000..2165565f4a20d716b04ac9969bd843ca1d8d16ff
+--- /dev/null
++++ b/frontend/src/components/LessonResourcesTab/LessonResourcesTab.css
+@@ -0,0 +1,106 @@
++@layer components {
++  .lesson-resources-tab-panel {
++    border-radius: 1rem;
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(250 250 250 / var(--nexo-bg-opacity, 1));
++    padding: 2rem;
++    text-align: center;
++    font-size: 0.875rem;
++    line-height: 1.25rem;
++    --nexo-text-opacity: 1;
++    color: rgb(115 115 115 / var(--nexo-text-opacity, 1));
++  }
++
++  .lesson-resources-tab-panel-2 {
++    display: grid;
++    animation: fadeIn 0.15s ease-out forwards;
++    grid-template-columns: repeat(1, minmax(0, 1fr));
++    gap: 1rem;
++  }
++
++  @media (min-width: 640px) {
++    .lesson-resources-tab-panel-2 {
++      grid-template-columns: repeat(2, minmax(0, 1fr));
++    }
++  }
++
++  .lesson-resources-tab-panel-3 {
++    display: flex;
++    align-items: center;
++    justify-content: space-between;
++    gap: 0.75rem;
++    border-radius: 0.75rem;
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(255 255 255 / var(--nexo-bg-opacity, 1));
++    padding: 1rem;
++    --nexo-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
++    --nexo-shadow-colored: 0 1px 2px var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++  }
++
++  .lesson-resources-tab-panel-4 {
++    display: flex;
++    min-width: 0px;
++    align-items: center;
++    gap: 0.75rem;
++  }
++
++  .lesson-resources-tab-file-text {
++    height: 1rem;
++    width: 1rem;
++    flex-shrink: 0;
++    --nexo-text-opacity: 1;
++    color: rgb(59 130 246 / var(--nexo-text-opacity, 1));
++  }
++
++  .lesson-resources-tab-label {
++    overflow: hidden;
++    text-overflow: ellipsis;
++    white-space: nowrap;
++    font-size: 0.875rem;
++    line-height: 1.25rem;
++    font-weight: 500;
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++  }
++
++  .lesson-resources-tab-link {
++    display: flex;
++    flex-shrink: 0;
++    align-items: center;
++    gap: 0.375rem;
++    border-radius: 0.5rem;
++    --nexo-bg-opacity: 1;
++    background-color: rgb(239 246 255 / var(--nexo-bg-opacity, 1));
++    padding-left: 0.75rem;
++    padding-right: 0.75rem;
++    padding-top: 0.375rem;
++    padding-bottom: 0.375rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(37 99 235 / var(--nexo-text-opacity, 1));
++    transition-property: color, background-color, border-color, text-decoration-color, fill, stroke;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 150ms;
++  }
++
++  .lesson-resources-tab-link:hover {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(219 234 254 / var(--nexo-bg-opacity, 1));
++  }
++
++  .lesson-resources-tab-download {
++    height: 0.875rem;
++    width: 0.875rem;
++  }
++}
+diff --git a/frontend/src/components/LessonResourcesTab/LessonResourcesTab.jsx b/frontend/src/components/LessonResourcesTab/LessonResourcesTab.jsx
+new file mode 100644
+index 0000000000000000000000000000000000000000..74cd58343f53d505314ebd4ecc879fa4c3889e99
+--- /dev/null
++++ b/frontend/src/components/LessonResourcesTab/LessonResourcesTab.jsx
+@@ -0,0 +1,46 @@
++import { seguroDescarregarUrl } from '../../utils/safeUrl';
++import './LessonResourcesTab.css';
++import { LuFileText as FileText, LuDownload as Download } from 'react-icons/lu';
++
++export const AulaRecursosSeparador = ({ resources: recursos = [] }) => {
++  if (recursos.length === 0) {
++    return (
++      <div className="lesson-resources-tab-panel">
++        Não existem recursos adicionais associados a esta aula.
++      </div>
++    );
++  }
++
++  return (
++    <div className="lesson-resources-tab-panel-2">
++      {recursos.map((resposta, idx) => {
++        const docTitulo = resposta.title || resposta.name || `Recurso ${idx + 1}`;
++        const ficheiroHref = seguroDescarregarUrl(resposta.url || resposta.data);
++
++        return (
++          <div
++            key={resposta.id || docTitulo || idx}
++            className="lesson-resources-tab-panel-3"
++          >
++            <div className="lesson-resources-tab-panel-4">
++              <FileText className="lesson-resources-tab-file-text" />
++              <span className="lesson-resources-tab-label">{docTitulo}</span>
++            </div>
++            {ficheiroHref && (
++              <a
++                href={ficheiroHref}
++                download={resposta.fileName || docTitulo}
++                target="_blank"
++                rel="noopener noreferrer"
++                className="lesson-resources-tab-link"
++              >
++                <Download className="lesson-resources-tab-download" />
++                <span>Transferir</span>
++              </a>
++            )}
++          </div>
++        );
++      })}
++    </div>
++  );
++};
+diff --git a/frontend/src/components/LessonResourcesTab/index.js b/frontend/src/components/LessonResourcesTab/index.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..211de26cc2f786d8fba3ca3c193aeee637fec53d
+--- /dev/null
++++ b/frontend/src/components/LessonResourcesTab/index.js
+@@ -0,0 +1 @@
++export * from './LessonResourcesTab';
+diff --git a/frontend/src/components/LessonVideoPlayer/LessonVideoPlayer.css b/frontend/src/components/LessonVideoPlayer/LessonVideoPlayer.css
+new file mode 100644
+index 0000000000000000000000000000000000000000..bfc67414c9a75f65c125d1a100c2e7c381833e8b
+--- /dev/null
++++ b/frontend/src/components/LessonVideoPlayer/LessonVideoPlayer.css
+@@ -0,0 +1,453 @@
++@layer components {
++  .lesson-video-player-panel {
++    display: flex;
++    flex-direction: column;
++    gap: 1.5rem;
++    -webkit-font-smoothing: antialiased;
++    -moz-osx-font-smoothing: grayscale;
++  }
++
++  .lesson-video-player-panel-2 {
++    position: relative;
++    aspect-ratio: 16 / 9;
++    overflow: hidden;
++    border-radius: 0.75rem;
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(41 41 41 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(0 0 0 / var(--nexo-bg-opacity, 1));
++    --nexo-shadow: 0 25px 50px -12px rgb(0 0 0 / 0.25);
++    --nexo-shadow-colored: 0 25px 50px -12px var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++  }
++
++  .lesson-video-player-embed,
++  .lesson-video-player-iframe {
++    display: block;
++    height: 100%;
++    width: 100%;
++    border-width: 0px;
++  }
++
++  .lesson-video-player-video {
++    height: 100%;
++    width: 100%;
++    object-fit: cover;
++  }
++
++  .lesson-video-player-panel-3 {
++    display: flex;
++    height: 100%;
++    width: 100%;
++    flex-direction: column;
++    align-items: center;
++    justify-content: center;
++    background-image: linear-gradient(to bottom right, var(--nexo-gradient-stops));
++    --nexo-gradient-from: #1c1c1c var(--nexo-gradient-from-position);
++    --nexo-gradient-to: rgb(28 28 28 / 0) var(--nexo-gradient-to-position);
++    --nexo-gradient-stops: var(--nexo-gradient-from), var(--nexo-gradient-to);
++    --nexo-gradient-to: rgb(0 0 0 / 0) var(--nexo-gradient-to-position);
++    --nexo-gradient-stops:
++      var(--nexo-gradient-from), #000 var(--nexo-gradient-via-position), var(--nexo-gradient-to);
++    --nexo-gradient-to: #171717 var(--nexo-gradient-to-position);
++    padding: 2rem;
++    text-align: center;
++  }
++
++  .lesson-video-player-panel-4 {
++    margin-bottom: 1rem;
++    display: flex;
++    height: 4rem;
++    width: 4rem;
++    align-items: center;
++    justify-content: center;
++    border-radius: 1rem;
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(64 64 64 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(41 41 41 / var(--nexo-bg-opacity, 1));
++    --nexo-text-opacity: 1;
++    color: rgb(255 255 255 / var(--nexo-text-opacity, 1));
++    --nexo-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
++    --nexo-shadow-colored:
++      0 10px 15px -3px var(--nexo-shadow-color), 0 4px 6px -4px var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++  }
++
++  .lesson-video-player-video-2 {
++    height: 2rem;
++    width: 2rem;
++    --nexo-text-opacity: 1;
++    color: rgb(212 212 212 / var(--nexo-text-opacity, 1));
++  }
++
++  .lesson-video-player-subheading {
++    margin-bottom: 0.375rem;
++    font-size: 1.125rem;
++    line-height: 1.75rem;
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(255 255 255 / var(--nexo-text-opacity, 1));
++  }
++
++  .lesson-video-player-description {
++    margin-bottom: 1.5rem;
++    max-width: 28rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    line-height: 1.625;
++    --nexo-text-opacity: 1;
++    color: rgb(150 150 150 / var(--nexo-text-opacity, 1));
++  }
++
++  .lesson-video-player-button {
++    display: flex;
++    cursor: pointer;
++    align-items: center;
++    gap: 0.5rem;
++    border-radius: 0.75rem;
++    --nexo-bg-opacity: 1;
++    background-color: rgb(255 255 255 / var(--nexo-bg-opacity, 1));
++    padding-left: 1.5rem;
++    padding-right: 1.5rem;
++    padding-top: 0.625rem;
++    padding-bottom: 0.625rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 500;
++    --nexo-text-opacity: 1;
++    color: rgb(23 23 23 / var(--nexo-text-opacity, 1));
++    --nexo-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
++    --nexo-shadow-colored:
++      0 4px 6px -1px var(--nexo-shadow-color), 0 2px 4px -2px var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++    transition-property: all;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 150ms;
++  }
++
++  .lesson-video-player-button:hover {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(243 243 243 / var(--nexo-bg-opacity, 1));
++  }
++
++  .lesson-video-player-play {
++    height: 1rem;
++    width: 1rem;
++    fill: currentColor;
++  }
++
++  .lesson-video-player-panel-5 {
++    position: absolute;
++    left: 0px;
++    right: 0px;
++    bottom: 0px;
++    display: flex;
++    flex-direction: column;
++    gap: 0.5rem;
++    background-image: linear-gradient(to top, var(--nexo-gradient-stops));
++    --nexo-gradient-from: rgb(0 0 0 / 0.9) var(--nexo-gradient-from-position);
++    --nexo-gradient-to: rgb(0 0 0 / 0) var(--nexo-gradient-to-position);
++    --nexo-gradient-stops: var(--nexo-gradient-from), var(--nexo-gradient-to);
++    --nexo-gradient-to: rgb(0 0 0 / 0) var(--nexo-gradient-to-position);
++    --nexo-gradient-stops:
++      var(--nexo-gradient-from), rgb(0 0 0 / 0.4) var(--nexo-gradient-via-position),
++      var(--nexo-gradient-to);
++    --nexo-gradient-to: transparent var(--nexo-gradient-to-position);
++    padding: 1rem;
++    opacity: 0;
++    transition-property: opacity;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 150ms;
++  }
++
++  .ui-group:hover .lesson-video-player-panel-5 {
++    opacity: 1;
++  }
++
++  .lesson-video-player-field {
++    height: 0.375rem;
++    width: 100%;
++    cursor: pointer;
++    appearance: none;
++    border-radius: 0.5rem;
++    --nexo-bg-opacity: 1;
++    background-color: rgb(64 64 64 / var(--nexo-bg-opacity, 1));
++    accent-color: #fff;
++  }
++
++  .lesson-video-player-panel-6 {
++    display: flex;
++    align-items: center;
++    justify-content: space-between;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 500;
++    --nexo-text-opacity: 1;
++    color: rgb(255 255 255 / var(--nexo-text-opacity, 1));
++  }
++
++  .lesson-video-player-panel-7 {
++    display: flex;
++    align-items: center;
++    gap: 0.75rem;
++  }
++
++  .lesson-video-player-button-2 {
++    cursor: pointer;
++    padding: 0.375rem;
++  }
++
++  .lesson-video-player-button-2:hover {
++    --nexo-text-opacity: 1;
++    color: rgb(212 212 212 / var(--nexo-text-opacity, 1));
++  }
++
++  .lesson-video-player-pause {
++    height: 1.25rem;
++    width: 1.25rem;
++  }
++
++  .lesson-video-player-play-2 {
++    height: 1.25rem;
++    width: 1.25rem;
++    fill: currentColor;
++  }
++
++  .lesson-video-player-panel-8 {
++    display: flex;
++    align-items: center;
++    gap: 0.375rem;
++  }
++
++  .lesson-video-player-volume-x {
++    height: 1.25rem;
++    width: 1.25rem;
++    --nexo-text-opacity: 1;
++    color: rgb(251 113 133 / var(--nexo-text-opacity, 1));
++  }
++
++  .lesson-video-player-label {
++    font-family: var(--font-sans);
++    font-size: 0.75rem;
++    line-height: 1rem;
++    --nexo-text-opacity: 1;
++    color: rgb(212 212 212 / var(--nexo-text-opacity, 1));
++  }
++
++  .lesson-video-player-panel-9 {
++    position: relative;
++  }
++
++  .lesson-video-player-button-3 {
++    cursor: pointer;
++    border-radius: 0.375rem;
++    background-color: rgb(41 41 41 / 0.8);
++    padding-left: 0.5rem;
++    padding-right: 0.5rem;
++    padding-top: 0.25rem;
++    padding-bottom: 0.25rem;
++    font-family: var(--font-sans);
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 500;
++  }
++
++  .lesson-video-player-button-3:hover {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(64 64 64 / var(--nexo-bg-opacity, 1));
++  }
++
++  .lesson-video-player-panel-10 {
++    position: absolute;
++    bottom: 2rem;
++    right: 0px;
++    z-index: 20;
++    display: flex;
++    flex-direction: column;
++    gap: 0.25rem;
++    border-radius: 0.75rem;
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(41 41 41 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(28 28 28 / var(--nexo-bg-opacity, 1));
++    padding: 0.375rem;
++    --nexo-shadow: 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);
++    --nexo-shadow-colored:
++      0 20px 25px -5px var(--nexo-shadow-color), 0 8px 10px -6px var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++  }
++
++  .lesson-video-player-button-4 {
++    cursor: pointer;
++    border-radius: 0.5rem;
++    padding-left: 0.75rem;
++    padding-right: 0.75rem;
++    padding-top: 0.25rem;
++    padding-bottom: 0.25rem;
++    text-align: left;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 500;
++  }
++
++  .lesson-video-player-button-5 {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(255 255 255 / var(--nexo-bg-opacity, 1));
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(23 23 23 / var(--nexo-text-opacity, 1));
++  }
++
++  .lesson-video-player-button-6 {
++    --nexo-text-opacity: 1;
++    color: rgb(212 212 212 / var(--nexo-text-opacity, 1));
++  }
++
++  .lesson-video-player-button-6:hover {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(41 41 41 / var(--nexo-bg-opacity, 1));
++  }
++
++  .lesson-video-player-button-7 {
++    cursor: pointer;
++    border-radius: 0.25rem;
++    padding: 0.375rem;
++  }
++
++  .lesson-video-player-button-8 {
++    --nexo-text-opacity: 1;
++    color: rgb(255 255 255 / var(--nexo-text-opacity, 1));
++  }
++
++  .lesson-video-player-button-9 {
++    --nexo-text-opacity: 1;
++    color: rgb(115 115 115 / var(--nexo-text-opacity, 1));
++  }
++
++  .lesson-video-player-button-9:hover {
++    --nexo-text-opacity: 1;
++    color: rgb(255 255 255 / var(--nexo-text-opacity, 1));
++  }
++
++  .lesson-video-player-panel-11 {
++    display: flex;
++    flex-wrap: wrap;
++    gap: 1rem;
++    align-items: center;
++    justify-content: space-between;
++    border-radius: 1rem;
++    border-width: 1px;
++    border-color: rgb(229 229 229 / 0.8);
++    --nexo-bg-opacity: 1;
++    background-color: rgb(255 255 255 / var(--nexo-bg-opacity, 1));
++    padding: 1rem;
++    --nexo-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
++    --nexo-shadow-colored: 0 1px 2px var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++  }
++
++  @media (min-width: 640px) {
++    .lesson-video-player-panel-11 {
++      padding: 1.25rem;
++    }
++  }
++
++  .lesson-video-player-heading {
++    font-size: 1rem;
++    line-height: 1.5rem;
++    font-weight: 600;
++    letter-spacing: -0.025em;
++    --nexo-text-opacity: 1;
++    color: rgb(23 23 23 / var(--nexo-text-opacity, 1));
++  }
++
++  @media (min-width: 640px) {
++    .lesson-video-player-heading {
++      font-size: 1.125rem;
++      line-height: 1.75rem;
++    }
++  }
++
++  .lesson-video-player-description-2 {
++    margin-top: 0.125rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    --nexo-text-opacity: 1;
++    color: rgb(115 115 115 / var(--nexo-text-opacity, 1));
++  }
++
++  .lesson-video-player-button-10 {
++    display: flex;
++    cursor: pointer;
++    align-items: center;
++    gap: 0.5rem;
++    border-radius: 0.75rem;
++    padding-left: 1.25rem;
++    padding-right: 1.25rem;
++    padding-top: 0.625rem;
++    padding-bottom: 0.625rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 500;
++    transition-property: all;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 150ms;
++  }
++
++  .lesson-video-player-button-12 {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(23 23 23 / var(--nexo-bg-opacity, 1));
++    --nexo-text-opacity: 1;
++    color: rgb(255 255 255 / var(--nexo-text-opacity, 1));
++    --nexo-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
++    --nexo-shadow-colored: 0 1px 2px var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++  }
++
++  .lesson-video-player-button-12:hover {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(41 41 41 / var(--nexo-bg-opacity, 1));
++  }
++
++  .lesson-video-player-fallback {
++    max-width: 24rem;
++    font-size: 0.875rem;
++  }
++
++  .lesson-video-player-fallback p {
++    margin-bottom: 0.5rem;
++  }
++
++  .lesson-video-player-fallback button:disabled {
++    opacity: 0.55;
++    cursor: not-allowed;
++  }
++
++}
++@layer overrides {
++  .lesson-video-player-external {
++    display: inline-flex;
++    align-items: center;
++    min-height: 2rem;
++    color: #0057d1;
++    font-size: 0.875rem;
++    text-decoration: underline;
++    text-underline-offset: 0.2em;
++  }
++}
+diff --git a/frontend/src/components/LessonVideoPlayer/LessonVideoPlayer.jsx b/frontend/src/components/LessonVideoPlayer/LessonVideoPlayer.jsx
+new file mode 100644
+index 0000000000000000000000000000000000000000..6b04f4f9da6b9ce9cc471f7481168cdbc780572d
+--- /dev/null
++++ b/frontend/src/components/LessonVideoPlayer/LessonVideoPlayer.jsx
+@@ -0,0 +1,303 @@
++import './LessonVideoPlayer.css';
++import { useEffect, useEffectEvent, useRef, useState } from 'react';
++import VimeoPlayer from '@vimeo/player';
++import YouTubePlayer from 'youtube-player';
++import {
++  LuPlay as Play,
++  LuPause as Pause,
++  LuVolume2 as Volume2,
++  LuVolumeX as VolumeX,
++  LuVideo as Video,
++} from 'react-icons/lu';
++import { formatarDuracao } from '../../utils/formatting';
++import { seguroExternoUrl } from '../../utils/safeUrl';
++
++export function obterVideoIncorporado(ligacao) {
++  const segura = seguroExternoUrl(ligacao);
++  if (!segura || segura.startsWith('/')) return null;
++  const url = new URL(segura);
++  const { hostname, pathname, searchParams } = url;
++  const segmentos = pathname.split('/').filter(Boolean);
++  if (['youtube.com', 'www.youtube.com', 'm.youtube.com', 'www.youtube-nocookie.com', 'youtube-nocookie.com', 'youtu.be'].includes(hostname)) {
++    const id = hostname === 'youtu.be' ? segmentos[0]
++      : segmentos[0] === 'watch' ? searchParams.get('v')
++        : ['embed', 'shorts', 'live'].includes(segmentos[0]) ? segmentos[1] : null;
++    if (typeof id === 'string' && /^[a-zA-Z0-9_-]{11}$/.test(id))
++      return { src: `https://www.youtube-nocookie.com/embed/${id}?rel=0&playsinline=1`, plataforma: 'YouTube' };
++  }
++  if (['vimeo.com', 'www.vimeo.com', 'player.vimeo.com'].includes(hostname)) {
++    const match = pathname.match(/^\/(?:video\/)?(\d+)(?:\/([a-zA-Z0-9]+))?\/?$/);
++    if (match) {
++      const codigo = searchParams.get('h') || match[2];
++      const src = new URL(`https://player.vimeo.com/video/${match[1]}`);
++      if (codigo && /^[a-zA-Z0-9]+$/.test(codigo)) src.searchParams.set('h', codigo);
++      return { src: src.href, plataforma: 'Vimeo' };
++    }
++  }
++  return null;
++}
++
++export const AulaVideoLeitor = ({
++  urlVideo,
++  title: titulo,
++  duracaoMinutos: duracaoMin = 15,
++  onVideoEnd: onFimVideo,
++}) => {
++  const videoUrl = seguroExternoUrl(urlVideo);
++  const { src: incorporadoSrc, plataforma } = obterVideoIncorporado(videoUrl) || {};
++  const videoRef = useRef(null);
++  const incorporadoRef = useRef(null);
++  const [isPlaying, definirIsPlaying] = useState(false);
++
++  const [isMuted, definirIsMuted] = useState(false);
++  const [playbackRate, definirPlaybackRate] = useState(1);
++  const [mostrarVelocidadeMenu, definirMostrarVelocidadeMenu] = useState(false);
++  const [atualTempo, definirAtualTempo] = useState(0);
++  const [duracao, definirDuracao] = useState(duracaoMin * 60);
++  const [erroVideo, definirErroVideo] = useState('');
++  const [leituraExterna, definirLeituraExterna] = useState(false);
++  const [abriuLigacao, definirAbriuLigacao] = useState(false);
++  const sinalizarFim = useEffectEvent(() => onFimVideo?.());
++
++  useEffect(() => {
++    if (!incorporadoSrc) return;
++    const url = new URL(incorporadoSrc);
++    if (plataforma === 'YouTube') {
++      url.searchParams.set('enablejsapi', '1');
++      url.searchParams.set('origin', window.location.origin);
++    }
++
++    const recipiente = incorporadoRef.current;
++    const iframe = document.createElement('iframe');
++    iframe.title = titulo;
++    iframe.src = url.href;
++    iframe.allow = 'autoplay; encrypted-media; gyroscope; picture-in-picture; fullscreen';
++    iframe.referrerPolicy = 'strict-origin-when-cross-origin';
++    iframe.allowFullscreen = true;
++    iframe.className = 'lesson-video-player-iframe';
++    recipiente.append(iframe);
++
++    let ativo = true;
++    const lidarComErro = () => {
++      if (ativo) definirLeituraExterna(true);
++    };
++    const limite = window.setTimeout(lidarComErro, 12000);
++    const pronto = () => {
++      window.clearTimeout(limite);
++      if (ativo) definirLeituraExterna(false);
++    };
++    const terminou = () => {
++      if (ativo) sinalizarFim();
++    };
++    let removerLeitor;
++    if (plataforma === 'YouTube') {
++      const leitor = YouTubePlayer(iframe);
++      const prontoListener = leitor.on('ready', pronto);
++      const estadoListener = leitor.on('stateChange', ({ data }) => {
++        if (data === 0) terminou();
++      });
++      const erroListener = leitor.on('error', lidarComErro);
++      removerLeitor = () => {
++        leitor.off(prontoListener);
++        leitor.off(estadoListener);
++        leitor.off(erroListener);
++        leitor.destroy().catch(() => {});
++      };
++    } else {
++      const leitor = new VimeoPlayer(iframe);
++      leitor.ready().then(pronto, lidarComErro);
++      leitor.on('ended', terminou);
++      leitor.on('error', lidarComErro);
++      removerLeitor = () => leitor.destroy().catch(() => {});
++    }
++
++    return () => {
++      ativo = false;
++      window.clearTimeout(limite);
++      removerLeitor();
++      iframe.remove();
++    };
++  }, [incorporadoSrc, plataforma, titulo]);
++
++  const alternarReproduzir = async () => {
++    const video = videoRef.current;
++    if (!video) return;
++    definirErroVideo('');
++    if (!video.paused) {
++      video.pause();
++
++      return;
++    }
++
++    try {
++      await video.play();
++    } catch {
++      definirErroVideo(
++        'Não foi possível reproduzir o vídeo. Verifique a ligação e tente novamente.',
++      );
++    }
++  };
++
++  const tratarTempoAtualizar = () => {
++    if (videoRef.current) {
++      definirAtualTempo(videoRef.current.currentTime);
++      if (videoRef.current.duration) {
++        definirDuracao(videoRef.current.duration);
++      }
++    }
++  };
++
++  const tratarSeek = (evento) => {
++    const tempo = Number(evento.target.value);
++    if (videoRef.current) {
++      videoRef.current.currentTime = tempo;
++      definirAtualTempo(tempo);
++    }
++  };
++
++  const tratarVelocidadeAlterar = (velocidade) => {
++    if (videoRef.current) {
++      videoRef.current.playbackRate = velocidade;
++      definirPlaybackRate(velocidade);
++    }
++
++    definirMostrarVelocidadeMenu(false);
++  };
++
++  const alternarMute = () => {
++    if (!videoRef.current) return;
++    videoRef.current.muted = !isMuted;
++    definirIsMuted(!isMuted);
++  };
++
++  return (
++    <div className="lesson-video-player-panel">
++      <div className="lesson-video-player-panel-2 ui-group">
++        {incorporadoSrc ? (
++          <div className="lesson-video-player-embed" ref={incorporadoRef} />
++        ) : videoUrl ? (
++          <video
++            ref={videoRef}
++            src={videoUrl}
++            playsInline
++            preload="metadata"
++            onPlay={() => definirIsPlaying(true)}
++            onPause={() => definirIsPlaying(false)}
++            onError={() => definirErroVideo('O vídeo não está disponível neste momento.')}
++            onTimeUpdate={tratarTempoAtualizar}
++            onLoadedMetadata={tratarTempoAtualizar}
++            onEnded={() => {
++              definirIsPlaying(false);
++              onFimVideo?.();
++            }}
++            className="lesson-video-player-video"
++          />
++        ) : (
++          <div className="lesson-video-player-panel-3">
++            <div className="lesson-video-player-panel-4">
++              <Video className="lesson-video-player-video-2" />
++            </div>
++            <h3 className="lesson-video-player-subheading">{titulo}</h3>
++            <p className="lesson-video-player-description">
++              Esta aula ainda não tem um vídeo disponível.
++            </p>
++          </div>
++        )}
++
++        {!incorporadoSrc && videoUrl && (
++          <div className="lesson-video-player-panel-5">
++            <input
++              aria-label="Posição do vídeo"
++              type="range"
++              min={0}
++              max={duracao || 100}
++              value={atualTempo}
++              onChange={tratarSeek}
++              className="lesson-video-player-field"
++            />
++
++            <div className="lesson-video-player-panel-6">
++              <div className="lesson-video-player-panel-7">
++                <button
++                  aria-label={isPlaying ? 'Pausar vídeo' : 'Reproduzir vídeo'}
++                  onClick={alternarReproduzir}
++                  className="lesson-video-player-button-2"
++                >
++                  {isPlaying ? (
++                    <Pause className="lesson-video-player-pause" />
++                  ) : (
++                    <Play className="lesson-video-player-play-2" />
++                  )}
++                </button>
++
++                <div className="lesson-video-player-panel-8">
++                  <button
++                    aria-label={isMuted ? 'Ativar som' : 'Silenciar vídeo'}
++                    onClick={alternarMute}
++                    className="lesson-video-player-button-2"
++                  >
++                    {isMuted ? (
++                      <VolumeX className="lesson-video-player-volume-x" />
++                    ) : (
++                      <Volume2 className="lesson-video-player-pause" />
++                    )}
++                  </button>
++                  <span className="lesson-video-player-label">
++                    {formatarDuracao(atualTempo)} / {formatarDuracao(duracao)}
++                  </span>
++                </div>
++              </div>
++
++              <div className="lesson-video-player-panel-7">
++                <div className="lesson-video-player-panel-9">
++                  <button
++                    onClick={() => definirMostrarVelocidadeMenu(!mostrarVelocidadeMenu)}
++                    className="lesson-video-player-button-3"
++                  >
++                    {playbackRate}x
++                  </button>
++                  {mostrarVelocidadeMenu && (
++                    <div className="lesson-video-player-panel-10">
++                      {[0.75, 1, 1.25, 1.5, 2].map((velocidade) => (
++                        <button
++                          key={velocidade}
++                          onClick={() => tratarVelocidadeAlterar(velocidade)}
++                          className={`lesson-video-player-button-4 ${playbackRate === velocidade ? 'lesson-video-player-button-5' : 'lesson-video-player-button-6'}`}
++                        >
++                          {velocidade}x
++                        </button>
++                      ))}
++                    </div>
++                  )}
++                </div>
++              </div>
++            </div>
++          </div>
++        )}
++      </div>
++
++      {erroVideo && <p role="alert">{erroVideo}</p>}
++      <div className="lesson-video-player-panel-11">
++        <div>
++          <h2 className="lesson-video-player-heading">{titulo}</h2>
++          <p className="lesson-video-player-description-2">
++            Duração estimada: {duracaoMin} minutos
++          </p>
++          {(incorporadoSrc || (videoUrl && erroVideo)) && (
++            <a className="lesson-video-player-external" href={videoUrl} target="_blank" rel="noopener noreferrer" onClick={() => definirAbriuLigacao(true)}>
++              {plataforma ? `Abrir no ${plataforma}` : 'Abrir vídeo noutra janela'}
++            </a>
++          )}
++        </div>
++        {(leituraExterna || erroVideo) && videoUrl && (
++          <div className="lesson-video-player-fallback">
++            <p>Se o leitor estiver indisponível, abre o vídeo noutra janela e confirma quando terminares.</p>
++            <button type="button" className="lesson-video-player-button-10 lesson-video-player-button-12" disabled={!abriuLigacao} onClick={() => onFimVideo?.()}>
++              Já vi o vídeo
++            </button>
++          </div>
++        )}
++      </div>
++    </div>
++  );
++};
+diff --git a/frontend/src/components/LessonVideoPlayer/index.js b/frontend/src/components/LessonVideoPlayer/index.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..d5cc61a9e728e9a8f708e54dbb0fc3606ab5d646
+--- /dev/null
++++ b/frontend/src/components/LessonVideoPlayer/index.js
+@@ -0,0 +1 @@
++export * from './LessonVideoPlayer';
+diff --git a/frontend/src/pages/CoursePlayerPage/CoursePlayerPage.css b/frontend/src/pages/CoursePlayerPage/CoursePlayerPage.css
+new file mode 100644
+index 0000000000000000000000000000000000000000..1ac6041ada5d190bc4ac4da076adc304fef6fee6
+--- /dev/null
++++ b/frontend/src/pages/CoursePlayerPage/CoursePlayerPage.css
+@@ -0,0 +1,1950 @@
++@layer pages {
++  .course-player-panel {
++    display: flex;
++    height: calc(100dvh - 4rem);
++    align-items: center;
++    justify-content: center;
++    --nexo-bg-opacity: 1;
++    background-color: rgb(9 10 15 / var(--nexo-bg-opacity, 1));
++    font-family: var(--font-sans);
++    font-size: 0.75rem;
++    line-height: 1rem;
++    --nexo-text-opacity: 1;
++    color: rgb(161 161 170 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-player-label {
++    margin-right: 0.5rem;
++    height: 0.5rem;
++    width: 0.5rem;
++    animation: ping 1s cubic-bezier(0, 0, 0.2, 1) infinite;
++    border-radius: 9999px;
++    --nexo-bg-opacity: 1;
++    background-color: rgb(16 185 129 / var(--nexo-bg-opacity, 1));
++  }
++
++  .course-player-panel-2 {
++    display: flex;
++    height: calc(100dvh - 4rem);
++    align-items: center;
++    justify-content: center;
++    --nexo-bg-opacity: 1;
++    background-color: rgb(9 10 15 / var(--nexo-bg-opacity, 1));
++    --nexo-text-opacity: 1;
++    color: rgb(255 255 255 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-player-panel-3 {
++    display: flex;
++    height: calc(100dvh - 4rem);
++    overflow: hidden;
++    --nexo-bg-opacity: 1;
++    background-color: rgb(250 250 250 / var(--nexo-bg-opacity, 1));
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-player-panel-3 *::selection,
++  .course-player-panel-3::selection {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(219 234 254 / var(--nexo-bg-opacity, 1));
++  }
++
++  .course-player-panel-4 {
++    display: none;
++    height: 100%;
++    flex-shrink: 0;
++  }
++
++  @media (min-width: 768px) {
++    .course-player-panel-4 {
++      display: flex;
++    }
++  }
++
++  .course-player-panel-5 {
++    position: fixed;
++    inset: 0px;
++    z-index: 50;
++    display: flex;
++  }
++
++  @media (min-width: 768px) {
++    .course-player-panel-5 {
++      display: none;
++    }
++  }
++
++  .course-player-panel-6 {
++    position: fixed;
++    inset: 0px;
++    background-color: rgb(0 0 0 / 0.6);
++    transition-property: opacity;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 150ms;
++  }
++
++  .course-player-panel-7 {
++    position: relative;
++    z-index: 10;
++    display: flex;
++    height: 100%;
++    width: 18rem;
++    max-width: 85vw;
++    flex-direction: column;
++    --nexo-bg-opacity: 1;
++    background-color: rgb(255 255 255 / var(--nexo-bg-opacity, 1));
++    --nexo-shadow: 0 25px 50px -12px rgb(0 0 0 / 0.25);
++    --nexo-shadow-colored: 0 25px 50px -12px var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++  }
++
++  .course-player-main {
++    display: flex;
++    min-width: 0px;
++    flex: 1 1 0%;
++    flex-direction: column;
++    overflow: hidden;
++    --nexo-bg-opacity: 1;
++    background-color: rgb(250 250 250 / var(--nexo-bg-opacity, 1));
++  }
++
++  .course-player-header {
++    display: flex;
++    height: 4rem;
++    flex-shrink: 0;
++    align-items: center;
++    justify-content: space-between;
++    border-bottom-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(255 255 255 / var(--nexo-bg-opacity, 1));
++    padding-left: 0.75rem;
++    padding-right: 0.75rem;
++    --nexo-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
++    --nexo-shadow-colored: 0 1px 2px var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++  }
++
++  @media (min-width: 640px) {
++    .course-player-header {
++      padding-left: 1.5rem;
++      padding-right: 1.5rem;
++    }
++  }
++
++  .course-player-panel-8 {
++    display: flex;
++    min-width: 0px;
++    align-items: center;
++    gap: 0.5rem;
++  }
++
++  @media (min-width: 640px) {
++    .course-player-panel-8 {
++      gap: 1rem;
++    }
++  }
++
++  .course-player-button {
++    margin-left: -0.25rem;
++    flex-shrink: 0;
++    cursor: pointer;
++    border-radius: 0.75rem;
++    padding: 0.5rem;
++    --nexo-text-opacity: 1;
++    color: rgb(82 82 82 / var(--nexo-text-opacity, 1));
++    transition-property: color, background-color, border-color, text-decoration-color, fill, stroke;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 150ms;
++  }
++
++  .course-player-button:hover {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(243 243 243 / var(--nexo-bg-opacity, 1));
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++  }
++
++  @media (min-width: 768px) {
++    .course-player-button {
++      display: none;
++    }
++  }
++
++  .course-player-menu {
++    height: 1.25rem;
++    width: 1.25rem;
++  }
++
++  .course-player-panel-9 {
++    display: flex;
++    max-width: 200px;
++    align-items: center;
++    gap: 0.5rem;
++    overflow: hidden;
++    text-overflow: ellipsis;
++    white-space: nowrap;
++  }
++
++  @media (min-width: 480px) {
++    .course-player-panel-9 {
++      max-width: 20rem;
++    }
++  }
++
++  @media (min-width: 640px) {
++    .course-player-panel-9 {
++      max-width: 28rem;
++    }
++  }
++
++  .course-player-help-circle {
++    height: 1rem;
++    width: 1rem;
++    flex-shrink: 0;
++    --nexo-text-opacity: 1;
++    color: rgb(37 99 235 / var(--nexo-text-opacity, 1));
++  }
++
++  @media (min-width: 640px) {
++    .course-player-help-circle {
++      height: 1.25rem;
++      width: 1.25rem;
++    }
++  }
++
++  .course-player-sparkles {
++    height: 1rem;
++    width: 1rem;
++    flex-shrink: 0;
++    --nexo-text-opacity: 1;
++    color: rgb(147 51 234 / var(--nexo-text-opacity, 1));
++  }
++
++  @media (min-width: 640px) {
++    .course-player-sparkles {
++      height: 1.25rem;
++      width: 1.25rem;
++    }
++  }
++
++  .course-player-lock {
++    height: 1rem;
++    width: 1rem;
++    flex-shrink: 0;
++    --nexo-text-opacity: 1;
++    color: rgb(217 119 6 / var(--nexo-text-opacity, 1));
++  }
++
++  @media (min-width: 640px) {
++    .course-player-lock {
++      height: 1.25rem;
++      width: 1.25rem;
++    }
++  }
++
++  .course-player-label-2 {
++    overflow: hidden;
++    text-overflow: ellipsis;
++    white-space: nowrap;
++    font-size: 0.875rem;
++    line-height: 1.25rem;
++    font-weight: 650;
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++  }
++
++  @media (min-width: 640px) {
++    .course-player-label-2 {
++      font-size: 1rem;
++      line-height: 1.5rem;
++    }
++  }
++
++  .course-player-label-3 {
++    display: none;
++    max-width: 28rem;
++    overflow: hidden;
++    text-overflow: ellipsis;
++    white-space: nowrap;
++    font-size: 0.875rem;
++    line-height: 1.25rem;
++    --nexo-text-opacity: 1;
++    color: rgb(115 115 115 / var(--nexo-text-opacity, 1));
++  }
++
++  @media (min-width: 768px) {
++    .course-player-label-3 {
++      display: inline;
++    }
++  }
++
++  .course-player-label-4 {
++    display: none;
++    border-radius: 9999px;
++    --nexo-bg-opacity: 1;
++    background-color: rgb(254 243 199 / var(--nexo-bg-opacity, 1));
++    padding-left: 0.5rem;
++    padding-right: 0.5rem;
++    padding-top: 0.125rem;
++    padding-bottom: 0.125rem;
++    font-size: 10px;
++    font-weight: 650;
++    text-transform: uppercase;
++    --nexo-text-opacity: 1;
++    color: rgb(180 83 9 / var(--nexo-text-opacity, 1));
++  }
++
++  @media (min-width: 640px) {
++    .course-player-label-4 {
++      display: inline;
++    }
++  }
++
++  .course-player-panel-10 {
++    display: flex;
++    max-width: 140px;
++    align-items: center;
++    gap: 0.5rem;
++    overflow: hidden;
++    text-overflow: ellipsis;
++    white-space: nowrap;
++  }
++
++  @media (min-width: 480px) {
++    .course-player-panel-10 {
++      max-width: 220px;
++    }
++  }
++
++  @media (min-width: 640px) {
++    .course-player-panel-10 {
++      max-width: 28rem;
++    }
++  }
++
++  .course-player-panel-11 {
++    display: flex;
++    max-width: 140px;
++    align-items: center;
++    gap: 0.5rem;
++    overflow: hidden;
++    text-overflow: ellipsis;
++    white-space: nowrap;
++    --nexo-text-opacity: 1;
++    color: rgb(37 99 235 / var(--nexo-text-opacity, 1));
++  }
++
++  @media (min-width: 480px) {
++    .course-player-panel-11 {
++      max-width: 220px;
++    }
++  }
++
++  @media (min-width: 640px) {
++    .course-player-panel-11 {
++      max-width: 28rem;
++    }
++  }
++
++  .course-player-radio {
++    height: 1rem;
++    width: 1rem;
++    flex-shrink: 0;
++    animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
++    --nexo-text-opacity: 1;
++    color: rgb(239 68 68 / var(--nexo-text-opacity, 1));
++  }
++
++  @media (min-width: 640px) {
++    .course-player-radio {
++      height: 1.25rem;
++      width: 1.25rem;
++    }
++  }
++
++  .course-player-panel-12 {
++    display: flex;
++    align-items: center;
++    gap: 0.5rem;
++    overflow: hidden;
++    text-overflow: ellipsis;
++    white-space: nowrap;
++  }
++
++  .course-player-help-circle-2 {
++    height: 1rem;
++    width: 1rem;
++    flex-shrink: 0;
++    --nexo-text-opacity: 1;
++    color: rgb(245 158 11 / var(--nexo-text-opacity, 1));
++  }
++
++  @media (min-width: 640px) {
++    .course-player-help-circle-2 {
++      height: 1.25rem;
++      width: 1.25rem;
++    }
++  }
++
++  .course-player-panel-13 {
++    display: flex;
++    flex-shrink: 0;
++    align-items: center;
++    gap: 0.375rem;
++  }
++
++  @media (min-width: 640px) {
++    .course-player-panel-13 {
++      gap: 0.75rem;
++    }
++  }
++
++  .course-player-button-2 {
++    display: flex;
++    cursor: pointer;
++    align-items: center;
++    gap: 0.375rem;
++    border-radius: 0.75rem;
++    border-width: 1px;
++    padding: 0.5rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 500;
++    transition-property: color, background-color, border-color, text-decoration-color, fill, stroke;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 150ms;
++  }
++
++  .course-player-button-3 {
++    --nexo-border-opacity: 1;
++    border-color: rgb(191 219 254 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(239 246 255 / var(--nexo-bg-opacity, 1));
++    --nexo-text-opacity: 1;
++    color: rgb(37 99 235 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-player-button-4 {
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    --nexo-text-opacity: 1;
++    color: rgb(82 82 82 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-player-button-4:hover {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(243 243 243 / var(--nexo-bg-opacity, 1));
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-player-users {
++    height: 1rem;
++    width: 1rem;
++  }
++
++  .course-player-label-5 {
++    display: none;
++  }
++
++  @media (min-width: 640px) {
++    .course-player-label-5 {
++      display: inline;
++    }
++  }
++
++  .course-player-link {
++    display: none;
++    cursor: pointer;
++    align-items: center;
++    gap: 0.375rem;
++    border-radius: 0.75rem;
++    --nexo-bg-opacity: 1;
++    background-color: rgb(243 243 243 / var(--nexo-bg-opacity, 1));
++    padding-left: 0.75rem;
++    padding-right: 0.75rem;
++    padding-top: 0.375rem;
++    padding-bottom: 0.375rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(64 64 64 / var(--nexo-text-opacity, 1));
++    transition-property: color, background-color, border-color, text-decoration-color, fill, stroke;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 150ms;
++  }
++
++  .course-player-link:hover {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(229 229 229 / var(--nexo-bg-opacity, 1));
++  }
++
++  @media (min-width: 640px) {
++    .course-player-link {
++      display: inline-flex;
++    }
++  }
++
++  .course-player-settings {
++    height: 0.875rem;
++    width: 0.875rem;
++  }
++
++  .course-player-button-5 {
++    display: flex;
++    flex-shrink: 0;
++    cursor: pointer;
++    align-items: center;
++    gap: 0.25rem;
++    border-radius: 0.75rem;
++    padding-left: 0.625rem;
++    padding-right: 0.625rem;
++    padding-top: 0.5rem;
++    padding-bottom: 0.5rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 600;
++    transition-property: all;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 150ms;
++  }
++
++  @media (min-width: 640px) {
++    .course-player-button-5 {
++      gap: 0.5rem;
++      padding-left: 1rem;
++      padding-right: 1rem;
++      font-size: 0.875rem;
++      line-height: 1.25rem;
++    }
++  }
++
++  .course-player-button-6 {
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(167 243 208 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(236 253 245 / var(--nexo-bg-opacity, 1));
++    --nexo-text-opacity: 1;
++    color: rgb(4 120 87 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-player-button-7 {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(37 99 235 / var(--nexo-bg-opacity, 1));
++    --nexo-text-opacity: 1;
++    color: rgb(255 255 255 / var(--nexo-text-opacity, 1));
++    --nexo-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
++    --nexo-shadow-colored:
++      0 4px 6px -1px var(--nexo-shadow-color), 0 2px 4px -2px var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++    --nexo-shadow-color: rgb(59 130 246 / 0.2);
++    --nexo-shadow: var(--nexo-shadow-colored);
++  }
++
++  .course-player-button-7:hover {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(29 78 216 / var(--nexo-bg-opacity, 1));
++  }
++
++  .course-player-button-7:disabled,
++  .course-player-button-14:disabled {
++    border: 1px solid #dce1e8;
++    background: #f2f4f7;
++    color: #475569;
++    box-shadow: none;
++    cursor: not-allowed;
++  }
++
++  .course-player-button-6:disabled {
++    cursor: default;
++  }
++
++  .course-player-completion-lock {
++    width: 0.9rem;
++    height: 0.9rem;
++    flex: none;
++  }
++
++  .course-player-completion-note {
++    margin: 0.75rem 0;
++    color: #475569;
++    font-size: 0.875rem;
++  }
++
++  .course-player-read-confirmation {
++    display: flex;
++    align-items: center;
++    gap: 0.55rem;
++    width: fit-content;
++    margin: 1rem 0 0.5rem;
++    font-weight: 550;
++    cursor: pointer;
++  }
++
++  .course-player-check {
++    height: 0.875rem;
++    width: 0.875rem;
++    --nexo-text-opacity: 1;
++    color: rgb(5 150 105 / var(--nexo-text-opacity, 1));
++  }
++
++  @media (min-width: 640px) {
++    .course-player-check {
++      height: 1rem;
++      width: 1rem;
++    }
++  }
++
++  .course-player-label-6 {
++    display: none;
++  }
++
++  @media (min-width: 480px) {
++    .course-player-label-6 {
++      display: inline;
++    }
++
++    .course-player-label-7 {
++      display: none;
++    }
++  }
++
++  .course-player-button-8 {
++    display: flex;
++    cursor: pointer;
++    align-items: center;
++    gap: 0.5rem;
++    border-radius: 0.75rem;
++    --nexo-bg-opacity: 1;
++    background-color: rgb(37 99 235 / var(--nexo-bg-opacity, 1));
++    padding-left: 0.75rem;
++    padding-right: 0.75rem;
++    padding-top: 0.5rem;
++    padding-bottom: 0.5rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(255 255 255 / var(--nexo-text-opacity, 1));
++    --nexo-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
++    --nexo-shadow-colored:
++      0 4px 6px -1px var(--nexo-shadow-color), 0 2px 4px -2px var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++  }
++
++  .course-player-button-8:hover {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(29 78 216 / var(--nexo-bg-opacity, 1));
++  }
++
++  @media (min-width: 640px) {
++    .course-player-button-8 {
++      padding-left: 1rem;
++      padding-right: 1rem;
++      font-size: 0.875rem;
++      line-height: 1.25rem;
++    }
++  }
++
++  .course-player-panel-14 {
++    display: flex;
++    min-width: 0px;
++    flex: 1 1 0%;
++    flex-direction: column;
++    overflow: hidden;
++    --nexo-bg-opacity: 1;
++    background-color: rgb(243 243 243 / var(--nexo-bg-opacity, 1));
++  }
++
++  .course-player-panel-15 {
++    margin-left: auto;
++    margin-right: auto;
++    display: flex;
++    max-width: 28rem;
++    flex: 1 1 0%;
++    flex-direction: column;
++    align-items: center;
++    justify-content: center;
++    padding: 1.5rem;
++    text-align: center;
++  }
++
++  @media (min-width: 640px) {
++    .course-player-panel-15 {
++      padding: 2rem;
++    }
++  }
++
++  .course-player-panel-16 {
++    margin-bottom: 1rem;
++    display: flex;
++    height: 4rem;
++    width: 4rem;
++    align-items: center;
++    justify-content: center;
++    border-radius: 0.75rem;
++    --nexo-bg-opacity: 1;
++    background-color: rgb(239 246 255 / var(--nexo-bg-opacity, 1));
++    --nexo-text-opacity: 1;
++    color: rgb(37 99 235 / var(--nexo-text-opacity, 1));
++    --nexo-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
++    --nexo-shadow-colored: 0 1px 2px var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++  }
++
++  .course-player-book-open {
++    height: 2rem;
++    width: 2rem;
++  }
++
++  .course-player-subheading {
++    margin-bottom: 0.5rem;
++    font-size: 1.25rem;
++    line-height: 1.75rem;
++    font-weight: 700;
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-player-description {
++    margin-bottom: 1.5rem;
++    font-size: 0.875rem;
++    line-height: 1.25rem;
++    line-height: 1.625;
++    --nexo-text-opacity: 1;
++    color: rgb(115 115 115 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-player-link-2 {
++    display: inline-flex;
++    cursor: pointer;
++    align-items: center;
++    gap: 0.5rem;
++    border-radius: 0.75rem;
++    --nexo-bg-opacity: 1;
++    background-color: rgb(37 99 235 / var(--nexo-bg-opacity, 1));
++    padding-left: 1.25rem;
++    padding-right: 1.25rem;
++    padding-top: 0.625rem;
++    padding-bottom: 0.625rem;
++    font-size: 0.875rem;
++    line-height: 1.25rem;
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(255 255 255 / var(--nexo-text-opacity, 1));
++    --nexo-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
++    --nexo-shadow-colored:
++      0 4px 6px -1px var(--nexo-shadow-color), 0 2px 4px -2px var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++    --nexo-shadow-color: rgb(59 130 246 / 0.2);
++    --nexo-shadow: var(--nexo-shadow-colored);
++    transition-property: all;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 150ms;
++  }
++
++  .course-player-link-2:hover {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(29 78 216 / var(--nexo-bg-opacity, 1));
++  }
++
++  .course-player-panel-17 {
++    margin-left: auto;
++    margin-right: auto;
++    display: flex;
++    width: 100%;
++    max-width: 64rem;
++    flex: 1 1 0%;
++    flex-direction: column;
++    gap: 2rem;
++    overflow-y: auto;
++    padding: 1rem;
++  }
++
++  @media (min-width: 640px) {
++    .course-player-panel-17 {
++      padding: 2rem;
++    }
++  }
++
++  .course-player-panel-18 {
++    display: flex;
++    flex-direction: column;
++    gap: 1rem;
++    border-radius: 0.75rem;
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(30 34 48 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(17 19 26 / var(--nexo-bg-opacity, 1));
++    padding: 1.5rem;
++    --nexo-text-opacity: 1;
++    color: rgb(255 255 255 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-player-panel-19 {
++    display: flex;
++    align-items: center;
++    justify-content: space-between;
++    border-bottom-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(30 34 48 / var(--nexo-border-opacity, 1));
++    padding-bottom: 0.75rem;
++  }
++
++  .course-player-panel-20 {
++    display: flex;
++    align-items: center;
++    gap: 0.625rem;
++  }
++
++  .course-player-panel-21 {
++    display: flex;
++    height: 2.25rem;
++    width: 2.25rem;
++    align-items: center;
++    justify-content: center;
++    border-radius: 0.75rem;
++    background-color: rgb(59 130 246 / 0.2);
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(96 165 250 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-player-heading {
++    font-size: 1rem;
++    line-height: 1.5rem;
++    font-weight: 700;
++    --nexo-text-opacity: 1;
++    color: rgb(255 255 255 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-player-label-8 {
++    font-size: 11px;
++    --nexo-text-opacity: 1;
++    color: rgb(161 161 170 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-player-description-2 {
++    font-size: 0.75rem;
++    line-height: 1rem;
++    line-height: 1.625;
++    --nexo-text-opacity: 1;
++    color: rgb(212 212 216 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-player-panel-22 {
++    display: grid;
++    grid-template-columns: repeat(1, minmax(0, 1fr));
++    gap: 0.75rem;
++    padding-top: 0.5rem;
++  }
++
++  @media (min-width: 640px) {
++    .course-player-panel-22 {
++      grid-template-columns: repeat(2, minmax(0, 1fr));
++    }
++  }
++
++  .course-player-panel-23 {
++    display: flex;
++    align-items: center;
++    justify-content: space-between;
++    gap: 0.75rem;
++    border-radius: 1rem;
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(38 42 59 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(24 26 36 / var(--nexo-bg-opacity, 1));
++    padding: 1rem;
++    transition-property: color, background-color, border-color, text-decoration-color, fill, stroke;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 150ms;
++  }
++
++  .course-player-panel-23:hover {
++    --nexo-border-opacity: 1;
++    border-color: rgb(99 102 241 / var(--nexo-border-opacity, 1));
++  }
++
++  .course-player-panel-24 {
++    display: flex;
++    min-width: 0px;
++    align-items: center;
++    gap: 0.75rem;
++  }
++
++  .course-player-panel-25 {
++    display: flex;
++    height: 2.5rem;
++    width: 2.5rem;
++    flex-shrink: 0;
++    align-items: center;
++    justify-content: center;
++    border-radius: 0.75rem;
++    background-color: rgb(99 102 241 / 0.1);
++    --nexo-text-opacity: 1;
++    color: rgb(129 140 248 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-player-panel-26 {
++    min-width: 0px;
++  }
++
++  .course-player-description-3 {
++    overflow: hidden;
++    text-overflow: ellipsis;
++    white-space: nowrap;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(255 255 255 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-player-label-9 {
++    font-size: 10px;
++    --nexo-text-opacity: 1;
++    color: rgb(161 161 170 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-player-button-9 {
++    flex-shrink: 0;
++    cursor: pointer;
++    border-radius: 0.75rem;
++    --nexo-bg-opacity: 1;
++    background-color: rgb(79 70 229 / var(--nexo-bg-opacity, 1));
++    padding: 0.5rem;
++    --nexo-text-opacity: 1;
++    color: rgb(255 255 255 / var(--nexo-text-opacity, 1));
++    --nexo-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
++    --nexo-shadow-colored:
++      0 4px 6px -1px var(--nexo-shadow-color), 0 2px 4px -2px var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++    transition-property: all;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 150ms;
++  }
++
++  .course-player-button-9:hover {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(99 102 241 / var(--nexo-bg-opacity, 1));
++  }
++
++  .course-player-panel-27 {
++    display: flex;
++    height: 2.25rem;
++    width: 2.25rem;
++    align-items: center;
++    justify-content: center;
++    border-radius: 0.75rem;
++    background-color: rgb(168 85 247 / 0.2);
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(192 132 252 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-player-label-10 {
++    font-size: 11px;
++    --nexo-text-opacity: 1;
++    color: rgb(192 132 252 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-player-panel-28 {
++    display: flex;
++    flex-direction: column;
++    gap: 0.5rem;
++    border-radius: 1rem;
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(38 42 59 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(24 26 36 / var(--nexo-bg-opacity, 1));
++    padding: 1rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    line-height: 1.625;
++    --nexo-text-opacity: 1;
++    color: rgb(212 212 216 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-player-description-4 {
++    display: flex;
++    align-items: center;
++    gap: 0.375rem;
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(255 255 255 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-player-check-circle2 {
++    height: 1rem;
++    width: 1rem;
++    --nexo-text-opacity: 1;
++    color: rgb(192 132 252 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-player-form {
++    display: flex;
++    flex-direction: column;
++    gap: 0.75rem;
++    border-radius: 1rem;
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(38 42 59 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(20 22 32 / var(--nexo-bg-opacity, 1));
++    padding: 1rem;
++  }
++
++  .course-player-field-label {
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(212 212 216 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-player-panel-29 {
++    display: flex;
++    gap: 0.5rem;
++  }
++
++  .course-player-field {
++    flex: 1 1 0%;
++    border-radius: 0.75rem;
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(43 48 68 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(24 26 36 / var(--nexo-bg-opacity, 1));
++    padding-left: 1rem;
++    padding-right: 1rem;
++    padding-top: 0.625rem;
++    padding-bottom: 0.625rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    --nexo-text-opacity: 1;
++    color: rgb(255 255 255 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-player-field::placeholder {
++    --nexo-text-opacity: 1;
++    color: rgb(113 113 122 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-player-field:focus {
++    --nexo-border-opacity: 1;
++    border-color: rgb(99 102 241 / var(--nexo-border-opacity, 1));
++    outline: 2px solid transparent;
++    outline-offset: 2px;
++  }
++
++  .course-player-button-10 {
++    display: flex;
++    cursor: pointer;
++    align-items: center;
++    gap: 0.375rem;
++    border-radius: 0.75rem;
++    --nexo-bg-opacity: 1;
++    background-color: rgb(79 70 229 / var(--nexo-bg-opacity, 1));
++    padding-left: 1.25rem;
++    padding-right: 1.25rem;
++    padding-top: 0.625rem;
++    padding-bottom: 0.625rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(255 255 255 / var(--nexo-text-opacity, 1));
++    --nexo-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
++    --nexo-shadow-colored:
++      0 4px 6px -1px var(--nexo-shadow-color), 0 2px 4px -2px var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++    --nexo-shadow-color: rgb(79 70 229 / 0.3);
++    --nexo-shadow: var(--nexo-shadow-colored);
++    transition-property: all;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 150ms;
++  }
++
++  .course-player-button-10:hover {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(99 102 241 / var(--nexo-bg-opacity, 1));
++  }
++
++  .course-player-panel-30 {
++    display: flex;
++    flex-direction: column;
++    gap: 1rem;
++  }
++
++  .course-player-panel-31 {
++    display: flex;
++    flex-direction: column;
++    gap: 0.5rem;
++    border-radius: 1rem;
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(255 255 255 / var(--nexo-bg-opacity, 1));
++    padding: 1rem;
++    --nexo-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
++    --nexo-shadow-colored: 0 1px 2px var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++  }
++
++  .course-player-label-11 {
++    display: flex;
++    align-items: center;
++    gap: 0.375rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(64 64 64 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-player-clock {
++    height: 0.875rem;
++    width: 0.875rem;
++    --nexo-text-opacity: 1;
++    color: rgb(37 99 235 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-player-panel-32 {
++    display: flex;
++    flex-wrap: wrap;
++    gap: 0.5rem;
++  }
++
++  .course-player-button-11 {
++    display: flex;
++    cursor: pointer;
++    align-items: center;
++    gap: 0.375rem;
++    border-radius: 0.75rem;
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(250 250 250 / var(--nexo-bg-opacity, 1));
++    padding-left: 0.75rem;
++    padding-right: 0.75rem;
++    padding-top: 0.375rem;
++    padding-bottom: 0.375rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(41 41 41 / var(--nexo-text-opacity, 1));
++    transition-property: color, background-color, border-color, text-decoration-color, fill, stroke;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 150ms;
++  }
++
++  .course-player-button-11:hover {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(243 243 243 / var(--nexo-bg-opacity, 1));
++  }
++
++  .course-player-label-12 {
++    font-family: var(--font-sans);
++    font-size: 11px;
++    --nexo-text-opacity: 1;
++    color: rgb(37 99 235 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-player-panel-33 {
++    display: flex;
++    flex-direction: column;
++    gap: 1rem;
++    border-radius: 0.75rem;
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(255 255 255 / var(--nexo-bg-opacity, 1));
++    padding: 1.5rem;
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++    --nexo-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
++    --nexo-shadow-colored: 0 1px 2px 0 var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++  }
++
++  @media (min-width: 640px) {
++    .course-player-panel-33 {
++      padding: 2rem;
++    }
++  }
++
++  .course-player-panel-34 {
++    display: flex;
++    align-items: center;
++    justify-content: space-between;
++    border-bottom-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(243 243 243 / var(--nexo-border-opacity, 1));
++    padding-bottom: 0.75rem;
++  }
++
++  .course-player-heading-2 {
++    font-size: 1.125rem;
++    line-height: 1.75rem;
++    font-weight: 700;
++    --nexo-text-opacity: 1;
++    color: rgb(23 23 23 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-player-label-13 {
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 450;
++    --nexo-text-opacity: 1;
++    color: rgb(115 115 115 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-player-panel-35 {
++    display: flex;
++    align-items: flex-start;
++    gap: 0.75rem;
++    border-radius: 1rem;
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(253 230 138 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(255 251 235 / var(--nexo-bg-opacity, 1));
++    padding: 1rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    line-height: 1.625;
++    --nexo-text-opacity: 1;
++    color: rgb(120 53 15 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-player-lightbulb {
++    margin-top: 0.125rem;
++    height: 1.25rem;
++    width: 1.25rem;
++    flex-shrink: 0;
++    --nexo-text-opacity: 1;
++    color: rgb(217 119 6 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-player-description-5 {
++    margin-bottom: 0.125rem;
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(69 26 3 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-player-panel-36 {
++    white-space: pre-line;
++    padding-top: 0.5rem;
++    padding-bottom: 0.5rem;
++    font-size: 0.875rem;
++    line-height: 1.25rem;
++    line-height: 1.625;
++    --nexo-text-opacity: 1;
++    color: rgb(64 64 64 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-player-panel-37 {
++    display: flex;
++    flex-direction: column;
++    gap: 0.625rem;
++    border-radius: 1rem;
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(250 250 250 / var(--nexo-bg-opacity, 1));
++    padding: 1rem;
++  }
++
++  .course-player-label-14 {
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-player-field-label-2 {
++    display: flex;
++    cursor: pointer;
++    user-select: none;
++    align-items: center;
++    gap: 0.625rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    --nexo-text-opacity: 1;
++    color: rgb(64 64 64 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-player-check-square {
++    height: 1rem;
++    width: 1rem;
++    --nexo-text-opacity: 1;
++    color: rgb(37 99 235 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-player-square {
++    height: 1rem;
++    width: 1rem;
++    --nexo-text-opacity: 1;
++    color: rgb(150 150 150 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-player-label-15 {
++    --nexo-text-opacity: 1;
++    color: rgb(150 150 150 / var(--nexo-text-opacity, 1));
++    text-decoration-line: line-through;
++  }
++
++  .course-player-label-16 {
++    font-weight: 450;
++  }
++
++  .course-player-panel-38 {
++    display: flex;
++    flex-direction: column;
++    align-items: stretch;
++    justify-content: space-between;
++    gap: 0.75rem;
++  }
++
++  @media (min-width: 640px) {
++    .course-player-panel-38 {
++      flex-direction: row;
++      align-items: center;
++    }
++  }
++
++  .course-player-button-12 {
++    display: flex;
++    min-width: 0px;
++    cursor: pointer;
++    align-items: center;
++    justify-content: center;
++    gap: 0.5rem;
++    border-radius: 0.75rem;
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(255 255 255 / var(--nexo-bg-opacity, 1));
++    padding-left: 1rem;
++    padding-right: 1rem;
++    padding-top: 0.625rem;
++    padding-bottom: 0.625rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(41 41 41 / var(--nexo-text-opacity, 1));
++    --nexo-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
++    --nexo-shadow-colored: 0 1px 2px var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++  }
++
++  .course-player-button-12:hover {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(243 243 243 / var(--nexo-bg-opacity, 1));
++  }
++
++  @media (min-width: 640px) {
++    .course-player-button-12 {
++      justify-content: flex-start;
++      padding-left: 1.25rem;
++      padding-right: 1.25rem;
++      font-size: 0.875rem;
++      line-height: 1.25rem;
++    }
++  }
++
++  .course-player-chevron-left {
++    height: 1rem;
++    width: 1rem;
++    flex-shrink: 0;
++  }
++
++  .course-player-label-17 {
++    overflow: hidden;
++    text-overflow: ellipsis;
++    white-space: nowrap;
++  }
++
++  .course-player-button-13 {
++    display: flex;
++    min-width: 0px;
++    cursor: pointer;
++    align-items: center;
++    justify-content: center;
++    gap: 0.5rem;
++    border-radius: 1rem;
++    --nexo-bg-opacity: 1;
++    background-color: rgb(37 99 235 / var(--nexo-bg-opacity, 1));
++    padding-left: 1.25rem;
++    padding-right: 1.25rem;
++    padding-top: 0.625rem;
++    padding-bottom: 0.625rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(255 255 255 / var(--nexo-text-opacity, 1));
++    --nexo-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
++    --nexo-shadow-colored:
++      0 10px 15px -3px var(--nexo-shadow-color), 0 4px 6px -4px var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++    --nexo-shadow-color: rgb(59 130 246 / 0.2);
++    --nexo-shadow: var(--nexo-shadow-colored);
++  }
++
++  .course-player-button-13:hover {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(29 78 216 / var(--nexo-bg-opacity, 1));
++  }
++
++  @media (min-width: 640px) {
++    .course-player-button-13 {
++      justify-content: flex-end;
++      padding-left: 1.5rem;
++      padding-right: 1.5rem;
++      padding-top: 0.75rem;
++      padding-bottom: 0.75rem;
++      font-size: 0.875rem;
++      line-height: 1.25rem;
++    }
++  }
++
++  .course-player-button-14 {
++    display: flex;
++    min-width: 0px;
++    cursor: pointer;
++    align-items: center;
++    justify-content: center;
++    gap: 0.5rem;
++    border-radius: 1rem;
++    --nexo-bg-opacity: 1;
++    background-color: rgb(5 150 105 / var(--nexo-bg-opacity, 1));
++    padding-left: 1.25rem;
++    padding-right: 1.25rem;
++    padding-top: 0.625rem;
++    padding-bottom: 0.625rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(255 255 255 / var(--nexo-text-opacity, 1));
++    --nexo-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
++    --nexo-shadow-colored:
++      0 10px 15px -3px var(--nexo-shadow-color), 0 4px 6px -4px var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++    --nexo-shadow-color: rgb(16 185 129 / 0.2);
++    --nexo-shadow: var(--nexo-shadow-colored);
++  }
++
++  .course-player-button-14:hover {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(4 120 87 / var(--nexo-bg-opacity, 1));
++  }
++
++  @media (min-width: 640px) {
++    .course-player-button-14 {
++      padding-left: 1.5rem;
++      padding-right: 1.5rem;
++      padding-top: 0.75rem;
++      padding-bottom: 0.75rem;
++      font-size: 0.875rem;
++      line-height: 1.25rem;
++    }
++  }
++
++  .course-player-panel-39 {
++    display: flex;
++    align-items: center;
++    gap: 0.375rem;
++    overflow-x: auto;
++    border-bottom-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    padding-bottom: 0.75rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(115 115 115 / var(--nexo-text-opacity, 1));
++  }
++
++  @media (min-width: 640px) {
++    .course-player-panel-39 {
++      gap: 0.5rem;
++      font-size: 0.875rem;
++      line-height: 1.25rem;
++    }
++  }
++
++  .course-player-button-15 {
++    cursor: pointer;
++    white-space: nowrap;
++    border-radius: 0.75rem;
++    padding-left: 1rem;
++    padding-right: 1rem;
++    padding-top: 0.5rem;
++    padding-bottom: 0.5rem;
++    transition-property: all;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 150ms;
++  }
++
++  .course-player-button-16 {
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(191 219 254 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(239 246 255 / var(--nexo-bg-opacity, 1));
++    font-weight: 650;
++    --nexo-text-opacity: 1;
++    color: rgb(29 78 216 / var(--nexo-text-opacity, 1));
++    --nexo-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
++    --nexo-shadow-colored: 0 1px 2px var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++  }
++
++  .course-player-button-17:hover {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(243 243 243 / var(--nexo-bg-opacity, 1));
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-player-panel-40 {
++    padding-top: 1.5rem;
++  }
++
++  .course-player-panel-41 {
++    white-space: pre-line;
++    border-radius: 0.75rem;
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(255 255 255 / var(--nexo-bg-opacity, 1));
++    padding: 1.5rem;
++    font-size: 1rem;
++    line-height: 1.5rem;
++    line-height: 1.625;
++    --nexo-text-opacity: 1;
++    color: rgb(64 64 64 / var(--nexo-text-opacity, 1));
++    --nexo-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
++    --nexo-shadow-colored: 0 1px 2px 0 var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++  }
++
++  .course-player-form-2 {
++    display: flex;
++    flex-direction: column;
++    gap: 1.25rem;
++  }
++
++  .course-player-field-label-3 {
++    margin-bottom: 0.5rem;
++    display: block;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 600;
++    text-transform: uppercase;
++    letter-spacing: 0.05em;
++    --nexo-text-opacity: 1;
++    color: rgb(115 115 115 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-player-button-18 {
++    cursor: pointer;
++    border-radius: 0.5rem;
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(255 255 255 / var(--nexo-bg-opacity, 1));
++    padding-left: 0.75rem;
++    padding-right: 0.75rem;
++    padding-top: 0.375rem;
++    padding-bottom: 0.375rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 450;
++    --nexo-text-opacity: 1;
++    color: rgb(64 64 64 / var(--nexo-text-opacity, 1));
++    --nexo-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
++    --nexo-shadow-colored: 0 1px 2px var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++    transition-property: all;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 150ms;
++  }
++
++  .course-player-button-18:hover {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(243 243 243 / var(--nexo-bg-opacity, 1));
++  }
++
++  .course-player-button-18:focus-visible {
++    outline: 2px solid transparent;
++    outline-offset: 2px;
++    --nexo-ring-offset-shadow: var(--nexo-ring-inset) 0 0 0 var(--nexo-ring-offset-width)
++      var(--nexo-ring-offset-color);
++    --nexo-ring-shadow: var(--nexo-ring-inset) 0 0 0 calc(2px + var(--nexo-ring-offset-width))
++      var(--nexo-ring-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow), var(--nexo-ring-shadow), var(--nexo-shadow, 0 0 #0000);
++    --nexo-ring-opacity: 1;
++    --nexo-ring-color: rgb(28 28 28 / var(--nexo-ring-opacity, 1));
++  }
++
++  .course-player-field-label-4 {
++    margin-bottom: 0.5rem;
++    display: block;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 500;
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-player-panel-42 {
++    display: grid;
++    grid-template-columns: repeat(2, minmax(0, 1fr));
++    gap: 0.625rem;
++  }
++
++  @media (min-width: 640px) {
++    .course-player-panel-42 {
++      grid-template-columns: repeat(4, minmax(0, 1fr));
++    }
++  }
++
++  .course-player-button-19 {
++    cursor: pointer;
++    border-radius: 0.75rem;
++    border-width: 1px;
++    padding: 0.75rem;
++    text-align: left;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    transition-property: all;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 150ms;
++  }
++
++  .course-player-button-20 {
++    --nexo-border-opacity: 1;
++    border-color: rgb(28 28 28 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(28 28 28 / var(--nexo-bg-opacity, 1));
++    font-weight: 450;
++    --nexo-text-opacity: 1;
++    color: rgb(255 255 255 / var(--nexo-text-opacity, 1));
++    --nexo-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
++    --nexo-shadow-colored: 0 1px 2px var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++  }
++
++  .course-player-button-21 {
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(255 255 255 / var(--nexo-bg-opacity, 1));
++    --nexo-text-opacity: 1;
++    color: rgb(64 64 64 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-player-button-21:hover {
++    --nexo-border-opacity: 1;
++    border-color: rgb(212 212 212 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(250 250 250 / var(--nexo-bg-opacity, 1));
++  }
++
++  .course-player-description-6 {
++    font-weight: 500;
++  }
++
++  .course-player-description-7 {
++    --nexo-text-opacity: 1;
++    color: rgb(255 255 255 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-player-description-8 {
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-player-description-9 {
++    margin-top: 0.25rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++  }
++
++  .course-player-description-10 {
++    --nexo-text-opacity: 1;
++    color: rgb(212 212 212 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-player-description-11 {
++    --nexo-text-opacity: 1;
++    color: rgb(115 115 115 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-player-field-label-5 {
++    margin-bottom: 0.375rem;
++    display: block;
++    font-size: 0.875rem;
++    line-height: 1.25rem;
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(41 41 41 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-player-panel-43 {
++    position: relative;
++  }
++
++  .course-player-label-18 {
++    position: absolute;
++    left: 1rem;
++    top: 50%;
++    --nexo-translate-y: -50%;
++    transform: translate(var(--nexo-translate-x), var(--nexo-translate-y))
++      rotate(var(--nexo-rotate)) skewX(var(--nexo-skew-x)) skewY(var(--nexo-skew-y))
++      scaleX(var(--nexo-scale-x)) scaleY(var(--nexo-scale-y));
++    font-size: 0.875rem;
++    line-height: 1.25rem;
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(150 150 150 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-player-field-2 {
++    width: 100%;
++    border-radius: 0.75rem;
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(212 212 212 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(250 250 250 / var(--nexo-bg-opacity, 1));
++    padding-top: 0.75rem;
++    padding-bottom: 0.75rem;
++    padding-left: 2.25rem;
++    padding-right: 1rem;
++    font-family: var(--font-sans);
++    font-size: 0.875rem;
++    line-height: 1.25rem;
++    font-weight: 500;
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++    transition-property: all;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 150ms;
++  }
++
++  .course-player-field-2::placeholder {
++    --nexo-text-opacity: 1;
++    color: rgb(150 150 150 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-player-field-2:focus {
++    --nexo-border-opacity: 1;
++    border-color: rgb(37 99 235 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(255 255 255 / var(--nexo-bg-opacity, 1));
++    outline: 2px solid transparent;
++    outline-offset: 2px;
++    --nexo-ring-offset-shadow: var(--nexo-ring-inset) 0 0 0 var(--nexo-ring-offset-width)
++      var(--nexo-ring-offset-color);
++    --nexo-ring-shadow: var(--nexo-ring-inset) 0 0 0 calc(2px + var(--nexo-ring-offset-width))
++      var(--nexo-ring-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow), var(--nexo-ring-shadow), var(--nexo-shadow, 0 0 #0000);
++    --nexo-ring-opacity: 1;
++    --nexo-ring-color: rgb(219 234 254 / var(--nexo-ring-opacity, 1));
++  }
++
++  .course-player-field-3 {
++    width: 100%;
++    border-radius: 0.75rem;
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(212 212 212 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(250 250 250 / var(--nexo-bg-opacity, 1));
++    padding-left: 1rem;
++    padding-right: 1rem;
++    padding-top: 0.75rem;
++    padding-bottom: 0.75rem;
++    font-size: 0.875rem;
++    line-height: 1.25rem;
++    font-weight: 450;
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++    transition-property: all;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 150ms;
++  }
++
++  .course-player-field-3::placeholder {
++    --nexo-text-opacity: 1;
++    color: rgb(150 150 150 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-player-field-3:focus {
++    --nexo-border-opacity: 1;
++    border-color: rgb(37 99 235 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(255 255 255 / var(--nexo-bg-opacity, 1));
++    outline: 2px solid transparent;
++    outline-offset: 2px;
++    --nexo-ring-offset-shadow: var(--nexo-ring-inset) 0 0 0 var(--nexo-ring-offset-width)
++      var(--nexo-ring-offset-color);
++    --nexo-ring-shadow: var(--nexo-ring-inset) 0 0 0 calc(2px + var(--nexo-ring-offset-width))
++      var(--nexo-ring-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow), var(--nexo-ring-shadow), var(--nexo-shadow, 0 0 #0000);
++    --nexo-ring-opacity: 1;
++    --nexo-ring-color: rgb(219 234 254 / var(--nexo-ring-opacity, 1));
++  }
++
++  .course-player-panel-44 {
++    display: flex;
++    align-items: center;
++    justify-content: flex-end;
++    gap: 0.75rem;
++    border-top-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    padding-top: 1rem;
++  }
++
++  .course-player-button-22 {
++    cursor: pointer;
++    border-radius: 0.75rem;
++    padding-left: 1.25rem;
++    padding-right: 1.25rem;
++    padding-top: 0.625rem;
++    padding-bottom: 0.625rem;
++    font-size: 0.875rem;
++    line-height: 1.25rem;
++    font-weight: 500;
++    --nexo-text-opacity: 1;
++    color: rgb(82 82 82 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-player-button-22:hover {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(243 243 243 / var(--nexo-bg-opacity, 1));
++  }
++
++  .course-player-button-23 {
++    cursor: pointer;
++    border-radius: 0.75rem;
++    --nexo-bg-opacity: 1;
++    background-color: rgb(37 99 235 / var(--nexo-bg-opacity, 1));
++    padding-left: 1.5rem;
++    padding-right: 1.5rem;
++    padding-top: 0.625rem;
++    padding-bottom: 0.625rem;
++    font-size: 0.875rem;
++    line-height: 1.25rem;
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(255 255 255 / var(--nexo-text-opacity, 1));
++    --nexo-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
++    --nexo-shadow-colored:
++      0 4px 6px -1px var(--nexo-shadow-color), 0 2px 4px -2px var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++    --nexo-shadow-color: rgb(59 130 246 / 0.2);
++    --nexo-shadow: var(--nexo-shadow-colored);
++  }
++
++  .course-player-button-23:hover {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(29 78 216 / var(--nexo-bg-opacity, 1));
++  }
++
++  .course-player-button-23:disabled {
++    opacity: 0.5;
++  }
++}
++
++@layer overrides {
++
++  div.course-player-panel-5.inset-0[class~='bg-black/80'],
++  div.course-player-panel-6.inset-0[class~='bg-black/80'] {
++    background-color: rgb(15 23 42 / 0.56);
++    backdrop-filter: blur(5px);
++    -webkit-backdrop-filter: blur(5px);
++    animation: modal-backdrop-in 180ms ease-out both;
++  }
++}
++@layer overrides {
++  .course-player-checklist-input {
++    flex-shrink: 0;
++    width: 1rem;
++    height: 1rem;
++    accent-color: var(--interface-azul);
++  }
++
++  .course-player-activity {
++    margin-bottom: 1.25rem;
++    color: var(--interface-texto);
++    line-height: 1.65;
++    white-space: pre-wrap;
++    overflow-wrap: anywhere;
++  }
++}
+diff --git a/frontend/src/pages/CoursePlayerPage/CoursePlayerPage.jsx b/frontend/src/pages/CoursePlayerPage/CoursePlayerPage.jsx
+new file mode 100644
+index 0000000000000000000000000000000000000000..4c94d5810cc93938920b4183b6856b4774974b95
+--- /dev/null
++++ b/frontend/src/pages/CoursePlayerPage/CoursePlayerPage.jsx
+@@ -0,0 +1,1482 @@
++import { podeGerirEsteCurso, temInscricaoCurso } from '../../utils/permissions';
++import { lerJsonCompativel } from '../../utils/fieldCompatibility.js';
++import { ProjetoSubmissao } from '../../components/ProjectSubmission';
++import './CoursePlayerPage.css';
++import CursoConclusao from '../../components/CourseCompletion/CourseCompletion';
++import { seguroExternoUrl } from '../../utils/safeUrl';
++import { useState, useEffect, useEffectEvent, useRef } from 'react';
++import { useParams, Link, useNavigate, useSearchParams } from 'react-router-dom';
++import {
++  LuPlay as Play,
++  LuHash as Hash,
++  LuRadio as Radio,
++  LuCircleHelp as HelpCircle,
++  LuFileCode2 as FileCode2,
++  LuCheck as Check,
++  LuAward as Award,
++  LuChevronRight as ChevronRight,
++  LuChevronLeft as ChevronLeft,
++  LuVideo as Video,
++  LuLightbulb as Lightbulb,
++  LuMenu as Menu,
++  LuBookOpen as BookOpen,
++  LuPlus as Plus,
++  LuSettings as Settings,
++  LuUsers as Users,
++  LuLock as Lock,
++  LuSparkles as Sparkles,
++} from 'react-icons/lu';
++import { Janela } from '../../components/Dialog';
++import { useAutenticacao } from '../../contexts/AuthContext';
++import { useSocket } from '../../contexts/SocketContext';
++import { useAvisos } from '../../components/Alerts';
++import { useChamadaAtiva } from '../../contexts/ActiveCallContext';
++import { api } from '../../services/api';
++import { soundEffects } from '../../services/soundEffects';
++import { ChamadaPalco } from '../../components/CallStage';
++import { AderirChamadaJanela } from '../../components/JoinCallDialog';
++import { BarraLateralComunidadeCurso } from '../../components/CourseCommunitySidebar';
++import { CursoCanalConversa } from '../../components/CourseDiscussionChannel';
++import { CursoQuestionarioVista } from '../../components/CourseQuizView';
++import { CursoDocumentosVista } from '../../components/CourseDocumentsView';
++import { AulaVideoLeitor } from '../../components/LessonVideoPlayer';
++import { AulaNotasSeparador } from '../../components/LessonNotesTab';
++import { AulaRecursosSeparador } from '../../components/LessonResourcesTab';
++import { EsqueletoPagina } from '../../components/Skeleton';
++
++function ListaDaAula({ chave, itens, onReady }) {
++  const [concluidos, definirConcluidos] = useState(() => {
++    try { return new Set(JSON.parse(localStorage.getItem(chave) || '[]')); } catch { return new Set(); }
++  });
++
++  const atualizarDisponibilidade = useEffectEvent((pronta) => onReady(pronta));
++  useEffect(() => {
++    try { localStorage.setItem(chave, JSON.stringify([...concluidos])); } catch {}
++    atualizarDisponibilidade(itens.every((item, indice) => concluidos.has(item.id || `passo-${indice + 1}`)));
++  }, [chave, concluidos, itens]);
++
++  return (
++    <fieldset className="course-player-panel-37">
++      <legend className="course-player-label-14">Passos da atividade</legend>
++      {itens.map((item, indice) => {
++        const id = item.id || `passo-${indice + 1}`;
++        const cumprido = concluidos.has(id);
++        return (
++          <label key={id} className="course-player-field-label-2">
++            <input type="checkbox" checked={cumprido} className="course-player-checklist-input" onChange={({ target }) => {
++              const seguinte = new Set(concluidos);
++              if (target.checked) seguinte.add(id);
++              else seguinte.delete(id);
++              definirConcluidos(seguinte);
++            }} />
++            <span className={cumprido ? 'course-player-label-15' : 'course-player-label-16'}>{item.text || item}</span>
++          </label>
++        );
++      })}
++    </fieldset>
++  );
++}
++
++export const CursoLeitorPagina = () => {
++  const { idCurso: cursoId } = useParams();
++  const [parametros] = useSearchParams();
++  const abrirComunidade = parametros.get('vista') === 'comunidade';
++  const navigate = useNavigate();
++  const { user: utilizador } = useAutenticacao();
++  const { activeCall: ativoChamada, iniciarChamada, terminarChamada } = useChamadaAtiva();
++  const { socket, aderirCanal, sairCanal } = useSocket();
++  const { toast: aviso } = useAvisos();
++  const [curso, definirCurso] = useState(null);
++  const [atualAula, definirAtualAula] = useState(null);
++  const [carregamento, definirCarregamento] = useState(true);
++  const [concluidoAulaIds, definirConcluidoAulaIds] = useState(new Set());
++  const [aulasProntas, definirAulasProntas] = useState({});
++  const [aulaAGuardar, definirAulaAGuardar] = useState(null);
++  const conclusaoEmCurso = useRef(false);
++  const [ativoVista, definirAtivoVista] = useState(() => {
++    try {
++      const guardadoCursoVista = localStorage.getItem(`nexo_player_view_${cursoId}`);
++      const guardadoGlobal = localStorage.getItem('nexo_player_preferred_view');
++      const candidate = guardadoCursoVista || guardadoGlobal;
++      if (candidate && ['lesson', 'channel', 'quiz', 'documents'].includes(candidate)) {
++        return candidate;
++      }
++    } catch {}
++
++    return 'lesson';
++  });
++  const tratarVistaAlterar = (vista) => {
++    definirAtivoVista(vista);
++    if (vista !== 'live-room') {
++      try {
++        localStorage.setItem(`nexo_player_view_${cursoId}`, vista);
++        localStorage.setItem('nexo_player_preferred_view', vista);
++      } catch {}
++    }
++  };
++
++  const [atualTextCanal, definirAtualTextCanal] = useState(null);
++  const [personalizadoCanais, definirPersonalizadoCanais] = useState([]);
++  const [mobileBarraLateralAbrir, definirMobileBarraLateralAbrir] = useState(false);
++  const [liveSalaNome, definirLiveSalaNome] = useState('Live Mentoria & Ecrã');
++  const [inLiveSala, definirInLiveSala] = useState(false);
++  const [pendenteAderirSala, definirPendenteAderirSala] = useState(null);
++  const [liveSalaPreferencias, definirLiveSalaPreferencias] = useState({
++    startMuted: false,
++    startVideoOff: true,
++  });
++  const [ativoAulaSeparador, definirAtivoAulaSeparador] = useState('overview');
++  const [canalMensagens, definirCanalMensagens] = useState([]);
++  const [conversaEntrada, definirConversaEntrada] = useState('');
++  const [replyingTo, definirReplyingTo] = useState(null);
++  const [mostrarMembrosListar, definirMostrarMembrosListar] = useState(true);
++  const resolvedMensagemIds = new Set(
++    canalMensagens.filter((mensagem) => mensagem.isResolved).map((mensagem) => mensagem.id),
++  );
++  const [mostrarCriarCanalJanela, definirMostrarCriarCanalJanela] = useState(false);
++  const [editingCanal, definirEditingCanal] = useState(null);
++  const [novoCanalNome, definirNovoCanalNome] = useState('');
++  const [novoCanalType, definirNovoCanalType] = useState('text');
++  const [novoCanalTopic, definirNovoCanalTopic] = useState('');
++  const [novoCanalPergunta, definirNovoCanalPergunta] = useState('');
++  const [isCreatingCanal, definirIsCreatingCanal] = useState(false);
++  const carregarCursoDados = async () => {
++    if (!cursoId) return;
++    try {
++      let dados = null;
++      try {
++        dados = await api.get(`/cursos/${cursoId}`).then(({ data: dados2 }) => dados2);
++      } catch {
++        try {
++          const espacoDados = await api
++            .get(`/espacos/${cursoId}`)
++            .then(({ data: dados2 }) => dados2);
++          if (espacoDados) {
++            dados = {
++              id: espacoDados.id,
++              title: espacoDados.name,
++              slug: espacoDados.slug,
++              description: espacoDados.description,
++              urlMiniatura: espacoDados.urlCapa || espacoDados.urlIcone,
++              urlCapa: espacoDados.urlCapa,
++              category: espacoDados.category || 'Geral',
++              creator: espacoDados.owner,
++              modules: [],
++              space: espacoDados,
++            };
++          }
++        } catch (evento2) {
++          console.error(evento2);
++        }
++      }
++
++      if (!dados) {
++        dados = {
++          id: cursoId,
++          title: 'Ambiente de Aprendizagem',
++          description: '',
++          category: 'Geral',
++          difficulty: 'Iniciante',
++          modules: [],
++          space: {
++            id: cursoId,
++            name: 'Turma & Comunidade',
++            channels: [],
++          },
++        };
++      }
++
++      let modulosListar = dados.modules || [];
++
++      modulosListar.forEach((mod) => {
++        if (Array.isArray(mod.lessons)) {
++          mod.lessons.forEach((les) => {
++            if (les.type === 'article') les.type = 'text';
++            if (
++              les.content &&
++              typeof les.content === 'string' &&
++              les.content.trim().startsWith('{')
++            ) {
++              try {
++                const parsed = lerJsonCompativel(les.content);
++                if (les.type === 'quiz') {
++                  les.quiz = les.quiz || parsed;
++                  les.content =
++                    parsed.description ||
++                    'Responda às questões práticas para testar os seus conhecimentos.';
++                } else if (les.type === 'text') {
++                  les.richArticle = les.richArticle || parsed;
++                  les.content = parsed.markdown || '';
++                }
++              } catch {}
++            }
++          });
++        }
++      });
++
++      const podeGerir = podeGerirEsteCurso(utilizador, dados);
++      if (!temInscricaoCurso(dados) && !podeGerir) {
++        navigate(`/cursos/${dados.slug || dados.id || cursoId}`, {
++          replace: true,
++        });
++
++        return;
++      }
++
++      definirCurso(dados);
++
++      const concluido = new Set();
++
++      dados.userEnrollment?.lessonProgresses?.forEach((lp) => {
++        if (lp.completed === 1 || lp.completed === true || lp.isCompleted) {
++          concluido.add(lp.idAula);
++        }
++      });
++      definirConcluidoAulaIds(concluido);
++
++      const todosAulas2 = dados.modules?.flatMap((m) => m.lessons).filter((aula) => !aula.bloqueadaPor) || [];
++      if (todosAulas2.length > 0) {
++        let destinoAula = null;
++        try {
++          const guardadoAulaId = localStorage.getItem(`nexo_last_lesson_${dados.id || cursoId}`);
++          if (guardadoAulaId) {
++            destinoAula = todosAulas2.find((l) => l.id === guardadoAulaId);
++          }
++        } catch {}
++
++        if (!destinoAula) {
++          destinoAula = todosAulas2.find((l) => !concluido.has(l.id)) || todosAulas2[0];
++        }
++
++        definirAtualAula(destinoAula);
++      } else {
++        definirAtualAula(null);
++      }
++
++      const temEspaco = Boolean(dados.hasCommunity ?? dados.space?.id);
++      if (temEspaco && dados.space?.channels?.length > 0) {
++        const mapped = dados.space.channels.map((c) => ({
++          ...c,
++          type: c.eVoz ? 'voice' : c.type || 'text',
++          topic: c.topic || 'Canal do espaço da turma',
++        }));
++
++        definirPersonalizadoCanais(mapped);
++
++        const textCanais = mapped.filter((c) => c.type !== 'voice');
++        let destinoCanal = textCanais[0];
++        try {
++          const guardadoCanalId = localStorage.getItem(
++            `nexo_player_channel_${dados.id || cursoId}`,
++          );
++          if (guardadoCanalId) {
++            const found = textCanais.find((c) => c.id === guardadoCanalId);
++            if (found) destinoCanal = found;
++          }
++        } catch {}
++
++        definirAtualTextCanal(destinoCanal);
++        definirAtivoVista((vista) => {
++          if (abrirComunidade && destinoCanal && vista !== 'live-room') return 'channel';
++          return vista === 'channel' && !destinoCanal ? 'lesson' : vista;
++        });
++      } else {
++        definirPersonalizadoCanais([]);
++        definirAtualTextCanal(null);
++        definirAtivoVista((vista) => vista === 'channel' ? 'lesson' : vista);
++      }
++    } catch (erro) {
++      console.error(erro);
++    } finally {
++      definirCarregamento(false);
++    }
++  };
++
++  useEffect(() => {
++    definirCurso(null);
++    definirCarregamento(true);
++    definirAtualTextCanal(null);
++    definirCanalMensagens([]);
++    definirPersonalizadoCanais([]);
++
++    const isThisCursoChamada = Boolean(
++      ativoChamada && String(ativoChamada.idCurso) === String(cursoId),
++    );
++    if (isThisCursoChamada) {
++      definirInLiveSala(true);
++      definirLiveSalaNome(ativoChamada.roomName || 'Sala ao Vivo');
++      definirAtivoVista('live-room');
++    } else {
++      definirInLiveSala(false);
++      definirLiveSalaNome('');
++
++      let preferred = 'lesson';
++      try {
++        const guardadoCursoVista = localStorage.getItem(`nexo_player_view_${cursoId}`);
++        const guardadoGlobal = localStorage.getItem('nexo_player_preferred_view');
++        const candidate = guardadoCursoVista || guardadoGlobal;
++        if (candidate && ['lesson', 'channel', 'quiz', 'documents'].includes(candidate)) {
++          preferred = candidate;
++        }
++      } catch {}
++
++      definirAtivoVista(preferred);
++    }
++
++    definirPendenteAderirSala(null);
++    carregarCursoDados();
++  }, [cursoId, abrirComunidade]);
++  useEffect(() => {
++    if (atualAula?.id && (curso?.id || cursoId)) {
++      try {
++        localStorage.setItem(`nexo_last_lesson_${curso?.id || cursoId}`, atualAula.id);
++      } catch {}
++    }
++  }, [atualAula?.id, curso?.id, cursoId]);
++  useEffect(() => {
++    const isThisCursoChamada = Boolean(
++      ativoChamada && String(ativoChamada.idCurso) === String(cursoId),
++    );
++    if (isThisCursoChamada) {
++      definirInLiveSala(true);
++      definirLiveSalaNome(ativoChamada.roomName || 'Sala ao Vivo');
++    } else {
++      definirInLiveSala(false);
++      if (ativoVista === 'live-room') {
++        let preferred = 'lesson';
++        try {
++          const guardadoCursoVista = localStorage.getItem(`nexo_player_view_${cursoId}`);
++          const guardadoGlobal = localStorage.getItem('nexo_player_preferred_view');
++          const candidate = guardadoCursoVista || guardadoGlobal;
++          if (candidate && ['lesson', 'channel', 'quiz', 'documents'].includes(candidate)) {
++            preferred = candidate;
++          }
++        } catch {}
++
++        definirAtivoVista(preferred);
++      }
++    }
++  }, [ativoChamada, cursoId]);
++  useEffect(() => {
++    const tratarFocarChamada = (evento) => {
++      const chamada = evento.detail || ativoChamada;
++      if (chamada && String(chamada.idCurso) === String(cursoId)) {
++        definirInLiveSala(true);
++        definirLiveSalaNome(chamada.roomName || 'Sala ao Vivo');
++        definirAtivoVista('live-room');
++      }
++    };
++
++    window.addEventListener('nexo_focus_call', tratarFocarChamada);
++
++    return () => window.removeEventListener('nexo_focus_call', tratarFocarChamada);
++  }, [cursoId, ativoChamada]);
++  useEffect(() => {
++    let isSubscribed = true;
++    if (ativoVista === 'channel' && atualTextCanal) {
++      definirCanalMensagens([]);
++      aderirCanal(atualTextCanal.id);
++      api
++        .get(`/canais/${atualTextCanal.id}/mensagens`)
++        .then(({ data: dados }) => dados)
++        .then((msgs) => {
++          if (isSubscribed) {
++            definirCanalMensagens(msgs || []);
++          }
++        })
++        .catch(() => {
++          if (isSubscribed) {
++            definirCanalMensagens([
++              {
++                id: `msg-welcome-${atualTextCanal.id}`,
++                idRemetente: curso?.idFormador || 'creator',
++                content: `Bem-vindos ao canal #${atualTextCanal.name}! Utilizem este espaço para interagir com a turma e o instrutor.`,
++                criadoEm: new Date().toISOString(),
++                sender: {
++                  name: curso?.creator?.name || 'Instrutor',
++                  username: 'instrutor',
++                  role: 'CREATOR',
++                },
++              },
++            ]);
++          }
++        });
++
++      return () => {
++        isSubscribed = false;
++        sairCanal(atualTextCanal.id);
++      };
++    }
++  }, [ativoVista, atualTextCanal?.id]);
++  useEffect(() => {
++    if (!socket) return;
++    const tratarNovoMensagem = (msg) => {
++      if (msg.idCanal === atualTextCanal?.id) {
++        definirCanalMensagens((anterior) => {
++          if (anterior.some((m) => m.id === msg.id)) return anterior;
++          const optimisticIdx = anterior.findIndex(
++            (m) =>
++              m.id.startsWith('temp-') &&
++              (m.idRemetente === msg.idRemetente || m.sender?.username === msg.sender?.username) &&
++              m.content === msg.content,
++          );
++          if (optimisticIdx !== -1) {
++            const seguinte = [...anterior];
++
++            seguinte[optimisticIdx] = msg;
++
++            return seguinte;
++          }
++
++          return [...anterior, msg];
++        });
++      }
++    };
++
++    socket.on('new-message', tratarNovoMensagem);
++
++    return () => {
++      socket.off('new-message', tratarNovoMensagem);
++    };
++  }, [socket, atualTextCanal?.id]);
++
++  const atualizarAulaPronta = (id, pronta) =>
++    definirAulasProntas((anterior) => anterior[id] === pronta ? anterior : { ...anterior, [id]: pronta });
++
++  const tratarMarcarConcluir = async () => {
++    if (!atualAula || !curso || !podeConcluir || conclusaoEmCurso.current) return;
++    conclusaoEmCurso.current = true;
++    definirAulaAGuardar(atualAula.id);
++    try {
++      const resposta = await api
++        .post(`/cursos/${curso.id}/aulas/${atualAula.id}/concluir`)
++        .then(({ data: dados }) => dados);
++
++      definirConcluidoAulaIds((anterior) => new Set([...anterior, atualAula.id]));
++      definirCurso((anterior) => {
++        if (!anterior) return anterior;
++        const atualizadoAulaProgresses = resposta.enrollment?.lessonProgresses || [
++          ...(anterior.userEnrollment?.lessonProgresses || []).filter(
++            (lp) => lp.idAula !== atualAula.id,
++          ),
++          {
++            idInscricao: resposta.enrollment?.id,
++            idAula: atualAula.id,
++            completed: 1,
++            isCompleted: true,
++          },
++        ];
++
++        return {
++          ...anterior,
++          certificate: resposta.certificate || anterior.certificate,
++          userEnrollment: {
++            ...anterior.userEnrollment,
++            ...resposta.enrollment,
++            lessonProgresses: atualizadoAulaProgresses,
++            percentagemProgresso:
++              resposta.enrollment?.percentagemProgresso ??
++              anterior.userEnrollment?.percentagemProgresso,
++          },
++        };
++      });
++      soundEffects.reproduzirSucesso();
++      if (resposta.certificate?.id) {
++        aviso({
++          title: 'Curso concluído!',
++          message: 'O seu certificado foi emitido.',
++          type: 'success',
++        });
++        navigate(`/certificados/verificar/${encodeURIComponent(resposta.certificate.id)}`);
++
++        return;
++      }
++
++      if (curso.modules?.some((modulo) => modulo.lessons.some((aula) => aula.bloqueadaPor))) {
++        await carregarCursoDados();
++      }
++
++      aviso({
++        title: 'Aula Concluída!',
++        message: `Progresso: ${resposta.enrollment?.percentagemProgresso ?? 0}%`,
++        type: 'success',
++      });
++    } catch (erro) {
++      aviso({
++        title: 'Erro',
++        message: erro.message || 'Não foi possível marcar a aula como concluída',
++        type: 'error',
++      });
++    } finally {
++      conclusaoEmCurso.current = false;
++      definirAulaAGuardar(null);
++    }
++  };
++
++  const tratarEnviarConversaMensagem = async (evento) => {
++    evento.preventDefault();
++    if (!conversaEntrada.trim() || !atualTextCanal) return;
++    const conteudo = conversaEntrada.trim();
++    const tempId = `temp-${Date.now()}-${Math.random().toString(36).substr(2, 6)}`;
++    const atualReply = replyingTo;
++    const optimisticMsg = {
++      id: tempId,
++      idCanal: atualTextCanal.id,
++      idRemetente: utilizador?.id || 'temp-user',
++      content: conteudo,
++      estaAfixada: false,
++      criadoEm: new Date().toISOString(),
++      sender: {
++        id: utilizador?.id || 'temp-user',
++        name: utilizador?.name || 'Eu',
++        username: utilizador?.username || 'eu',
++        urlAvatar: utilizador?.urlAvatar,
++        role: utilizador?.role || 'STUDENT',
++      },
++      replyTo: atualReply
++        ? {
++            id: atualReply.id,
++            content: atualReply.content,
++            sender: atualReply.sender,
++          }
++        : undefined,
++      reactions: [],
++    };
++
++    definirConversaEntrada('');
++    definirReplyingTo(null);
++    definirCanalMensagens((anterior) => [...anterior, optimisticMsg]);
++    soundEffects.reproduzirMensagem();
++    try {
++      const novoMsg = await api
++        .post(`/canais/${atualTextCanal.id}/mensagens`, {
++          content: conteudo,
++          replyToId: atualReply?.id,
++        })
++        .then(({ data: dados }) => dados);
++
++      definirCanalMensagens((anterior) => anterior.map((m) => (m.id === tempId ? novoMsg : m)));
++    } catch (erro) {
++      definirCanalMensagens((anterior) => anterior.filter((m) => m.id !== tempId));
++      definirConversaEntrada(conteudo);
++      definirReplyingTo(atualReply);
++      aviso({
++        title: 'Mensagem não enviada',
++        message: erro.message,
++        type: 'error',
++      });
++    }
++  };
++
++  const tratarGuardarCanalSubmeter = async (evento) => {
++    evento.preventDefault();
++    if (!novoCanalNome.trim()) return;
++    definirIsCreatingCanal(true);
++
++    let espacoId = curso?.idEspaco || curso?.space?.id;
++    const formattedNome = novoCanalNome.toLowerCase().replace(/[^a-z0-9-_]/g, '-');
++    try {
++      if (!espacoId) {
++        const { data: dados } = await api.post(`/formador/cursos/${curso.id}/comunidade`);
++
++        espacoId = dados.idEspaco;
++        definirCurso((atual) => ({
++          ...atual,
++          idEspaco: espacoId,
++          hasCommunity: true,
++          space: {
++            id: espacoId,
++            channels: [],
++            members: [],
++          },
++        }));
++      }
++
++      const canalDados = {
++        name: formattedNome,
++        type: novoCanalType,
++        topic: novoCanalTopic,
++        perguntaOrientadora: novoCanalPergunta,
++      };
++      const novoCanal = editingCanal
++        ? await api
++            .put('/espacos/' + espacoId + '/canais/' + editingCanal.id, canalDados)
++            .then(({ data: dados }) => dados)
++        : await api
++            .post(`/espacos/${espacoId}/canais`, canalDados)
++            .then(({ data: dados }) => dados);
++      if (editingCanal) {
++        definirPersonalizadoCanais((anterior) =>
++          anterior.map((c) => (c.id === editingCanal.id ? novoCanal : c)),
++        );
++      } else {
++        definirPersonalizadoCanais((anterior) => [...anterior, novoCanal]);
++      }
++
++      soundEffects.reproduzirSucesso();
++      aviso({
++        title: editingCanal ? 'Canal Atualizado!' : 'Canal Criado!',
++        message: `O canal #${novoCanal.name} já está disponível no servidor do curso.`,
++        type: 'success',
++      });
++      if (novoCanalType === 'voice') {
++        definirLiveSalaNome(novoCanal.name);
++        definirPendenteAderirSala(novoCanal.name);
++      } else {
++        definirAtualTextCanal(novoCanal);
++        definirAtivoVista('channel');
++      }
++
++      definirMostrarCriarCanalJanela(false);
++      definirEditingCanal(null);
++      definirNovoCanalNome('');
++      definirNovoCanalTopic('');
++      definirNovoCanalPergunta('');
++    } catch (erro) {
++      aviso({
++        title: 'Não foi possível guardar o canal',
++        message: erro.message,
++        type: 'error',
++      });
++    } finally {
++      definirIsCreatingCanal(false);
++    }
++  };
++
++  const tratarSelecionarCanal = (ch) => {
++    if (atualTextCanal?.id !== ch.id) {
++      definirCanalMensagens([]);
++    }
++
++    definirAtualTextCanal(ch);
++    tratarVistaAlterar('channel');
++    try {
++      localStorage.setItem(`nexo_player_channel_${curso?.id || cursoId}`, ch.id);
++    } catch {}
++  };
++
++  const isFormadorOrAdministracao = podeGerirEsteCurso(utilizador, curso);
++  const todosAulas = curso?.modules?.flatMap((m) => m.lessons) || [];
++  const atualAulaIndice = todosAulas.findIndex((l) => l.id === atualAula?.id);
++  const anteriorAula = atualAulaIndice > 0 ? todosAulas[atualAulaIndice - 1] : null;
++  const seguinteAula =
++    atualAulaIndice !== -1 && atualAulaIndice < todosAulas.length - 1
++      ? todosAulas[atualAulaIndice + 1]
++      : null;
++  const isAtualConcluido = concluidoAulaIds.has(atualAula?.id);
++  const passosDaAula = atualAula?.richArticle?.checklist || atualAula?.checklist;
++  const temPassos = Array.isArray(passosDaAula) && passosDaAula.length > 0;
++  const aulaPronta = Boolean(aulasProntas[atualAula?.id]);
++  const podeConcluir = aulaPronta && !atualAula?.bloqueadaPor && !isAtualConcluido && !aulaAGuardar;
++  const motivoBloqueio = atualAula?.bloqueadaPor
++    ? `Conclui «${atualAula.bloqueadaPor}» para continuar.`
++    : {
++        video: 'Vê o vídeo até ao fim para poderes concluir a aula.',
++        quiz: 'Obtém aprovação no questionário para concluir a aula.',
++        project: 'O formador precisa de aprovar a tua entrega.',
++        resource: 'Confirma que já consultaste os materiais.',
++      }[atualAula?.type] || (temPassos ? 'Completa todos os passos da atividade.' : 'Confirma que já leste o conteúdo.');
++  if (carregamento) {
++    return <EsqueletoPagina variant="player" label="A carregar o ambiente do curso" />;
++  }
++
++  if (!curso) {
++    return <div className="course-player-panel-2">Curso não encontrado.</div>;
++  }
++
++  const cursoDocs = curso.documents || curso.resources || [];
++  const chaveDaLista = `nexo_aula_passos_${utilizador?.id}_${atualAula?.id}`;
++  const temCommunity = Boolean(curso.hasCommunity ?? curso.space?.id);
++
++  return (
++    <div className="course-player-panel-3">
++
++      <div className="course-player-panel-4">
++        <BarraLateralComunidadeCurso
++          tituloCurso={curso.title}
++          hasCommunity={temCommunity}
++          idCurso={curso.id}
++          isCreatorOrAdmin={isFormadorOrAdministracao}
++          customChannels={personalizadoCanais}
++          currentTextChannel={atualTextCanal}
++          activeView={ativoVista}
++          inLiveRoom={inLiveSala}
++          liveRoomName={liveSalaNome}
++          modules={curso.modules || []}
++          currentLessonId={atualAula?.id}
++          completedLessonIds={concluidoAulaIds}
++          resourcesCount={cursoDocs.length}
++          user={utilizador}
++          onSelectChannel={tratarSelecionarCanal}
++          onSelectLesson={(les) => {
++            definirAtualAula(les);
++            tratarVistaAlterar('lesson');
++            try {
++              localStorage.setItem(`nexo_last_lesson_${curso?.id || cursoId}`, les.id);
++            } catch {}
++          }}
++          onSelectLiveRoom={(sala) => {
++            if (inLiveSala && liveSalaNome === sala) {
++              definirAtivoVista('live-room');
++            } else {
++              definirPendenteAderirSala(sala);
++            }
++          }}
++          onSelectQuiz={() => tratarVistaAlterar('quiz')}
++          onSelectDocuments={() => tratarVistaAlterar('documents')}
++          onOpenCreateChannel={(type = 'text') => {
++            definirEditingCanal(null);
++            definirNovoCanalNome('');
++            definirNovoCanalType(type);
++            definirNovoCanalTopic('');
++            definirNovoCanalPergunta('');
++            definirMostrarCriarCanalJanela(true);
++          }}
++          onOpenEditChannel={(ch) => {
++            definirEditingCanal(ch);
++            definirNovoCanalNome(ch.name);
++            definirNovoCanalType(ch.type);
++            definirNovoCanalTopic(ch.topic || '');
++            definirNovoCanalPergunta(ch.perguntaOrientadora || '');
++            definirMostrarCriarCanalJanela(true);
++          }}
++        />
++      </div>
++
++
++      {mobileBarraLateralAbrir && (
++        <div className="course-player-panel-5">
++          <div
++            className="course-player-panel-6"
++            onClick={() => definirMobileBarraLateralAbrir(false)}
++          />
++          <div className="course-player-panel-7">
++            <BarraLateralComunidadeCurso
++              tituloCurso={curso.title}
++              hasCommunity={temCommunity}
++              idCurso={curso.id}
++              isCreatorOrAdmin={isFormadorOrAdministracao}
++              customChannels={personalizadoCanais}
++              currentTextChannel={atualTextCanal}
++              activeView={ativoVista}
++              inLiveRoom={inLiveSala}
++              liveRoomName={liveSalaNome}
++              modules={curso.modules || []}
++              currentLessonId={atualAula?.id}
++              completedLessonIds={concluidoAulaIds}
++              resourcesCount={cursoDocs.length}
++              user={utilizador}
++              onCloseMobile={() => definirMobileBarraLateralAbrir(false)}
++              onSelectChannel={(ch) => {
++                tratarSelecionarCanal(ch);
++                definirMobileBarraLateralAbrir(false);
++              }}
++              onSelectLesson={(les) => {
++                definirAtualAula(les);
++                tratarVistaAlterar('lesson');
++                try {
++                  localStorage.setItem(`nexo_last_lesson_${curso?.id || cursoId}`, les.id);
++                } catch {}
++
++                definirMobileBarraLateralAbrir(false);
++              }}
++              onSelectLiveRoom={(sala) => {
++                if (inLiveSala && liveSalaNome === sala) {
++                  definirAtivoVista('live-room');
++                } else {
++                  definirPendenteAderirSala(sala);
++                }
++
++                definirMobileBarraLateralAbrir(false);
++              }}
++              onSelectQuiz={() => {
++                tratarVistaAlterar('quiz');
++                definirMobileBarraLateralAbrir(false);
++              }}
++              onSelectDocuments={() => {
++                tratarVistaAlterar('documents');
++                definirMobileBarraLateralAbrir(false);
++              }}
++              onOpenCreateChannel={(type = 'text') => {
++                definirMobileBarraLateralAbrir(false);
++                definirEditingCanal(null);
++                definirNovoCanalNome('');
++                definirNovoCanalType(type);
++                definirNovoCanalTopic('');
++                definirNovoCanalPergunta('');
++                definirMostrarCriarCanalJanela(true);
++              }}
++              onOpenEditChannel={(ch) => {
++                definirMobileBarraLateralAbrir(false);
++                definirEditingCanal(ch);
++                definirNovoCanalNome(ch.name);
++                definirNovoCanalType(ch.type);
++                definirNovoCanalTopic(ch.topic || '');
++                definirNovoCanalPergunta(ch.perguntaOrientadora || '');
++                definirMostrarCriarCanalJanela(true);
++              }}
++            />
++          </div>
++        </div>
++      )}
++
++      <main className="course-player-main">
++        {(curso.certificate ||
++          (todosAulas.length > 0 && todosAulas.every((aula) => concluidoAulaIds.has(aula.id)))) && (
++          <CursoConclusao
++            idCurso={curso.id}
++            certificate={curso.certificate}
++          />
++        )}
++        <header className="course-player-header">
++          <div className="course-player-panel-8">
++            <button
++              type="button"
++              onClick={() => definirMobileBarraLateralAbrir(true)}
++              className="course-player-button"
++              title="Abrir menu do curso"
++              aria-label="Abrir menu do curso"
++            >
++              <Menu className="course-player-menu" />
++            </button>
++
++            {ativoVista === 'channel' && (
++              <div className="course-player-panel-9">
++                {atualTextCanal?.type === 'qa' ? (
++                  <HelpCircle className="course-player-help-circle" />
++                ) : atualTextCanal?.type === 'showcase' ? (
++                  <Sparkles className="course-player-sparkles" />
++                ) : atualTextCanal?.modoAcesso === 'announcement' ||
++                  atualTextCanal?.name?.includes('anuncio') ? (
++                  <Lock className="course-player-lock" />
++                ) : (
++                  <Hash className="course-player-help-circle" />
++                )}
++                <span className="course-player-label-2">#{atualTextCanal?.name || 'geral'}</span>
++                {atualTextCanal?.topic && (
++                  <span className="course-player-label-3">— {atualTextCanal.topic}</span>
++                )}
++                {(atualTextCanal?.modoAcesso === 'announcement' ||
++                  atualTextCanal?.name?.includes('anuncio')) && (
++                  <span className="course-player-label-4">Apenas Leitura</span>
++                )}
++              </div>
++            )}
++
++            {ativoVista === 'lesson' && (
++              <div className="course-player-panel-10">
++                <Play className="course-player-help-circle" />
++                <span className="course-player-label-2">{atualAula?.title || 'Aula em Vídeo'}</span>
++              </div>
++            )}
++
++            {ativoVista === 'live-room' && (
++              <div className="course-player-panel-11">
++                <Radio className="course-player-radio" />
++                <span className="course-player-label-2">{liveSalaNome}</span>
++              </div>
++            )}
++
++            {ativoVista === 'quiz' && (
++              <div className="course-player-panel-12">
++                <HelpCircle className="course-player-help-circle-2" />
++                <span className="course-player-label-2">Quizzes</span>
++              </div>
++            )}
++
++            {ativoVista === 'documents' && (
++              <div className="course-player-panel-12">
++                <FileCode2 className="course-player-help-circle" />
++                <span className="course-player-label-2">Documentos</span>
++              </div>
++            )}
++          </div>
++
++          <div className="course-player-panel-13">
++            {ativoVista === 'channel' && (
++              <button
++                type="button"
++                onClick={() => definirMostrarMembrosListar((anterior) => !anterior)}
++                className={`course-player-button-2 ${mostrarMembrosListar ? 'course-player-button-3' : 'course-player-button-4'}`}
++                title={
++                  mostrarMembrosListar ? 'Ocultar Colegas e Instrutor' : 'Ver Colegas e Instrutor'
++                }
++                aria-label="Alternar lista de colegas"
++              >
++                <Users className="course-player-users" />
++                <span className="course-player-label-5">Membros</span>
++              </button>
++            )}
++
++            {isFormadorOrAdministracao && (
++              <Link
++                to={`/formador/cursos/${curso.id}/editar?step=3`}
++                className="course-player-link"
++                title="Adicionar ou gerir aulas e módulos"
++              >
++                <Settings className="course-player-settings" />
++                <span>Editar Aulas</span>
++              </Link>
++            )}
++
++            {ativoVista === 'lesson' && atualAula && (
++              <button
++                type="button"
++                disabled={!podeConcluir}
++                aria-describedby={!aulaPronta && !isAtualConcluido ? 'motivo-conclusao-aula' : undefined}
++                title={!aulaPronta && !isAtualConcluido ? motivoBloqueio : undefined}
++                onClick={tratarMarcarConcluir}
++                className={`course-player-button-5 ${isAtualConcluido ? 'course-player-button-6' : 'course-player-button-7'}`}
++              >
++                {isAtualConcluido ? (
++                  <>
++                    <Check className="course-player-check" />
++                    <span className="course-player-label-6">Concluída</span>
++                    <span className="course-player-label-7">Feito</span>
++                  </>
++                ) : (
++                  <>
++                    {!aulaPronta && <Lock className="course-player-completion-lock" aria-hidden="true" />}
++                    <span className="course-player-label-6">{aulaAGuardar === atualAula.id ? 'A guardar…' : 'Concluir aula'}</span>
++                    <span className="course-player-label-7">Concluir</span>
++                  </>
++                )}
++              </button>
++            )}
++
++            {inLiveSala && ativoVista !== 'live-room' && (
++              <button
++                onClick={() => definirAtivoVista('live-room')}
++                className="course-player-button-8"
++              >
++                <Video className="course-player-users" />
++                <span>Ver Transmissão</span>
++              </button>
++            )}
++          </div>
++        </header>
++
++        {ativoVista === 'live-room' && inLiveSala && (
++          <div className="course-player-panel-14">
++            <ChamadaPalco
++              key={`${cursoId}_${liveSalaNome || 'live'}`}
++              roomName={liveSalaNome || 'Sala ao Vivo do Curso'}
++              roomId={
++                personalizadoCanais.find(
++                  (canal) => canal.name === liveSalaNome && canal.type === 'voice',
++                )?.id
++              }
++              isStageMode={
++                liveSalaNome.toLowerCase().includes('dúvida') ||
++                liveSalaNome.toLowerCase().includes('duvidas') ||
++                liveSalaNome.toLowerCase().includes('mentoria')
++              }
++              initialMuted={liveSalaPreferencias.startMuted}
++              initialCameraOn={!liveSalaPreferencias.startVideoOff}
++              onDisconnect={() => {
++                definirInLiveSala(false);
++                terminarChamada();
++
++                const fallback =
++                  personalizadoCanais.find((c) => c.type !== 'voice') || personalizadoCanais[0];
++                if (fallback) {
++                  definirAtualTextCanal(fallback);
++                  tratarVistaAlterar('channel');
++                } else {
++                  tratarVistaAlterar('lesson');
++                }
++              }}
++            />
++          </div>
++        )}
++
++        {ativoVista === 'channel' && atualTextCanal && (
++          <CursoCanalConversa
++            channel={atualTextCanal}
++            messages={canalMensagens}
++            chatInput={conversaEntrada}
++            onChatInputChange={definirConversaEntrada}
++            onSendMessage={tratarEnviarConversaMensagem}
++            replyingTo={replyingTo}
++            onSetReplyingTo={definirReplyingTo}
++            onToggleResolve={
++              isFormadorOrAdministracao
++                ? async (msgId) => {
++                    try {
++                      const resultado = await api
++                        .post('/mensagens/' + msgId + '/resolver')
++                        .then(({ data: dados }) => dados);
++
++                      definirCanalMensagens((anterior) =>
++                        anterior.map((m) =>
++                          m.id === msgId
++                            ? {
++                                ...m,
++                                isResolved: resultado.isResolved,
++                              }
++                            : m,
++                        ),
++                      );
++                    } catch (erro) {
++                      aviso({
++                        title: 'Não foi possível atualizar a dúvida',
++                        message: erro.message,
++                        type: 'error',
++                      });
++                    }
++                  }
++                : undefined
++            }
++            resolvedMessageIds={resolvedMensagemIds}
++            showMembersList={mostrarMembrosListar}
++            onToggleMembersList={() => definirMostrarMembrosListar(!mostrarMembrosListar)}
++            isCreatorOrAdmin={isFormadorOrAdministracao}
++            creatorUser={curso.creator}
++            currentUserId={utilizador?.id}
++            onInsertGuidingPrompt={(prompt) => definirConversaEntrada(`${prompt}\n\n`)}
++            classmates={curso?.classmates || []}
++          />
++        )}
++
++        {ativoVista === 'lesson' &&
++          (!atualAula ? (
++            <div className="course-player-panel-15">
++              <div className="course-player-panel-16">
++                <BookOpen className="course-player-book-open" />
++              </div>
++              <h3 className="course-player-subheading">Nenhuma aula publicada ainda</h3>
++              <p className="course-player-description">
++                {isFormadorOrAdministracao
++                  ? 'Este curso ainda não possui aulas adicionadas. Clique no botão abaixo para adicionar módulos e aulas no editor do curso.'
++                  : 'O instrutor ainda está a preparar os conteúdos deste curso. Fique atento às novidades!'}
++              </p>
++              {isFormadorOrAdministracao && (
++                <Link
++                  to={`/formador/cursos/${curso.id}/editar?step=3`}
++                  className="course-player-link-2"
++                >
++                  <Plus className="course-player-users" />
++                  <span>Adicionar Aulas & Módulos</span>
++                </Link>
++              )}
++            </div>
++          ) : (
++            <div className="course-player-panel-17 custom-scrollbar">
++              {atualAula.type === 'video' && (
++                <AulaVideoLeitor
++                  key={atualAula.id}
++                  urlVideo={atualAula.urlVideo}
++                  title={atualAula.title}
++                  duracaoMinutos={atualAula.duracaoMinutos}
++                  onVideoEnd={() => atualizarAulaPronta(atualAula.id, true)}
++                />
++              )}
++              {atualAula?.type === 'quiz' && (
++                <CursoQuestionarioVista
++                  key={atualAula.id}
++                  idAula={atualAula.id}
++                  onProgressReady={(pronta) => atualizarAulaPronta(atualAula.id, pronta)}
++                  onCompleteQuiz={podeConcluir ? tratarMarcarConcluir : undefined}
++                  onNextLesson={seguinteAula && !seguinteAula.bloqueadaPor ? () => definirAtualAula(seguinteAula) : undefined}
++                />
++              )}
++
++              {atualAula?.type === 'resource' && (
++                <>
++                  <p className="course-player-activity">
++                    {typeof atualAula.content === 'string' ? atualAula.content : ''}
++                  </p>
++                  <AulaRecursosSeparador
++                    resources={
++                      atualAula.resources ||
++                      (seguroExternoUrl(atualAula.content)
++                        ? [
++                            {
++                              title: atualAula.title,
++                              url: seguroExternoUrl(atualAula.content),
++                            },
++                          ]
++                        : curso.documents || [])
++                    }
++                  />
++                </>
++              )}
++              {atualAula?.type === 'project' && (
++                <ProjetoSubmissao
++                  key={atualAula.id}
++                  idAula={atualAula.id}
++                  title={atualAula.title}
++                  description={atualAula.content}
++                  onProgressReady={(pronta) => atualizarAulaPronta(atualAula.id, pronta)}
++                  onApproved={podeConcluir ? tratarMarcarConcluir : undefined}
++                />
++              )}
++              {['text', 'article'].includes(atualAula.type) && (
++                <div className="course-player-panel-33">
++                  <div className="course-player-panel-34">
++                    <div>
++                      <h2 className="course-player-heading-2">{atualAula.title}</h2>
++                      <span className="course-player-label-13">
++                        Guia de Estudo & Artigo Técnico
++                      </span>
++                    </div>
++                  </div>
++
++                  {(atualAula.richArticle?.calloutText || atualAula.calloutText) && (
++                    <div className="course-player-panel-35">
++                      <Lightbulb className="course-player-lightbulb" />
++                      <div>
++                        <p className="course-player-description-5">Dica prática</p>
++                        <p>{atualAula.richArticle?.calloutText || atualAula.calloutText}</p>
++                      </div>
++                    </div>
++                  )}
++
++                  <div className="course-player-panel-36">
++                    {atualAula.content || 'Sem conteúdo adicional nesta aula.'}
++                  </div>
++
++                  {temPassos && (
++                    <ListaDaAula
++                      key={chaveDaLista}
++                      chave={chaveDaLista}
++                      itens={passosDaAula}
++                      onReady={(pronta) => atualizarAulaPronta(atualAula.id, pronta)}
++                    />
++                  )}
++                </div>
++              )}
++
++              {!isAtualConcluido && !temPassos && ['text', 'article', 'resource'].includes(atualAula.type) && (
++                <label className="course-player-read-confirmation">
++                  <input
++                    type="checkbox"
++                    checked={aulaPronta}
++                    className="course-player-checklist-input"
++                    onChange={(evento) => atualizarAulaPronta(atualAula.id, evento.target.checked)}
++                  />
++                  {atualAula.type === 'resource' ? 'Já consultei os materiais da aula.' : 'Já li o conteúdo da aula.'}
++                </label>
++              )}
++              {!isAtualConcluido && !aulaPronta && (
++                <p id="motivo-conclusao-aula" className="course-player-completion-note">{motivoBloqueio}</p>
++              )}
++              <div className="course-player-panel-38">
++                {anteriorAula ? (
++                  <button
++                    disabled={Boolean(anteriorAula.bloqueadaPor)}
++                    onClick={() => definirAtualAula(anteriorAula)}
++                    className="course-player-button-12"
++                  >
++                    <ChevronLeft className="course-player-chevron-left" />
++                    <span className="course-player-label-17">Anterior: {anteriorAula.title}</span>
++                  </button>
++                ) : (
++                  <div />
++                )}
++
++                {seguinteAula ? (
++                  <button
++                    disabled={Boolean(seguinteAula.bloqueadaPor)}
++                    onClick={() => definirAtualAula(seguinteAula)}
++                    className="course-player-button-13"
++                  >
++                    <span className="course-player-label-17">
++                      {seguinteAula.bloqueadaPor ? `Conclui «${seguinteAula.bloqueadaPor}» para continuar` : `Próxima: ${seguinteAula.title}`}
++                    </span>
++                    <ChevronRight className="course-player-chevron-left" />
++                  </button>
++                ) : !isAtualConcluido && (
++                  <button
++                    type="button"
++                    disabled={!podeConcluir}
++                    aria-describedby={!aulaPronta ? 'motivo-conclusao-aula' : undefined}
++                    onClick={tratarMarcarConcluir}
++                    className="course-player-button-14"
++                  >
++                    {aulaPronta
++                      ? <Award className="course-player-chevron-left" />
++                      : <Lock className="course-player-completion-lock" aria-hidden="true" />}
++                    <span>Concluir última aula</span>
++                  </button>
++                )}
++              </div>
++
++              <div>
++                <div className="course-player-panel-39 no-scrollbar">
++                  {[
++                    {
++                      id: 'overview',
++                      label: 'Visão Geral da Aula',
++                    },
++                    {
++                      id: 'resources',
++                      label: `Recursos (${cursoDocs.length})`,
++                    },
++                    {
++                      id: 'notes',
++                      label: 'Notas Pessoais',
++                    },
++                  ].map((separador) => (
++                    <button
++                      key={separador.id}
++                      onClick={() => definirAtivoAulaSeparador(separador.id)}
++                      className={`course-player-button-15 ${ativoAulaSeparador === separador.id ? 'course-player-button-16' : 'course-player-button-17'}`}
++                    >
++                      {separador.label}
++                    </button>
++                  ))}
++                </div>
++
++                <div className="course-player-panel-40">
++                  {ativoAulaSeparador === 'overview' && (
++                    <div className="course-player-panel-41">
++                      {atualAula?.content || 'Sem notas ou introdução adicional para esta aula.'}
++                    </div>
++                  )}
++
++                  {ativoAulaSeparador === 'notes' && <AulaNotasSeparador idAula={atualAula?.id} />}
++
++                  {ativoAulaSeparador === 'resources' && (
++                    <AulaRecursosSeparador resources={cursoDocs} />
++                  )}
++                </div>
++              </div>
++            </div>
++          ))}
++
++        {ativoVista === 'quiz' && (
++          <CursoQuestionarioVista
++            lessons={(curso.modules || [])
++              .flatMap((m) => m.lessons || [])
++              .filter((l) => l.type === 'quiz' && !l.bloqueadaPor)}
++          />
++        )}
++
++        {ativoVista === 'documents' && <CursoDocumentosVista documents={cursoDocs} />}
++      </main>
++
++      {mostrarCriarCanalJanela && (
++        <Janela
++          isOpen={mostrarCriarCanalJanela}
++          onClose={() => {
++            definirMostrarCriarCanalJanela(false);
++            definirEditingCanal(null);
++          }}
++          title={
++            editingCanal
++              ? `Configurar Canal #${editingCanal.name}`
++              : 'Criar Novo Canal no Servidor do Curso'
++          }
++        >
++          <form
++            onSubmit={tratarGuardarCanalSubmeter}
++            className="course-player-form-2"
++          >
++            {!curso?.idEspaco && !curso?.space?.id && (
++              <p>
++                Ao criar o primeiro canal, ativa a comunidade deste curso para chats e chamadas.
++              </p>
++            )}
++            <div>
++              <label className="course-player-field-label-3">Sugestões Rápidas (1-Clique)</label>
++              <div className="course-player-panel-32">
++                {[
++                  {
++                    name: 'anuncios',
++                    type: 'text',
++                    label: 'Anúncios',
++                    topic: 'Avisos importantes e comunicados da turma',
++                  },
++                  {
++                    name: 'geral',
++                    type: 'text',
++                    label: 'Geral',
++                    topic: 'Conversas gerais e apresentações dos membros',
++                  },
++                  {
++                    name: 'duvidas-aulas',
++                    type: 'qa',
++                    label: 'Dúvidas',
++                    topic: 'Espaço para colocar dúvidas de código e exercícios',
++                  },
++                  {
++                    name: 'projetos-showcase',
++                    type: 'showcase',
++                    label: 'Projetos',
++                    topic: 'Partilha de repositórios GitHub e demos',
++                  },
++                  {
++                    name: 'materiais-apoio',
++                    type: 'text',
++                    label: 'Materiais',
++                    topic: 'Links de apoio, PDFs e documentação recomendada',
++                  },
++                  {
++                    name: 'mentoria-ao-vivo',
++                    type: 'voice',
++                    label: 'Mentoria Voz',
++                    topic: 'Sala de conferência ao vivo e mentoria',
++                  },
++                ].map((tmpl) => (
++                  <button
++                    key={tmpl.name}
++                    type="button"
++                    onClick={() => {
++                      definirNovoCanalNome(tmpl.name);
++                      definirNovoCanalType(tmpl.type);
++                      definirNovoCanalTopic(tmpl.topic);
++                    }}
++                    className="course-player-button-18"
++                  >
++                    {tmpl.label}
++                  </button>
++                ))}
++              </div>
++            </div>
++
++            <div>
++              <label className="course-player-field-label-4">Tipo do Canal</label>
++              <div className="course-player-panel-42">
++                {[
++                  {
++                    id: 'text',
++                    label: 'Texto & Conversa',
++                    desc: 'Convívio geral',
++                  },
++                  {
++                    id: 'qa',
++                    label: 'Dúvidas & Q&A',
++                    desc: 'Resolução técnica',
++                  },
++                  {
++                    id: 'showcase',
++                    label: 'Showcase',
++                    desc: 'Projetos da turma',
++                  },
++                  {
++                    id: 'voice',
++                    label: 'Sala de Voz',
++                    desc: 'Live e áudio',
++                  },
++                ].map((t) => (
++                  <button
++                    type="button"
++                    key={t.id}
++                    onClick={() => definirNovoCanalType(t.id)}
++                    className={`course-player-button-19 ${novoCanalType === t.id ? 'course-player-button-20' : 'course-player-button-21'}`}
++                  >
++                    <p
++                      className={`course-player-description-6 ${novoCanalType === t.id ? 'course-player-description-7' : 'course-player-description-8'}`}
++                    >
++                      {t.label}
++                    </p>
++                    <p
++                      className={`course-player-description-9 ${novoCanalType === t.id ? 'course-player-description-10' : 'course-player-description-11'}`}
++                    >
++                      {t.desc}
++                    </p>
++                  </button>
++                ))}
++              </div>
++            </div>
++
++            <div>
++              <label className="course-player-field-label-5">Nome do Canal (URL Slug)</label>
++              <div className="course-player-panel-43">
++                <span className="course-player-label-18">#</span>
++                <input
++                  type="text"
++                  required
++                  placeholder="ex: duvidas-modulo-2 ou projetos-finais"
++                  value={novoCanalNome}
++                  onChange={(evento) => definirNovoCanalNome(evento.target.value)}
++                  className="course-player-field-2"
++                />
++              </div>
++            </div>
++
++            <div>
++              <label className="course-player-field-label-5">Descrição do Objetivo do Canal</label>
++              <input
++                type="text"
++                placeholder="ex: Canal dedicado a tirar dúvidas técnicas sobre a matéria do módulo"
++                value={novoCanalTopic}
++                onChange={(evento) => definirNovoCanalTopic(evento.target.value)}
++                className="course-player-field-3"
++              />
++            </div>
++
++            <div className="course-player-panel-44">
++              <button
++                type="button"
++                onClick={() => {
++                  definirMostrarCriarCanalJanela(false);
++                  definirEditingCanal(null);
++                }}
++                className="course-player-button-22"
++              >
++                Cancelar
++              </button>
++              <button
++                type="submit"
++                disabled={isCreatingCanal}
++                className="course-player-button-23"
++              >
++                {isCreatingCanal ? 'A guardar...' : 'Criar Canal'}
++              </button>
++            </div>
++          </form>
++        </Janela>
++      )}
++
++
++      <AderirChamadaJanela
++        isOpen={Boolean(pendenteAderirSala)}
++        roomName={pendenteAderirSala}
++        contextTitle={curso?.title}
++        onClose={() => definirPendenteAderirSala(null)}
++        onConfirm={({ startMuted: iniciarMuted, startVideoOff: iniciarVideoOff }) => {
++          const sala = pendenteAderirSala;
++          if (ativoChamada) {
++            terminarChamada();
++          }
++
++          definirLiveSalaPreferencias({
++            startMuted: iniciarMuted,
++            startVideoOff: iniciarVideoOff,
++          });
++
++          const salaId = personalizadoCanais.find(
++            (canal) => canal.name === sala && canal.type === 'voice',
++          )?.id;
++          if (!salaId) {
++            aviso({
++              title: 'Sala indisponível',
++              message: 'Atualize os canais e tente novamente.',
++              type: 'error',
++            });
++            definirPendenteAderirSala(null);
++
++            return;
++          }
++
++          definirLiveSalaNome(sala);
++          definirInLiveSala(true);
++          definirAtivoVista('live-room');
++          soundEffects.reproduzirAderirChamada();
++          iniciarChamada({
++            roomId: salaId,
++            roomName: sala,
++            contextTitle: curso?.title || 'Curso',
++            idCurso: cursoId,
++            returnUrl: `/aprender/${cursoId}`,
++          });
++          definirPendenteAderirSala(null);
++        }}
++      />
++    </div>
++  );
++};
++
++export default CursoLeitorPagina;
+diff --git a/frontend/src/pages/CoursePlayerPage/index.js b/frontend/src/pages/CoursePlayerPage/index.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..2be84339ccd22710e51ebddc483da72cb4e98cee
+--- /dev/null
++++ b/frontend/src/pages/CoursePlayerPage/index.js
+@@ -0,0 +1,3 @@
++export { default } from './CoursePlayerPage.jsx';
++
++export * from './CoursePlayerPage.jsx';

@@ -1,0 +1,60 @@
+From 38d0485e640b0c410ba82aa989aa6cf136a98478 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Tiago=20Martins=20=28Simula=C3=A7=C3=A3o=29?=
+ <tiago.martins@example.invalid>
+Date: Tue, 1 Dec 2026 23:26:02 +0000
+Subject: [PATCH] =?UTF-8?q?Documentar=20o=20estado=20da=20aplica=C3=A7?=
+ =?UTF-8?q?=C3=A3o=20integrada?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Atualiza a documentação da versão integrada e reúne os comandos de instalação e verificação.
+---
+ README.md | 13 ++++++++++---
+ 1 file changed, 10 insertions(+), 3 deletions(-)
+
+diff --git a/README.md b/README.md
+index 44ba93caffde41383d1839fbc31cfb8a7dc22b03..d0269e9681f959b3671d18e6ed3475c6afb5a9ca 100644
+--- a/README.md
++++ b/README.md
+@@ -4,6 +4,13 @@ Plataforma de aprendizagem com cursos, comunidades privadas, avaliações e cert
+ 
+ O histórico Git desta edição é uma simulação de colaboração. Os nomes, as datas e a distribuição dos commits foram definidos para a demonstração.
+ 
++## Estado do projeto
++
++- **Aulas**. «Concluir e continuar» guarda o progresso e abre a próxima aula quando ela fica disponível. Nas aulas de leitura sem lista de passos, basta usar o botão de conclusão.
++- **Projetos**. A entrega aceita um link para um documento Word, PDF, pasta partilhada, site ou repositório. O formador precisa de permissão para abrir a ligação.
++- **Questionários**. A área «Questionários disponíveis» permite percorrer o formulário até «Submeter respostas», com rato, teclado ou toque.
++- **Publicação**. A interface foi compilada e testada no navegador com uma base PostgreSQL temporária. Para publicar, configura os endereços reais da interface e da API e liga o Render à base de produção.
++
+ ## Estrutura
+ 
+ - `frontend/` contém a interface React e a configuração da Vercel.
+@@ -40,7 +47,7 @@ Preencher as variáveis solicitadas:
+ | `FRONTEND_URL`                                                                 | O mesmo endereço público da Vercel                                                                                 |
+ | `JWT_SECRET`                                                                   | Gerado automaticamente pelo Blueprint; num serviço manual, gerar um segredo aleatório com pelo menos 32 caracteres |
+ 
+-As restantes variáveis estão em `render.yaml` e `backend/.env.example`. Num serviço manual, configurar também essas variáveis. Não definir `PORT`: o Render fornece a porta. A API escuta em `0.0.0.0` e aplica as migrações no arranque.
++As restantes variáveis estão em `render.yaml` e `backend/.env.example`. Num serviço manual, configurar também essas variáveis. Não definir `PORT`: o Render fornece a porta. A API escuta em `0.0.0.0` e aplica as migrações no arranque. Usa uma base de produção sem contas de demonstração. A API verifica essa condição antes de aceitar pedidos.
+ 
+ Em produção, a API não arranca sem um `JWT_SECRET` aleatório com pelo menos 32 caracteres e uma origem HTTPS válida em `CLIENT_URL` ou `FRONTEND_URL`. As origens CORS são comparadas exatamente; para previews da Vercel, configurar no Render o endereço específico que se pretende autorizar.
+ 
+@@ -67,7 +74,7 @@ VITE_SOCKET_URL=https://A-TUA-API.onrender.com
+ VITE_SITE_URL=https://O-TEU-SITE.vercel.app
+ ```
+ 
+-Substituir pelos endereços reais. Estas variáveis são públicas: nunca colocar palavras-passe, JWT_SECRET ou DATABASE_URL em variáveis VITE_. A API é chamada diretamente no Render; o Socket.IO também se liga diretamente ao Render.
++Substituir pelos endereços reais. Estas variáveis são públicas e devem conter apenas endereços. A API e o Socket.IO ligam-se diretamente ao Render. Se `VITE_SOCKET_URL` ficar em branco, o Socket.IO usa o domínio de `VITE_API_URL`. Mantém as variáveis de sistema da Vercel ativas para a compilação de produção validar os endereços.
+ 
+ Depois de obter o domínio final da Vercel, atualizar `VITE_SITE_URL` na Vercel e confirmar `CLIENT_URL` e `FRONTEND_URL` no Render. Voltar a publicar ambos os serviços após essas alterações. Se mudares uma variável VITE_, voltar a executar o deploy da Vercel. Para previews, autorizar apenas os endereços exatos pretendidos no backend; não abrir CORS a todos os domínios.
+ 
+@@ -85,7 +92,7 @@ Com o Node.js 24 instalado, abre `start.bat` na raiz. O script instala as depend
+ 
+ Para começar a procura noutra porta, usa, por exemplo, `start.bat --port 5180` no terminal.
+ 
+-A interface começa pela porta 5174 e procura a próxima porta livre quando necessário. As contas e os dados locais ficam em `backend/data` e persistem entre arranques. Em `Criar conta`, o botão `Preencher dados de teste` sugere dados únicos e deixa a revisão e a submissão contigo. Para terminar, prime Ctrl+C na janela do NEXO.
++A interface começa pela porta 5174 e procura a próxima porta livre quando necessário. As contas e os dados locais ficam em `backend/data` e persistem entre arranques. Para terminar, prime Ctrl+C na janela do NEXO.
+ 
+ Para consultar a base local numa interface gráfica, segue o [guia de ligação ao pgAdmin](docs/pgadmin.md).
+ 

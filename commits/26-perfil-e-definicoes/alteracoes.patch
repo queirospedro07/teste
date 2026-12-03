@@ -1,0 +1,5923 @@
+From 00e78e6555cd9d9655c8a2db86e3ca0eb79c046c Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Tiago=20Martins=20=28Simula=C3=A7=C3=A3o=29?=
+ <tiago.martins@example.invalid>
+Date: Sat, 21 Nov 2026 16:40:00 +0000
+Subject: [PATCH] =?UTF-8?q?Construir=20os=20perfis,=20os=20contactos=20e?=
+ =?UTF-8?q?=20as=20defini=C3=A7=C3=B5es?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Apresentar o perfil próprio e de outros utilizadores, preferências e contactos. A interface aplica os campos de visibilidade disponíveis no perfil.
+---
+ .../FriendsManager/FriendsManager.css         |  587 +++++++++
+ .../FriendsManager/FriendsManager.jsx         |  266 +++++
+ .../src/components/FriendsManager/index.js    |    3 +
+ .../components/ProfileCover/ProfileCover.css  |   33 +
+ .../components/ProfileCover/ProfileCover.jsx  |   72 ++
+ frontend/src/components/ProfileCover/index.js |    1 +
+ .../ProfileEditor/ProfileEditor.css           |  483 ++++++++
+ .../ProfileEditor/ProfileEditor.jsx           |  700 +++++++++++
+ .../src/components/ProfileEditor/index.js     |    1 +
+ .../ProfileSocialLinks/ProfileSocialLinks.css |   41 +
+ .../ProfileSocialLinks/ProfileSocialLinks.jsx |   68 ++
+ .../components/ProfileSocialLinks/index.js    |    1 +
+ .../SocialShareDialog/SocialShareDialog.css   |  284 +++++
+ .../SocialShareDialog/SocialShareDialog.jsx   |  183 +++
+ .../src/components/SocialShareDialog/index.js |    3 +
+ .../src/pages/ProfilePage/ProfilePage.css     | 1063 +++++++++++++++++
+ .../src/pages/ProfilePage/ProfilePage.jsx     |  713 +++++++++++
+ frontend/src/pages/ProfilePage/index.js       |    3 +
+ .../src/pages/SettingsPage/SettingsPage.css   |  563 +++++++++
+ .../src/pages/SettingsPage/SettingsPage.jsx   |  670 +++++++++++
+ frontend/src/pages/SettingsPage/index.js      |    3 +
+ 21 files changed, 5741 insertions(+)
+ create mode 100644 frontend/src/components/FriendsManager/FriendsManager.css
+ create mode 100644 frontend/src/components/FriendsManager/FriendsManager.jsx
+ create mode 100644 frontend/src/components/FriendsManager/index.js
+ create mode 100644 frontend/src/components/ProfileCover/ProfileCover.css
+ create mode 100644 frontend/src/components/ProfileCover/ProfileCover.jsx
+ create mode 100644 frontend/src/components/ProfileCover/index.js
+ create mode 100644 frontend/src/components/ProfileEditor/ProfileEditor.css
+ create mode 100644 frontend/src/components/ProfileEditor/ProfileEditor.jsx
+ create mode 100644 frontend/src/components/ProfileEditor/index.js
+ create mode 100644 frontend/src/components/ProfileSocialLinks/ProfileSocialLinks.css
+ create mode 100644 frontend/src/components/ProfileSocialLinks/ProfileSocialLinks.jsx
+ create mode 100644 frontend/src/components/ProfileSocialLinks/index.js
+ create mode 100644 frontend/src/components/SocialShareDialog/SocialShareDialog.css
+ create mode 100644 frontend/src/components/SocialShareDialog/SocialShareDialog.jsx
+ create mode 100644 frontend/src/components/SocialShareDialog/index.js
+ create mode 100644 frontend/src/pages/ProfilePage/ProfilePage.css
+ create mode 100644 frontend/src/pages/ProfilePage/ProfilePage.jsx
+ create mode 100644 frontend/src/pages/ProfilePage/index.js
+ create mode 100644 frontend/src/pages/SettingsPage/SettingsPage.css
+ create mode 100644 frontend/src/pages/SettingsPage/SettingsPage.jsx
+ create mode 100644 frontend/src/pages/SettingsPage/index.js
+
+diff --git a/frontend/src/components/FriendsManager/FriendsManager.css b/frontend/src/components/FriendsManager/FriendsManager.css
+new file mode 100644
+index 0000000000000000000000000000000000000000..21045927b61f43c021c0cf4fdb0878ecf7794110
+--- /dev/null
++++ b/frontend/src/components/FriendsManager/FriendsManager.css
+@@ -0,0 +1,587 @@
++@layer components {
++  .friends-manager-panel {
++    flex: 1 1 0%;
++    animation: fadeIn 0.15s ease-out forwards;
++  }
++
++  .friends-manager-panel > :not([hidden]) ~ :not([hidden]) {
++    --nexo-space-y-reverse: 0;
++    margin-top: calc(1.5rem * calc(1 - var(--nexo-space-y-reverse)));
++    margin-bottom: calc(1.5rem * var(--nexo-space-y-reverse));
++  }
++
++  .friends-manager-panel {
++    overflow-y: auto;
++    --nexo-bg-opacity: 1;
++    background-color: rgb(255 255 255 / var(--nexo-bg-opacity, 1));
++    padding: 1.5rem;
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++  }
++
++  @media (min-width: 640px) {
++    .friends-manager-panel {
++      padding: 2rem;
++    }
++  }
++
++  .friends-manager-panel-2 {
++    display: flex;
++    flex-direction: column;
++    justify-content: space-between;
++    gap: 1rem;
++    border-bottom-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    padding-bottom: 1.5rem;
++  }
++
++  @media (min-width: 640px) {
++    .friends-manager-panel-2 {
++      flex-direction: row;
++      align-items: center;
++    }
++  }
++
++  .friends-manager-heading {
++    font-size: 1.5rem;
++    line-height: 2rem;
++    font-weight: 650;
++    letter-spacing: -0.025em;
++    --nexo-text-opacity: 1;
++    color: rgb(23 23 23 / var(--nexo-text-opacity, 1));
++  }
++
++  .friends-manager-description {
++    margin-top: 0.125rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    --nexo-text-opacity: 1;
++    color: rgb(115 115 115 / var(--nexo-text-opacity, 1));
++  }
++
++  .friends-manager-panel-3 {
++    display: flex;
++    flex-wrap: wrap;
++    align-items: center;
++    gap: 0.5rem;
++  }
++
++  .friends-manager-button {
++    cursor: pointer;
++    border-radius: 0.75rem;
++    padding-left: 0.75rem;
++    padding-right: 0.75rem;
++    padding-top: 0.375rem;
++    padding-bottom: 0.375rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 600;
++    transition-property: color, background-color, border-color, text-decoration-color, fill, stroke;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 150ms;
++  }
++
++  .friends-manager-button-2 {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(37 99 235 / var(--nexo-bg-opacity, 1));
++    --nexo-text-opacity: 1;
++    color: rgb(255 255 255 / var(--nexo-text-opacity, 1));
++    --nexo-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
++    --nexo-shadow-colored: 0 1px 2px 0 var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++    --nexo-shadow-color: rgb(59 130 246 / 0.2);
++    --nexo-shadow: var(--nexo-shadow-colored);
++  }
++
++  .friends-manager-button-3 {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(243 243 243 / var(--nexo-bg-opacity, 1));
++    --nexo-text-opacity: 1;
++    color: rgb(64 64 64 / var(--nexo-text-opacity, 1));
++  }
++
++  .friends-manager-button-3:hover {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(229 229 229 / var(--nexo-bg-opacity, 1));
++  }
++
++  .friends-manager-button-4 {
++    position: relative;
++    cursor: pointer;
++    border-radius: 0.75rem;
++    padding-left: 0.75rem;
++    padding-right: 0.75rem;
++    padding-top: 0.375rem;
++    padding-bottom: 0.375rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 600;
++    transition-property: color, background-color, border-color, text-decoration-color, fill, stroke;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 150ms;
++  }
++
++  .friends-manager-button-5 {
++    display: flex;
++    cursor: pointer;
++    align-items: center;
++    gap: 0.375rem;
++    border-radius: 0.75rem;
++    padding-left: 0.75rem;
++    padding-right: 0.75rem;
++    padding-top: 0.375rem;
++    padding-bottom: 0.375rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 600;
++    transition-property: color, background-color, border-color, text-decoration-color, fill, stroke;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 150ms;
++  }
++
++  .friends-manager-button-6 {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(5 150 105 / var(--nexo-bg-opacity, 1));
++    --nexo-text-opacity: 1;
++    color: rgb(255 255 255 / var(--nexo-text-opacity, 1));
++    --nexo-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
++    --nexo-shadow-colored: 0 1px 2px 0 var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++    --nexo-shadow-color: rgb(16 185 129 / 0.2);
++    --nexo-shadow: var(--nexo-shadow-colored);
++  }
++
++  .friends-manager-button-7 {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(236 253 245 / var(--nexo-bg-opacity, 1));
++    --nexo-text-opacity: 1;
++    color: rgb(4 120 87 / var(--nexo-text-opacity, 1));
++  }
++
++  .friends-manager-button-7:hover {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(209 250 229 / var(--nexo-bg-opacity, 1));
++  }
++
++  .friends-manager-user-plus {
++    height: 0.875rem;
++    width: 0.875rem;
++  }
++
++  .friends-manager-panel-4 {
++    border-radius: 0.75rem;
++    border-width: 2px;
++    border-style: dashed;
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    background-color: rgb(250 250 250 / 0.5);
++    padding: 3rem;
++    text-align: center;
++  }
++
++  .friends-manager-users {
++    margin-left: auto;
++    margin-right: auto;
++    margin-bottom: 0.75rem;
++    height: 3rem;
++    width: 3rem;
++    --nexo-text-opacity: 1;
++    color: rgb(150 150 150 / var(--nexo-text-opacity, 1));
++  }
++
++  .friends-manager-subheading {
++    margin-bottom: 0.25rem;
++    font-size: 1rem;
++    line-height: 1.5rem;
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(41 41 41 / var(--nexo-text-opacity, 1));
++  }
++
++  .friends-manager-description-2 {
++    margin-left: auto;
++    margin-right: auto;
++    margin-bottom: 1rem;
++    max-width: 24rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    --nexo-text-opacity: 1;
++    color: rgb(115 115 115 / var(--nexo-text-opacity, 1));
++  }
++
++  .friends-manager-button-8 {
++    cursor: pointer;
++    font-weight: 600;
++  }
++
++  .friends-manager-panel-5 {
++    display: grid;
++    grid-template-columns: repeat(1, minmax(0, 1fr));
++    gap: 1rem;
++  }
++
++  @media (min-width: 640px) {
++    .friends-manager-panel-5 {
++      grid-template-columns: repeat(2, minmax(0, 1fr));
++    }
++  }
++
++  @media (min-width: 1024px) {
++    .friends-manager-panel-5 {
++      grid-template-columns: repeat(3, minmax(0, 1fr));
++    }
++  }
++
++  .friends-manager-panel-6 {
++    display: flex;
++    align-items: center;
++    justify-content: space-between;
++    gap: 0.75rem;
++    border-radius: 1rem;
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(255 255 255 / var(--nexo-bg-opacity, 1));
++    padding: 1rem;
++    transition-property: all;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 150ms;
++  }
++
++  .friends-manager-panel-6:hover {
++    --nexo-border-opacity: 1;
++    border-color: rgb(191 219 254 / var(--nexo-border-opacity, 1));
++    --nexo-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
++    --nexo-shadow-colored: 0 1px 2px var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++  }
++
++  .friends-manager-panel-7 {
++    display: flex;
++    min-width: 0px;
++    align-items: center;
++    gap: 0.75rem;
++  }
++
++  .friends-manager-avatar {
++    flex-shrink: 0;
++    border-radius: 0.75rem;
++  }
++
++  .friends-manager-panel-8 {
++    min-width: 0px;
++  }
++
++  .friends-manager-link {
++    display: block;
++    overflow: hidden;
++    text-overflow: ellipsis;
++    white-space: nowrap;
++    font-size: 0.875rem;
++    line-height: 1.25rem;
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++  }
++
++  .friends-manager-link:hover {
++    text-decoration-line: underline;
++  }
++
++  .friends-manager-description-3 {
++    overflow: hidden;
++    text-overflow: ellipsis;
++    white-space: nowrap;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    --nexo-text-opacity: 1;
++    color: rgb(115 115 115 / var(--nexo-text-opacity, 1));
++  }
++
++  .friends-manager-panel-9 {
++    display: flex;
++    flex-shrink: 0;
++    align-items: center;
++    gap: 0.375rem;
++  }
++
++  .friends-manager-message-square {
++    height: 0.875rem;
++    width: 0.875rem;
++    --nexo-text-opacity: 1;
++    color: rgb(37 99 235 / var(--nexo-text-opacity, 1));
++  }
++
++  .friends-manager-button-9 {
++    cursor: pointer;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 600;
++  }
++
++  .friends-manager-button-10 {
++    cursor: pointer;
++    border-radius: 0.75rem;
++    padding: 0.5rem;
++    --nexo-text-opacity: 1;
++    color: rgb(150 150 150 / var(--nexo-text-opacity, 1));
++    transition-property: color, background-color, border-color, text-decoration-color, fill, stroke;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 150ms;
++  }
++
++  .friends-manager-button-10:hover {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(254 242 242 / var(--nexo-bg-opacity, 1));
++    --nexo-text-opacity: 1;
++    color: rgb(220 38 38 / var(--nexo-text-opacity, 1));
++  }
++
++  .friends-manager-x {
++    height: 1rem;
++    width: 1rem;
++  }
++
++  .friends-manager-panel-10 > :not([hidden]) ~ :not([hidden]) {
++    --nexo-space-y-reverse: 0;
++    margin-top: calc(1.5rem * calc(1 - var(--nexo-space-y-reverse)));
++    margin-bottom: calc(1.5rem * var(--nexo-space-y-reverse));
++  }
++
++  .friends-manager-description-4 {
++    margin-bottom: 0.75rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 600;
++    text-transform: uppercase;
++    letter-spacing: 0.05em;
++    --nexo-text-opacity: 1;
++    color: rgb(150 150 150 / var(--nexo-text-opacity, 1));
++  }
++
++  .friends-manager-description-5 {
++    font-size: 0.75rem;
++    line-height: 1rem;
++    --nexo-text-opacity: 1;
++    color: rgb(115 115 115 / var(--nexo-text-opacity, 1));
++  }
++
++  .friends-manager-panel-11 {
++    display: grid;
++    grid-template-columns: repeat(1, minmax(0, 1fr));
++    gap: 0.75rem;
++  }
++
++  @media (min-width: 640px) {
++    .friends-manager-panel-11 {
++      grid-template-columns: repeat(2, minmax(0, 1fr));
++    }
++  }
++
++  .friends-manager-panel-12 {
++    display: flex;
++    align-items: center;
++    justify-content: space-between;
++    gap: 0.75rem;
++    border-radius: 1rem;
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(255 255 255 / var(--nexo-bg-opacity, 1));
++    padding: 1rem;
++    --nexo-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
++    --nexo-shadow-colored: 0 1px 2px var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++  }
++
++  .friends-manager-description-6 {
++    overflow: hidden;
++    text-overflow: ellipsis;
++    white-space: nowrap;
++    font-size: 0.875rem;
++    line-height: 1.25rem;
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++  }
++
++  .friends-manager-panel-13 {
++    display: flex;
++    flex-shrink: 0;
++    align-items: center;
++    gap: 0.5rem;
++  }
++
++  .friends-manager-x-2 {
++    height: 0.875rem;
++    width: 0.875rem;
++    --nexo-text-opacity: 1;
++    color: rgb(239 68 68 / var(--nexo-text-opacity, 1));
++  }
++
++  .friends-manager-button-11 {
++    cursor: pointer;
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(220 38 38 / var(--nexo-text-opacity, 1));
++  }
++
++  .friends-manager-button-11:hover {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(254 242 242 / var(--nexo-bg-opacity, 1));
++  }
++
++  .friends-manager-panel-14 {
++    max-width: 36rem;
++  }
++
++  .friends-manager-panel-14 > :not([hidden]) ~ :not([hidden]) {
++    --nexo-space-y-reverse: 0;
++    margin-top: calc(1.5rem * calc(1 - var(--nexo-space-y-reverse)));
++    margin-bottom: calc(1.5rem * var(--nexo-space-y-reverse));
++  }
++
++  .friends-manager-subheading-2 {
++    margin-bottom: 0.25rem;
++    font-size: 1rem;
++    line-height: 1.5rem;
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++  }
++
++  .friends-manager-label {
++    font-family: var(--font-sans);
++    font-weight: 500;
++    --nexo-text-opacity: 1;
++    color: rgb(37 99 235 / var(--nexo-text-opacity, 1));
++  }
++
++  .friends-manager-form {
++    display: flex;
++    gap: 0.5rem;
++  }
++
++  .friends-manager-panel-15 {
++    position: relative;
++    flex: 1 1 0%;
++  }
++
++  .friends-manager-label-2 {
++    position: absolute;
++    left: 1rem;
++    top: 50%;
++    --nexo-translate-y: -50%;
++    transform: translate(var(--nexo-translate-x), var(--nexo-translate-y))
++      rotate(var(--nexo-rotate)) skewX(var(--nexo-skew-x)) skewY(var(--nexo-skew-y))
++      scaleX(var(--nexo-scale-x)) scaleY(var(--nexo-scale-y));
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(150 150 150 / var(--nexo-text-opacity, 1));
++  }
++
++  .friends-manager-field {
++    width: 100%;
++    border-radius: 0.75rem;
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(212 212 212 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(250 250 250 / var(--nexo-bg-opacity, 1));
++    padding-top: 0.75rem;
++    padding-bottom: 0.75rem;
++    padding-left: 2.25rem;
++    padding-right: 1rem;
++    font-family: var(--font-sans);
++    font-size: 0.875rem;
++    line-height: 1.25rem;
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++    transition-property: all;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 150ms;
++  }
++
++  .friends-manager-field::placeholder {
++    --nexo-text-opacity: 1;
++    color: rgb(150 150 150 / var(--nexo-text-opacity, 1));
++  }
++
++  .friends-manager-field:focus {
++    --nexo-border-opacity: 1;
++    border-color: rgb(37 99 235 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(255 255 255 / var(--nexo-bg-opacity, 1));
++    outline: 2px solid transparent;
++    outline-offset: 2px;
++  }
++
++  .friends-manager-button-12 {
++    cursor: pointer;
++    padding-left: 1.5rem;
++    padding-right: 1.5rem;
++    font-weight: 600;
++    --nexo-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
++    --nexo-shadow-colored:
++      0 4px 6px -1px var(--nexo-shadow-color), 0 2px 4px -2px var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++    --nexo-shadow-color: rgb(59 130 246 / 0.2);
++    --nexo-shadow: var(--nexo-shadow-colored);
++  }
++
++  .friends-manager-panel-16 {
++    display: flex;
++    align-items: center;
++    justify-content: space-between;
++    gap: 1rem;
++    border-radius: 1rem;
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(250 250 250 / var(--nexo-bg-opacity, 1));
++    padding: 1rem;
++  }
++
++  .friends-manager-description-7 {
++    overflow: hidden;
++    text-overflow: ellipsis;
++    white-space: nowrap;
++    font-size: 0.875rem;
++    line-height: 1.25rem;
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++  }
++
++  .friends-manager-label-3 {
++    display: flex;
++    flex-shrink: 0;
++    align-items: center;
++    gap: 0.25rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(5 150 105 / var(--nexo-text-opacity, 1));
++  }
++
++  .friends-manager-button-13 {
++    flex-shrink: 0;
++    cursor: pointer;
++    font-weight: 600;
++  }
++}
+diff --git a/frontend/src/components/FriendsManager/FriendsManager.jsx b/frontend/src/components/FriendsManager/FriendsManager.jsx
+new file mode 100644
+index 0000000000000000000000000000000000000000..f998c0e6738e9f81f6d5755653000d9fc6cdc5a5
+--- /dev/null
++++ b/frontend/src/components/FriendsManager/FriendsManager.jsx
+@@ -0,0 +1,266 @@
++import './FriendsManager.css';
++import { Link } from 'react-router-dom';
++import {
++  LuUsers as Users,
++  LuUserPlus as UserPlus,
++  LuMessageSquare as MessageSquare,
++  LuCheck as Check,
++  LuX as X,
++  LuSearch as Search,
++} from 'react-icons/lu';
++import { Avatar } from '../Avatar';
++import { Botao } from '../Button';
++
++export const AmigosGestor = ({
++  friendsSubTab: amigosSubSeparador,
++  onSetFriendsSubTab: onDefinirAmigosSubSeparador,
++  friendsData: amigosDados,
++  addFriendQuery: adicionarAmigoConsultar,
++  onAddFriendQueryChange: onAdicionarAmigoConsultarAlterar,
++  onSearchAndAddFriend: onPesquisarAndAdicionarAmigo,
++  searchResult: pesquisarResultado,
++  requestSent,
++  onSendFriendRequest: onEnviarAmigoRequest,
++  onAcceptRequest: onAceitarRequest,
++  onRejectRequest: onRejeitarRequest,
++  onRemoveFriend: onRemoverAmigo,
++  onOpenConversationWithUser: onAbrirConversationComUtilizador,
++}) => {
++  return (
++    <div className="friends-manager-panel">
++      <div className="friends-manager-panel-2">
++        <div>
++          <h2 className="friends-manager-heading">Comunidade & Amigos</h2>
++          <p className="friends-manager-description">
++            Conecte-se com outros utilizadores, envie pedidos de amizade e troque mensagens diretas.
++          </p>
++        </div>
++
++        <div className="friends-manager-panel-3">
++          <button
++            onClick={() => onDefinirAmigosSubSeparador('all')}
++            className={`friends-manager-button ${amigosSubSeparador === 'all' ? 'friends-manager-button-2' : 'friends-manager-button-3'}`}
++          >
++            Amigos ({amigosDados?.friends?.length || 0})
++          </button>
++          <button
++            onClick={() => onDefinirAmigosSubSeparador('pending')}
++            className={`friends-manager-button-4 ${amigosSubSeparador === 'pending' ? 'friends-manager-button-2' : 'friends-manager-button-3'}`}
++          >
++            Pendentes ({amigosDados?.incoming?.length || 0})
++          </button>
++          <button
++            onClick={() => onDefinirAmigosSubSeparador('add')}
++            className={`friends-manager-button-5 ${amigosSubSeparador === 'add' ? 'friends-manager-button-6' : 'friends-manager-button-7'}`}
++          >
++            <UserPlus className="friends-manager-user-plus" />
++            <span>Adicionar</span>
++          </button>
++        </div>
++      </div>
++
++      {amigosSubSeparador === 'all' && (
++        <div>
++          {!amigosDados?.friends || amigosDados.friends.length === 0 ? (
++            <div className="friends-manager-panel-4">
++              <Users className="friends-manager-users" />
++              <h3 className="friends-manager-subheading">Ainda não tem amigos adicionados</h3>
++              <p className="friends-manager-description-2">
++                Adicione colegas pelo nome de utilizador ou explore os perfis na plataforma.
++              </p>
++              <Botao
++                variant="primary"
++                size="sm"
++                onClick={() => onDefinirAmigosSubSeparador('add')}
++                leftIcon={<UserPlus className="friends-manager-user-plus" />}
++                className="friends-manager-button-8"
++              >
++                Adicionar Primeiro Amigo
++              </Botao>
++            </div>
++          ) : (
++            <div className="friends-manager-panel-5">
++              {amigosDados.friends.map((f) => (
++                <div
++                  key={f.friendshipId}
++                  className="friends-manager-panel-6 ui-group"
++                >
++                  <div className="friends-manager-panel-7">
++                    <Avatar
++                      shape="square"
++                      src={f.user.urlAvatar}
++                      name={f.user.name}
++                      size="md"
++                      className="friends-manager-avatar"
++                    />
++                    <div className="friends-manager-panel-8">
++                      <Link
++                        to={`/perfil/${f.user.username}`}
++                        className="friends-manager-link"
++                      >
++                        {f.user.name}
++                      </Link>
++                      <p className="friends-manager-description-3">@{f.user.username}</p>
++                    </div>
++                  </div>
++
++                  <div className="friends-manager-panel-9">
++                    <Botao
++                      variant="secondary"
++                      size="sm"
++                      onClick={() => onAbrirConversationComUtilizador(f.user)}
++                      leftIcon={<MessageSquare className="friends-manager-message-square" />}
++                      className="friends-manager-button-9"
++                    >
++                      Mensagem
++                    </Botao>
++                    <button
++                      onClick={() => onRemoverAmigo(f.user.id)}
++                      className="friends-manager-button-10"
++                      title="Remover Amigo"
++                    >
++                      <X className="friends-manager-x" />
++                    </button>
++                  </div>
++                </div>
++              ))}
++            </div>
++          )}
++        </div>
++      )}
++
++      {amigosSubSeparador === 'pending' && (
++        <div className="friends-manager-panel-10">
++          <div>
++            <p className="friends-manager-description-4">
++              Pedidos Recebidos ({amigosDados?.incoming?.length || 0})
++            </p>
++
++            {!amigosDados?.incoming || amigosDados.incoming.length === 0 ? (
++              <p className="friends-manager-description-5">Nenhum pedido de amizade pendente.</p>
++            ) : (
++              <div className="friends-manager-panel-11">
++                {amigosDados.incoming.map((r) => (
++                  <div
++                    key={r.friendshipId}
++                    className="friends-manager-panel-12"
++                  >
++                    <div className="friends-manager-panel-7">
++                      <Avatar
++                        shape="square"
++                        src={r.user.urlAvatar}
++                        name={r.user.name}
++                        size="md"
++                        className="friends-manager-avatar"
++                      />
++                      <div className="friends-manager-panel-8">
++                        <p className="friends-manager-description-6">{r.user.name}</p>
++                        <p className="friends-manager-description-3">@{r.user.username}</p>
++                      </div>
++                    </div>
++
++                    <div className="friends-manager-panel-13">
++                      <Botao
++                        variant="primary"
++                        size="sm"
++                        onClick={() => onAceitarRequest(r.friendshipId)}
++                        leftIcon={<Check className="friends-manager-user-plus" />}
++                        className="friends-manager-button-8"
++                      >
++                        Aceitar
++                      </Botao>
++                      <Botao
++                        variant="secondary"
++                        size="sm"
++                        onClick={() => onRejeitarRequest(r.friendshipId)}
++                        leftIcon={<X className="friends-manager-x-2" />}
++                        className="friends-manager-button-11"
++                      >
++                        Recusar
++                      </Botao>
++                    </div>
++                  </div>
++                ))}
++              </div>
++            )}
++          </div>
++        </div>
++      )}
++
++      {amigosSubSeparador === 'add' && (
++        <div className="friends-manager-panel-14">
++          <div>
++            <h3 className="friends-manager-subheading-2">Adicionar Amigo por Nome de Utilizador</h3>
++            <p className="friends-manager-description-5">
++              Escreva o nome de utilizador (ex:{' '}
++              <span className="friends-manager-label">@mariana_costa</span>) para lhe enviar um
++              pedido de amizade.
++            </p>
++          </div>
++
++          <form
++            onSubmit={onPesquisarAndAdicionarAmigo}
++            className="friends-manager-form"
++          >
++            <div className="friends-manager-panel-15">
++              <span className="friends-manager-label-2">@</span>
++              <input
++                type="text"
++                required
++                placeholder="nome_de_utilizador"
++                value={adicionarAmigoConsultar}
++                onChange={(evento) => onAdicionarAmigoConsultarAlterar(evento.target.value)}
++                className="friends-manager-field"
++              />
++            </div>
++            <Botao
++              type="submit"
++              variant="primary"
++              size="md"
++              leftIcon={<Search className="friends-manager-x" />}
++              className="friends-manager-button-12"
++            >
++              Pesquisar
++            </Botao>
++          </form>
++
++          {pesquisarResultado && (
++            <div className="friends-manager-panel-16">
++              <div className="friends-manager-panel-7">
++                <Avatar
++                  shape="square"
++                  src={pesquisarResultado.urlAvatar}
++                  name={pesquisarResultado.name}
++                  size="md"
++                  className="friends-manager-avatar"
++                />
++                <div className="friends-manager-panel-8">
++                  <p className="friends-manager-description-7">{pesquisarResultado.name}</p>
++                  <p className="friends-manager-description-3">@{pesquisarResultado.username}</p>
++                </div>
++              </div>
++
++              {requestSent ? (
++                <span className="friends-manager-label-3">
++                  <Check className="friends-manager-x" /> Pedido Enviado
++                </span>
++              ) : (
++                <Botao
++                  variant="primary"
++                  size="sm"
++                  onClick={() => onEnviarAmigoRequest(pesquisarResultado.id)}
++                  leftIcon={<UserPlus className="friends-manager-user-plus" />}
++                  className="friends-manager-button-13"
++                >
++                  Enviar Pedido
++                </Botao>
++              )}
++            </div>
++          )}
++        </div>
++      )}
++    </div>
++  );
++};
++
++export default AmigosGestor;
+diff --git a/frontend/src/components/FriendsManager/index.js b/frontend/src/components/FriendsManager/index.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..c47fcd16047c656206ffabdbce6546896cd6487e
+--- /dev/null
++++ b/frontend/src/components/FriendsManager/index.js
+@@ -0,0 +1,3 @@
++export * from './FriendsManager';
++
++export { default } from './FriendsManager';
+diff --git a/frontend/src/components/ProfileCover/ProfileCover.css b/frontend/src/components/ProfileCover/ProfileCover.css
+new file mode 100644
+index 0000000000000000000000000000000000000000..e262c521dac49ded8227b4ee29791732c2b5d1a3
+--- /dev/null
++++ b/frontend/src/components/ProfileCover/ProfileCover.css
+@@ -0,0 +1,33 @@
++@layer components {
++  .profile-banner-surface {
++    position: relative;
++    overflow: hidden;
++    background: #0063ee;
++  }
++  .profile-banner-surface[data-preset='gradient-indigo'] {
++    background: #263d60;
++  }
++  .profile-banner-surface[data-preset='gradient-emerald'] {
++    background: #287044;
++  }
++  .profile-banner-surface[data-preset='gradient-sunset'] {
++    background: #a6461b;
++  }
++  .profile-banner-surface[data-preset='gradient-dusk'] {
++    background: #65428a;
++  }
++  .profile-banner-surface[data-preset='gradient-aurora'] {
++    background: #b52832;
++  }
++  .profile-banner-surface[data-preset='gradient-midnight'] {
++    background: #222222;
++  }
++  .profile-banner-surface[data-kind='color'] {
++    background: var(--banner-color);
++  }
++  .profile-banner-surface[data-kind='image'] {
++    background-image: var(--banner-image);
++    background-size: cover;
++    background-position: center;
++  }
++}
+diff --git a/frontend/src/components/ProfileCover/ProfileCover.jsx b/frontend/src/components/ProfileCover/ProfileCover.jsx
+new file mode 100644
+index 0000000000000000000000000000000000000000..d147c240cd9adad84338da060ea0152302c4e67b
+--- /dev/null
++++ b/frontend/src/components/ProfileCover/ProfileCover.jsx
+@@ -0,0 +1,72 @@
++import './ProfileCover.css';
++
++export const PREDEFINICAO_CAPA = 'gradient-nexo';
++
++export const BANNER_PRESETS = [
++  {
++    value: PREDEFINICAO_CAPA,
++    label: 'Azul',
++  },
++  {
++    value: 'gradient-indigo',
++    label: 'Azul-escuro',
++  },
++  {
++    value: 'gradient-emerald',
++    label: 'Verde',
++  },
++  {
++    value: 'gradient-sunset',
++    label: 'Laranja',
++  },
++  {
++    value: 'gradient-dusk',
++    label: 'Roxo',
++  },
++  {
++    value: 'gradient-aurora',
++    label: 'Vermelho',
++  },
++  {
++    value: '#555b63',
++    label: 'Cinzento',
++  },
++  {
++    value: 'gradient-midnight',
++    label: 'Preto',
++  },
++];
++
++export function PerfilCapa({
++  value: valor = '',
++  className: turmaNome = '',
++  children: conteudoFilho,
++}) {
++  valor = typeof valor === 'string' ? valor : '';
++
++  const preset = BANNER_PRESETS.some((p) => p.value === valor) ? valor : PREDEFINICAO_CAPA;
++  const isColor =
++    /^(?:#[\da-f]{3,8}|(?:rgb|hsl)a?\([^;"'\\]+\)|linear-gradient\([^;"'\\]+\))$/i.test(valor);
++  const isImagem = /^(https?:\/\/|data:image\/|\/)/i.test(valor);
++  const seguroImagem = valor.replace(/["'()\\;\n\r]/g, '');
++  const variables = isColor
++    ? {
++        '--banner-color': valor,
++      }
++    : isImagem
++      ? {
++          '--banner-image': `url("${seguroImagem}")`,
++        }
++      : undefined;
++
++  return (
++    <div
++      className={`profile-banner-surface ${turmaNome}`}
++      data-preset={preset}
++      data-kind={isColor ? 'color' : isImagem ? 'image' : 'preset'}
++      style={variables}
++    >
++      {conteudoFilho}
++    </div>
++  );
++}
+diff --git a/frontend/src/components/ProfileCover/index.js b/frontend/src/components/ProfileCover/index.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..e83f893858f38f689b1ab897dab39b23e9cc9740
+--- /dev/null
++++ b/frontend/src/components/ProfileCover/index.js
+@@ -0,0 +1 @@
++export * from './ProfileCover';
+diff --git a/frontend/src/components/ProfileEditor/ProfileEditor.css b/frontend/src/components/ProfileEditor/ProfileEditor.css
+new file mode 100644
+index 0000000000000000000000000000000000000000..c5a690b61a224d567a63ea84f5792246b9675525
+--- /dev/null
++++ b/frontend/src/components/ProfileEditor/ProfileEditor.css
+@@ -0,0 +1,483 @@
++@layer components {
++  .profile-editor-modal-body {
++    min-height: 0;
++    overflow-y: auto;
++    padding: 0;
++    color: #262626;
++  }
++  .profile-editor {
++    --editor-border: #e7e7e7;
++    --editor-muted: #737373;
++    --editor-surface: #fafafa;
++    --editor-card: #fff;
++    --editor-text: #262626;
++  }
++  .profile-editor-intro {
++    padding: 1.75rem 2rem 1.5rem;
++    border-bottom: 1px solid var(--editor-border);
++  }
++  .profile-editor-eyebrow {
++    display: block;
++    color: #2563eb;
++    font-size: 0.625rem;
++    font-weight: 600;
++    letter-spacing: 0.14em;
++  }
++  .profile-editor-intro p {
++    margin: 0.5rem 0 0.35rem;
++    font-size: 1.5rem;
++    font-weight: 600;
++    letter-spacing: -0.035em;
++    line-height: 1.3;
++  }
++  .profile-editor-intro > span:last-child {
++    color: var(--editor-muted);
++    font-size: 0.8125rem;
++  }
++  .profile-editor-content {
++    display: grid;
++    grid-template-columns: minmax(0, 1fr) 260px;
++    align-items: start;
++  }
++  .profile-editor-workspace {
++    min-width: 0;
++    padding: 1.5rem 2rem 2rem;
++  }
++  .profile-editor-tabs {
++    display: flex;
++    gap: 0.25rem;
++    padding: 0.25rem;
++    background: var(--editor-surface);
++    border: 1px solid var(--editor-border);
++    border-radius: 0.85rem;
++    margin-bottom: 1.75rem;
++  }
++  .profile-editor-tabs button {
++    display: inline-flex;
++    flex: 1;
++    align-items: center;
++    justify-content: center;
++    gap: 0.4rem;
++    padding: 0.65rem 0.45rem;
++    border-radius: 0.6rem;
++    font-size: 0.75rem;
++    color: var(--editor-muted);
++    white-space: nowrap;
++    transition:
++      background 150ms,
++      box-shadow 150ms,
++      color 150ms;
++  }
++  .profile-editor-tabs button[aria-selected='true'] {
++    color: var(--editor-text);
++    background: var(--editor-card);
++    box-shadow: 0 1px 4px rgb(0 0 0 / 0.08);
++  }
++  .profile-editor svg {
++    width: 1rem;
++    height: 1rem;
++    flex: none;
++  }
++  .profile-editor-tabs button > span {
++    padding: 0.1rem 0.35rem;
++    border-radius: 0.35rem;
++    font-size: 0.625rem;
++    color: #2563eb;
++    background: #dbeafe;
++  }
++  .profile-editor-fields {
++    padding: 0;
++    margin: 0;
++    border: 0;
++    min-width: 0;
++  }
++  .profile-editor-fields:disabled {
++    opacity: 0.65;
++  }
++  .profile-editor-section-heading {
++    margin: 0 0 1.25rem;
++  }
++  .profile-editor-section-heading h3 {
++    margin: 0 0 0.3rem;
++    color: var(--editor-text);
++    font-size: 0.9375rem;
++    font-weight: 600;
++  }
++  .profile-editor-section-heading p {
++    margin: 0;
++    font-size: 0.75rem;
++    line-height: 1.6;
++    color: var(--editor-muted);
++  }
++  .profile-editor-field {
++    display: flex;
++    flex-direction: column;
++    gap: 0.45rem;
++    margin-bottom: 1rem;
++    min-width: 0;
++  }
++  .profile-editor-field label {
++    display: flex;
++    align-items: center;
++    gap: 0.5rem;
++    font-size: 0.75rem;
++    font-weight: 500;
++    color: var(--editor-text);
++  }
++  .profile-editor-field input,
++  .profile-editor-field textarea {
++    width: 100%;
++    min-width: 0;
++    border: 1px solid var(--editor-border);
++    border-radius: 0.7rem;
++    background: var(--editor-card);
++    padding: 0.75rem 0.85rem;
++    font-size: 0.8125rem;
++    line-height: 1.5;
++    color: var(--editor-text);
++    transition:
++      border-color 150ms,
++      box-shadow 150ms;
++  }
++  .profile-editor-field textarea {
++    resize: vertical;
++    min-height: 125px;
++  }
++  .profile-editor-field input::placeholder,
++  .profile-editor-field textarea::placeholder {
++    color: #969696;
++    font-size: 0.75rem;
++  }
++  .profile-editor-field input:focus-visible,
++  .profile-editor-field textarea:focus-visible {
++    outline: 0;
++    border-color: #2563eb;
++    box-shadow: 0 0 0 3px rgb(37 99 235 / 0.12);
++  }
++  .profile-editor-field [aria-invalid='true'] {
++    border-color: #dc2626;
++  }
++  .profile-editor-field-meta {
++    display: flex;
++    justify-content: space-between;
++    gap: 0.5rem;
++    font-size: 0.625rem;
++    color: var(--editor-muted);
++    font-variant-numeric: tabular-nums;
++  }
++  .profile-editor-error {
++    color: #dc2626;
++    font-size: 0.6875rem;
++    line-height: 1.5;
++  }
++  .profile-editor-error:empty {
++    display: none;
++  }
++  .profile-editor-field-meta .profile-editor-error {
++    display: block;
++  }
++  .profile-editor-preview {
++    align-self: stretch;
++    padding: 1.75rem 1.25rem;
++    background: var(--editor-surface);
++    border-left: 1px solid var(--editor-border);
++  }
++  .profile-editor-preview-label {
++    display: flex;
++    align-items: center;
++    gap: 0.45rem;
++    color: var(--editor-muted);
++    font-size: 0.5625rem;
++    letter-spacing: 0.1em;
++    margin-bottom: 1rem;
++  }
++  .profile-editor-preview-card {
++    border: 1px solid var(--editor-border);
++    border-radius: 1rem;
++    background: var(--editor-card);
++    overflow: hidden;
++    box-shadow: 0 4px 18px rgb(0 0 0 / 0.035);
++  }
++  .profile-editor-preview-cover {
++    height: 85px;
++  }
++  .profile-editor-preview-info {
++    position: relative;
++    padding: 0 1rem 1.25rem;
++    overflow-wrap: anywhere;
++  }
++  .profile-editor-preview-info > .avatar-panel {
++    margin-top: -1.75rem;
++    border: 4px solid var(--editor-card);
++    border-radius: 50%;
++  }
++  .profile-editor-preview-info h3 {
++    margin: 0.65rem 0 0.1rem;
++    font-size: 1rem;
++    font-weight: 600;
++    color: var(--editor-text);
++  }
++  .profile-editor-preview-username {
++    display: block;
++    color: var(--editor-muted);
++    font-size: 0.6875rem;
++  }
++  .profile-editor-preview-headline {
++    font-size: 0.75rem;
++    margin: 0.75rem 0;
++    line-height: 1.6;
++    color: var(--editor-text);
++  }
++  .profile-editor-preview-bio {
++    font-size: 0.6875rem;
++    line-height: 1.7;
++    color: var(--editor-muted);
++    white-space: pre-wrap;
++    margin: 0.75rem 0;
++    max-height: 150px;
++    overflow-y: auto;
++  }
++  .profile-editor-preview-location {
++    display: flex;
++    align-items: center;
++    gap: 0.35rem;
++    font-size: 0.6875rem;
++    color: var(--editor-muted);
++    margin: 0.75rem 0;
++  }
++  .profile-editor-preview-info .profile-social-links {
++    margin-top: 1rem;
++  }
++  .profile-editor-preview > p {
++    color: var(--editor-muted);
++    font-size: 0.6875rem;
++    line-height: 1.6;
++    text-align: center;
++    margin: 1rem 0 0;
++  }
++  .profile-editor-photo {
++    display: flex;
++    align-items: center;
++    gap: 1rem;
++    padding-bottom: 1.25rem;
++  }
++  .profile-editor-photo strong {
++    font-size: 0.8125rem;
++    font-weight: 500;
++  }
++  .profile-editor-photo p {
++    color: var(--editor-muted);
++    font-size: 0.6875rem;
++    margin: 0.3rem 0 0.75rem;
++  }
++  .profile-editor-actions {
++    display: flex;
++    align-items: center;
++    gap: 0.5rem;
++  }
++  .profile-editor-remove {
++    display: flex;
++    align-items: center;
++    justify-content: center;
++    width: 2.25rem;
++    height: 2.25rem;
++    border: 1px solid var(--editor-border);
++    border-radius: 0.65rem;
++    color: var(--editor-muted);
++  }
++  .profile-editor-remove:hover {
++    color: #dc2626;
++    background: rgb(239 68 68 / 0.08);
++  }
++  .profile-editor-cover {
++    height: 125px;
++    display: flex;
++    align-items: end;
++    justify-content: end;
++    border-radius: 0.85rem;
++    margin-bottom: 0.85rem;
++    padding: 0.75rem;
++  }
++  .profile-editor-cover button {
++    display: inline-flex;
++    align-items: center;
++    gap: 0.4rem;
++    border-radius: 0.5rem;
++    background: rgb(255 255 255 / 0.95);
++    color: #262626;
++    padding: 0.45rem 0.65rem;
++    font-size: 0.6875rem;
++    box-shadow: 0 1px 4px rgb(0 0 0 / 0.1);
++  }
++  .profile-editor-presets {
++    display: grid;
++    grid-template-columns: repeat(6, minmax(0, 1fr));
++    gap: 0.55rem;
++    margin-bottom: 1rem;
++  }
++  .profile-editor-presets button {
++    position: relative;
++    border-radius: 0.6rem;
++    padding: 3px;
++    border: 2px solid transparent;
++  }
++  .profile-editor-presets button[aria-pressed='true'] {
++    border-color: #2563eb;
++  }
++  .profile-editor-presets .profile-banner-surface {
++    height: 36px;
++    border-radius: 0.35rem;
++  }
++  .profile-editor-presets button > svg {
++    position: absolute;
++    top: 50%;
++    left: 50%;
++    transform: translate(-50%, -50%);
++    color: white;
++  }
++  .profile-editor-color {
++    display: flex;
++    align-items: center;
++    gap: 0.65rem;
++    margin: 0 0 1.2rem;
++    font-size: 0.75rem;
++  }
++  .profile-editor-color input {
++    width: 2rem;
++    height: 2rem;
++    padding: 2px;
++    border: 1px solid var(--editor-border);
++    border-radius: 0.5rem;
++    background: var(--editor-card);
++    cursor: pointer;
++  }
++  .profile-editor-color button {
++    margin-left: auto;
++    color: var(--editor-muted);
++    text-decoration: underline;
++    text-underline-offset: 3px;
++    font-size: 0.6875rem;
++  }
++  .profile-editor-social-grid {
++    display: grid;
++    grid-template-columns: repeat(2, minmax(0, 1fr));
++    gap: 0.1rem 1rem;
++  }
++  .profile-editor-field label .profile-editor-connected {
++    margin-left: auto;
++    color: #059669;
++    width: 0.85rem;
++    height: 0.85rem;
++  }
++  .profile-editor-note {
++    display: flex;
++    gap: 0.5rem;
++    align-items: start;
++    padding: 0.8rem;
++    margin: 0.5rem 0 0;
++    border: 1px solid var(--editor-border);
++    background: var(--editor-surface);
++    border-radius: 0.7rem;
++    color: var(--editor-muted);
++    font-size: 0.6875rem;
++    line-height: 1.7;
++  }
++  .profile-editor-footer {
++    position: sticky;
++    bottom: 0;
++    z-index: 2;
++    display: flex;
++    align-items: center;
++    justify-content: space-between;
++    gap: 1rem;
++    background: var(--editor-card);
++    border-top: 1px solid var(--editor-border);
++    padding: 1rem 2rem;
++  }
++  .profile-editor-footer > span {
++    font-size: 0.6875rem;
++    color: var(--editor-muted);
++  }
++  .profile-editor-footer > div {
++    display: flex;
++    align-items: center;
++    gap: 0.65rem;
++  }
++  .profile-editor-footer button {
++    font-size: 0.75rem;
++  }
++  .profile-editor-submit-error {
++    display: flex;
++    align-items: center;
++    gap: 0.5rem;
++    margin: 0;
++    padding: 0.85rem 2rem;
++    background: rgb(239 68 68 / 0.06);
++    color: #dc2626;
++    font-size: 0.75rem;
++  }
++  .profile-editor-spinner {
++    animation: spin 1s linear infinite;
++  }
++  @media (max-width: 767px) {
++    .profile-editor-content {
++      grid-template-columns: minmax(0, 1fr);
++    }
++    .profile-editor-preview {
++      border-left: 0;
++      border-top: 1px solid var(--editor-border);
++      padding: 1.25rem;
++    }
++    .profile-editor-preview-card {
++      max-width: 340px;
++      margin-inline: auto;
++    }
++    .profile-editor-intro {
++      padding: 1.25rem;
++    }
++    .profile-editor-intro p {
++      font-size: 1.25rem;
++    }
++    .profile-editor-workspace {
++      padding: 1.25rem;
++    }
++    .profile-editor-footer {
++      padding: 0.85rem 1rem;
++    }
++    .profile-editor-footer > span {
++      display: none;
++    }
++    .profile-editor-footer > div {
++      width: 100%;
++    }
++    .profile-editor-footer button {
++      flex: 1;
++    }
++  }
++  @media (max-width: 479px) {
++    .profile-editor-social-grid {
++      grid-template-columns: minmax(0, 1fr);
++    }
++    .profile-editor-tabs button {
++      font-size: 0.6875rem;
++      gap: 0.3rem;
++    }
++    .profile-editor-photo {
++      gap: 0.75rem;
++    }
++    .profile-editor-color {
++      font-size: 0.6875rem;
++    }
++  }
++}
++
++@layer components {
++  @media (max-width: 767px) {
++    .profile-editor-footer button {
++      white-space: nowrap;
++    }
++    .profile-editor-footer button:first-child {
++      flex: 0 0 auto;
++    }
++  }
++}
+diff --git a/frontend/src/components/ProfileEditor/ProfileEditor.jsx b/frontend/src/components/ProfileEditor/ProfileEditor.jsx
+new file mode 100644
+index 0000000000000000000000000000000000000000..bbe02bc438c5d3b6d580ba869ab9acea87edab50
+--- /dev/null
++++ b/frontend/src/components/ProfileEditor/ProfileEditor.jsx
+@@ -0,0 +1,700 @@
++import { CORES_AVATAR, obterCorAvatar } from '../../utils/avatarColors';
++import { useEffect, useRef, useState } from 'react';
++import {
++  LuUserRound as UserRound,
++  LuImagePlus as ImagePlus,
++  LuLink2 as Link2,
++  LuCamera as Camera,
++  LuUpload as Upload,
++  LuTrash2 as Trash2,
++  LuCheck as Check,
++  LuMapPin as MapPin,
++  LuCircleAlert as AlertCircle,
++  LuLoaderCircle as Loader2,
++  LuEye as Eye,
++} from 'react-icons/lu';
++import { Janela } from '../Dialog';
++import { Botao } from '../Button';
++import { Avatar } from '../Avatar';
++import { PROFILE_NETWORKS, normalizarPerfilLigacao } from '../../utils/profileSocialLinks';
++import { PerfilCapa, BANNER_PRESETS, PREDEFINICAO_CAPA } from '../ProfileCover';
++import { LigacoesRedesSociaisPerfil, NETWORK_ICONS } from '../ProfileSocialLinks';
++import './ProfileEditor.css';
++
++async function redimensionarImagem(ficheiro, maxWidth, maxHeight) {
++  const dadosUrl = await new Promise((resolver, rejeitar) => {
++    const reader = new FileReader();
++
++    reader.onload = () => resolver(reader.result);
++    reader.onerror = rejeitar;
++    reader.readAsDataURL(ficheiro);
++  });
++  const imagem = await new Promise((resolver, rejeitar) => {
++    const img = new Image();
++
++    img.onload = () => resolver(img);
++    img.onerror = rejeitar;
++    img.src = dadosUrl;
++  });
++  const scale = Math.min(1, maxWidth / imagem.width, maxHeight / imagem.height);
++  const canvas = document.createElement('canvas');
++
++  canvas.width = Math.max(1, Math.round(imagem.width * scale));
++  canvas.height = Math.max(1, Math.round(imagem.height * scale));
++
++  const contexto = canvas.getContext('2d');
++  if (!contexto) throw new Error('Não foi possível processar a imagem.');
++  contexto.drawImage(imagem, 0, 0, canvas.width, canvas.height);
++
++  return canvas.toDataURL('image/webp', 0.85);
++}
++
++export function PerfilEditor({
++  user: utilizador,
++  onClose: onFechar,
++  onSave: onGuardar,
++  initialTab: inicialSeparador = 'details',
++}) {
++  const [separador, definirSeparador] = useState(inicialSeparador);
++  const [form, definirForm] = useState(() => ({
++    name: utilizador?.name || '',
++    headline: utilizador?.profile?.headline || '',
++    bio: utilizador?.bio || '',
++    location: utilizador?.location || '',
++    urlAvatar: utilizador?.urlAvatar || '',
++    urlCapa: utilizador?.profile?.urlCapa || '',
++  }));
++  const [redesSociais, definirRedesSociais] = useState(() =>
++    Object.fromEntries(
++      PROFILE_NETWORKS.map((n) => [
++        n.key,
++        utilizador?.profile?.ligacoesRedesSociais?.[n.key] || utilizador?.profile?.[n.key] || '',
++      ]),
++    ),
++  );
++  const [erros, definirErros] = useState({});
++  const [saving, definirSaving] = useState(false);
++  const [processing, definirProcessing] = useState('');
++  const avatarEntrada = useRef(null);
++  const capaEntrada = useRef(null);
++  const busy = saving || Boolean(processing);
++
++  useEffect(() => {
++    const anteriorFocar = document.activeElement;
++    const frame = requestAnimationFrame(() =>
++      document.getElementById(`profile-editor-tab-${inicialSeparador}`)?.focus(),
++    );
++    const reterFocar = (evento) => {
++      if (evento.key !== 'Tab') return;
++      const dialog = document.querySelector('[role="dialog"][aria-label="Editar perfil"]');
++      const elements = [
++        ...(dialog?.querySelectorAll(
++          'button:not(:disabled), input:not(:disabled):not([hidden]), textarea:not(:disabled), a[href], [tabindex="0"]',
++        ) || []),
++      ].filter((element) => element.getClientRects().length && element.tabIndex >= 0);
++      const first = elements[0];
++      const ultima = elements[elements.length - 1];
++      if (evento.shiftKey && document.activeElement === first) {
++        evento.preventDefault();
++        ultima?.focus();
++      } else if (!evento.shiftKey && document.activeElement === ultima) {
++        evento.preventDefault();
++        first?.focus();
++      }
++    };
++
++    document.addEventListener('keydown', reterFocar);
++
++    return () => {
++      cancelAnimationFrame(frame);
++      document.removeEventListener('keydown', reterFocar);
++      anteriorFocar?.focus?.();
++    };
++  }, [inicialSeparador]);
++
++  const atualizar = (chave, valor) => {
++    definirForm((f) => ({
++      ...f,
++      [chave]: valor,
++    }));
++    definirErros((evento) => ({
++      ...evento,
++      [chave]: '',
++      submit: '',
++    }));
++  };
++
++  const carregar = async (evento, chave) => {
++    const ficheiro = evento.target.files?.[0];
++
++    evento.target.value = '';
++    if (!ficheiro) return;
++    if (
++      !['image/jpeg', 'image/png', 'image/webp'].includes(ficheiro.type) ||
++      ficheiro.size > 5 * 1024 * 1024
++    ) {
++      definirErros((evento2) => ({
++        ...evento2,
++        [chave]: 'Escolha uma imagem JPG, PNG ou WebP até 5 MB.',
++      }));
++
++      return;
++    }
++
++    definirProcessing(chave);
++    try {
++      atualizar(
++        chave,
++        await redimensionarImagem(
++          ficheiro,
++          chave === 'urlAvatar' ? 512 : 1600,
++          chave === 'urlAvatar' ? 512 : 600,
++        ),
++      );
++    } catch {
++      definirErros((evento2) => ({
++        ...evento2,
++        [chave]: 'Não foi possível abrir esta imagem. Experimente outra.',
++      }));
++    } finally {
++      definirProcessing('');
++    }
++  };
++
++  const previsualizarLigacoes = Object.fromEntries(
++    PROFILE_NETWORKS.flatMap((n) => {
++      try {
++        const url = normalizarPerfilLigacao(n, redesSociais[n.key]);
++
++        return url ? [[n.key, url]] : [];
++      } catch {
++        return [];
++      }
++    }),
++  );
++  const submeter = async (evento) => {
++    evento.preventDefault();
++    if (busy) return;
++    const seguinte = {};
++    const ligacoes = {};
++    if (!form.name.trim()) seguinte.name = 'Introduza o seu nome.';
++    for (const [chave, limite] of [
++      ['name', 100],
++      ['headline', 120],
++      ['bio', 500],
++      ['location', 100],
++    ]) {
++      if (form[chave].length > limite) seguinte[chave] = `Use até ${limite} caracteres.`;
++    }
++
++    for (const network of PROFILE_NETWORKS) {
++      try {
++        const url = normalizarPerfilLigacao(network, redesSociais[network.key]);
++        if (url) ligacoes[network.key] = url;
++      } catch (erro) {
++        seguinte[network.key] = erro.message;
++      }
++    }
++
++    for (const chave of ['urlAvatar', 'urlCapa']) {
++      if (
++        form[chave] &&
++        !/^(https?:\/\/|data:image\/|\/)/i.test(form[chave]) &&
++        !(
++          chave === 'urlCapa' &&
++          (/^(?:#[\da-f]{3,8}|(?:rgb|hsl)a?\([^;"'\\]+\)|linear-gradient\([^;"'\\]+\))$/i.test(
++            form[chave],
++          ) ||
++            BANNER_PRESETS.some((p) => p.value === form[chave]))
++        )
++      )
++        seguinte[chave] = 'Use uma imagem com link http ou https.';
++    }
++
++    if (Object.keys(seguinte).length) {
++      definirErros(seguinte);
++      definirSeparador(
++        seguinte.name || seguinte.headline || seguinte.bio || seguinte.location
++          ? 'details'
++          : seguinte.urlAvatar || seguinte.urlCapa
++            ? 'appearance'
++            : 'socials',
++      );
++
++      return;
++    }
++
++    definirSaving(true);
++    definirErros({});
++    try {
++      await onGuardar({
++        ...form,
++        name: form.name.trim(),
++        website: ligacoes.website || '',
++        github: ligacoes.github || '',
++        linkedin: ligacoes.linkedin || '',
++        ligacoesRedesSociais: ligacoes,
++      });
++    } catch (erro) {
++      definirErros({
++        submit: erro.message || 'Não foi possível guardar. Tente novamente.',
++      });
++    } finally {
++      definirSaving(false);
++    }
++  };
++
++  const tabs = [
++    {
++      key: 'details',
++      label: 'Perfil',
++      icon: UserRound,
++    },
++    {
++      key: 'appearance',
++      label: 'Aparência',
++      icon: ImagePlus,
++    },
++    {
++      key: 'socials',
++      label: 'Redes sociais',
++      icon: Link2,
++    },
++  ];
++  const campo = (chave, label, placeholder, limite, multiline = false) => (
++    <div
++      className="profile-editor-field"
++      key={chave}
++    >
++      <label htmlFor={`edit-${chave}`}>{label}</label>
++      {multiline ? (
++        <textarea
++          id={`edit-${chave}`}
++          value={form[chave]}
++          placeholder={placeholder}
++          maxLength={limite}
++          rows={5}
++          onChange={(evento) => atualizar(chave, evento.target.value)}
++          aria-invalid={Boolean(erros[chave])}
++          aria-describedby={`edit-${chave}-hint`}
++        />
++      ) : (
++        <input
++          id={`edit-${chave}`}
++          value={form[chave]}
++          placeholder={placeholder}
++          maxLength={limite}
++          onChange={(evento) => atualizar(chave, evento.target.value)}
++          aria-invalid={Boolean(erros[chave])}
++          aria-describedby={`edit-${chave}-hint`}
++          autoComplete={chave === 'name' ? 'name' : 'off'}
++        />
++      )}
++      <div
++        id={`edit-${chave}-hint`}
++        className="profile-editor-field-meta"
++      >
++        <span className="profile-editor-error">{erros[chave]}</span>
++        <span>
++          {form[chave].length}/{limite}
++        </span>
++      </div>
++    </div>
++  );
++
++  return (
++    <Janela
++      isOpen
++      onClose={() => !busy && onFechar()}
++      title="Editar perfil"
++      maxWidth="4xl"
++      bodyClassName="profile-editor-modal-body"
++    >
++      <form
++        className="profile-editor"
++        onSubmit={submeter}
++        noValidate
++      >
++        <div className="profile-editor-intro">
++          <span className="profile-editor-eyebrow">O SEU ESPAÇO NA NEXO</span>
++          <p>Um perfil que conta a sua história.</p>
++          <span>Apresente-se à comunidade e partilhe o que faz.</span>
++        </div>
++        <div className="profile-editor-content">
++          <div className="profile-editor-workspace">
++            <div
++              className="profile-editor-tabs"
++              role="tablist"
++              aria-label="Secções de edição"
++            >
++              {tabs.map(({ key: chave, label, icon: Icon }) => (
++                <button
++                  key={chave}
++                  type="button"
++                  role="tab"
++                  id={`profile-editor-tab-${chave}`}
++                  aria-selected={separador === chave}
++                  tabIndex={separador === chave ? 0 : -1}
++                  onKeyDown={(evento) => {
++                    const directions = {
++                      ArrowRight: 1,
++                      ArrowLeft: -1,
++                      Home: 0,
++                      End: 0,
++                    };
++                    if (!(evento.key in directions)) return;
++                    evento.preventDefault();
++
++                    const indice =
++                      evento.key === 'Home'
++                        ? 0
++                        : evento.key === 'End'
++                          ? tabs.length - 1
++                          : (tabs.findIndex((t) => t.key === chave) +
++                              directions[evento.key] +
++                              tabs.length) %
++                            tabs.length;
++
++                    definirSeparador(tabs[indice].key);
++
++                    const separadorButtons =
++                      evento.currentTarget.parentElement.querySelectorAll('[role="tab"]');
++
++                    separadorButtons[indice]?.focus();
++                  }}
++                  aria-controls={`profile-editor-panel-${chave}`}
++                  onClick={() => definirSeparador(chave)}
++                >
++                  <Icon aria-hidden="true" />
++                  {label}
++                  {chave === 'socials' && <span>{Object.keys(previsualizarLigacoes).length}</span>}
++                </button>
++              ))}
++            </div>
++            <fieldset
++              disabled={busy}
++              className="profile-editor-fields"
++            >
++              <div
++                role="tabpanel"
++                id={`profile-editor-panel-${separador}`}
++                aria-labelledby={`profile-editor-tab-${separador}`}
++              >
++                {separador === 'details' && (
++                  <>
++                    <div className="profile-editor-section-heading">
++                      <h3>Sobre si</h3>
++                      <p>Os detalhes que ajudam a comunidade a conhecê-lo.</p>
++                    </div>
++                    {campo('name', 'Nome de apresentação', 'Como quer ser conhecido?', 100)}
++                    {campo(
++                      'headline',
++                      'Título ou especialidade',
++                      'Ex.: Designer de interfaces e estudante de programação',
++                      120,
++                    )}
++                    {campo(
++                      'bio',
++                      'Biografia',
++                      'Conte-nos o que faz, o que está a aprender e o que o inspira…',
++                      500,
++                      true,
++                    )}
++                    {campo('location', 'Localização', 'Ex.: Lisboa, Portugal', 100)}
++                  </>
++                )}
++                {separador === 'appearance' && (
++                  <>
++                    <div className="profile-editor-section-heading">
++                      <h3>A sua identidade visual</h3>
++                      <p>Escolha uma fotografia e dê personalidade à sua capa.</p>
++                    </div>
++                    <div className="profile-editor-photo">
++                      <Avatar
++                        src={form.urlAvatar}
++                        name={form.name}
++                        size="xl"
++                      />
++                      <div>
++                        <strong>Fotografia de perfil</strong>
++                        <p>JPG, PNG ou WebP, até 5 MB.</p>
++                        <div className="profile-editor-actions">
++                          <Botao
++                            type="button"
++                            variant="outline"
++                            size="sm"
++                            onClick={() => avatarEntrada.current?.click()}
++                            leftIcon={
++                              processing === 'urlAvatar' ? (
++                                <Loader2 className="profile-editor-spinner" />
++                              ) : (
++                                <Camera />
++                              )
++                            }
++                          >
++                            Alterar foto
++                          </Botao>
++                          {form.urlAvatar && !obterCorAvatar(form.urlAvatar) && (
++                            <button
++                              type="button"
++                              className="profile-editor-remove"
++                              onClick={() => atualizar('urlAvatar', '')}
++                              aria-label="Remover foto"
++                            >
++                              <Trash2 />
++                            </button>
++                          )}
++                        </div>
++                      </div>
++                    </div>
++                    <div className="profile-editor-field">
++                      <label htmlFor="edit-avatar-url">Ou use um link de imagem</label>
++                      <input
++                        id="edit-avatar-url"
++                        type="url"
++                        placeholder="https://exemplo.pt/fotografia.jpg"
++                        value={
++                          form.urlAvatar.startsWith('data:') || obterCorAvatar(form.urlAvatar)
++                            ? ''
++                            : form.urlAvatar
++                        }
++                        onChange={(evento) => atualizar('urlAvatar', evento.target.value)}
++                      />
++                      <span className="profile-editor-error">{erros.urlAvatar}</span>
++                    </div>
++                    <fieldset className="avatar-color-picker">
++                      <legend>Cor do avatar</legend>
++                      <p>Escolha uma cor para usar as suas iniciais em vez de uma fotografia.</p>
++                      <div>
++                        {CORES_AVATAR.map((item) => (
++                          <button
++                            key={item.nome}
++                            type="button"
++                            aria-label={`Avatar ${item.nome}`}
++                            aria-pressed={form.urlAvatar === item.url}
++                            onClick={() => atualizar('urlAvatar', item.url)}
++                            style={{ '--avatar-cor': item.cor }}
++                          >
++                            {form.urlAvatar === item.url && <Check aria-hidden="true" />}
++                          </button>
++                        ))}
++                      </div>
++                    </fieldset>
++                    <div className="profile-editor-section-heading">
++                      <h3>Capa do perfil</h3>
++                      <p>Aparece no seu perfil e nas chamadas.</p>
++                    </div>
++                    <PerfilCapa
++                      value={form.urlCapa}
++                      className="profile-editor-cover"
++                    >
++                      <button
++                        type="button"
++                        onClick={() => capaEntrada.current?.click()}
++                      >
++                        <Upload />
++                        Carregar imagem
++                      </button>
++                    </PerfilCapa>
++                    <div
++                      className="profile-editor-presets"
++                      aria-label="Cores da capa"
++                    >
++                      {BANNER_PRESETS.map((p) => (
++                        <button
++                          key={p.value}
++                          type="button"
++                          title={p.label}
++                          aria-label={`Capa ${p.label}`}
++                          aria-pressed={
++                            form.urlCapa === p.value ||
++                            (!form.urlCapa && p.value === PREDEFINICAO_CAPA)
++                          }
++                          onClick={() => atualizar('urlCapa', p.value)}
++                        >
++                          <PerfilCapa value={p.value} />
++                          {(form.urlCapa === p.value ||
++                            (!form.urlCapa && p.value === PREDEFINICAO_CAPA)) && <Check />}
++                        </button>
++                      ))}
++                    </div>
++                    <div className="profile-editor-color">
++                      <label htmlFor="edit-cover-color">Cor personalizada</label>
++                      <input
++                        id="edit-cover-color"
++                        type="color"
++                        value={/^#[\da-f]{6}$/i.test(form.urlCapa) ? form.urlCapa : '#0063ee'}
++                        onChange={(evento) => atualizar('urlCapa', evento.target.value)}
++                      />
++                      <button
++                        type="button"
++                        onClick={() => atualizar('urlCapa', '')}
++                      >
++                        Repor capa
++                      </button>
++                    </div>
++                    <div className="profile-editor-field">
++                      <label htmlFor="edit-banner-url">Ou use um link para a capa</label>
++                      <input
++                        id="edit-banner-url"
++                        type="url"
++                        placeholder="https://exemplo.pt/capa.jpg"
++                        value={/^https?:\/\//i.test(form.urlCapa) ? form.urlCapa : ''}
++                        onChange={(evento) => atualizar('urlCapa', evento.target.value)}
++                      />
++                      <span className="profile-editor-error">{erros.urlCapa}</span>
++                    </div>
++                  </>
++                )}
++                {separador === 'socials' && (
++                  <>
++                    <div className="profile-editor-section-heading">
++                      <h3>Onde o podem encontrar</h3>
++                      <p>
++                        Adicione os seus perfis e portefólios. Pode usar um link completo ou o nome
++                        de utilizador.
++                      </p>
++                    </div>
++                    <div className="profile-editor-social-grid">
++                      {PROFILE_NETWORKS.map((n) => {
++                        const Icon = NETWORK_ICONS[n.key];
++
++                        return (
++                          <div
++                            className="profile-editor-field"
++                            key={n.key}
++                          >
++                            <label htmlFor={`edit-social-${n.key}`}>
++                              <Icon />
++                              {n.label}
++                              {previsualizarLigacoes[n.key] && (
++                                <Check className="profile-editor-connected" />
++                              )}
++                            </label>
++                            <input
++                              id={`edit-social-${n.key}`}
++                              placeholder={n.placeholder}
++                              value={redesSociais[n.key]}
++                              maxLength={500}
++                              autoCapitalize="none"
++                              autoCorrect="off"
++                              spellCheck={false}
++                              aria-invalid={Boolean(erros[n.key])}
++                              aria-describedby={`edit-social-${n.key}-error`}
++                              onChange={(evento) => {
++                                definirRedesSociais((s) => ({
++                                  ...s,
++                                  [n.key]: evento.target.value,
++                                }));
++                                definirErros((s) => ({
++                                  ...s,
++                                  [n.key]: '',
++                                  submit: '',
++                                }));
++                              }}
++                            />
++                            <span
++                              id={`edit-social-${n.key}-error`}
++                              className="profile-editor-error"
++                            >
++                              {erros[n.key]}
++                            </span>
++                          </div>
++                        );
++                      })}
++                    </div>
++                    <p className="profile-editor-note">
++                      <Eye />A visibilidade destes links segue as suas definições de privacidade.
++                    </p>
++                  </>
++                )}
++              </div>
++            </fieldset>
++          </div>
++          <aside className="profile-editor-preview">
++            <div className="profile-editor-preview-label">
++              <Eye />
++              <span>PRÉ-VISUALIZAÇÃO</span>
++            </div>
++            <div className="profile-editor-preview-card">
++              <PerfilCapa
++                value={form.urlCapa}
++                className="profile-editor-preview-cover"
++              />
++              <div className="profile-editor-preview-info">
++                <Avatar
++                  src={form.urlAvatar}
++                  name={form.name}
++                  size="lg"
++                />
++                <h3>{form.name.trim() || 'O seu nome'}</h3>
++                <span className="profile-editor-preview-username">@{utilizador?.username}</span>
++                <p className="profile-editor-preview-headline">
++                  {form.headline || 'O seu título ou especialidade'}
++                </p>
++                {form.bio && <p className="profile-editor-preview-bio">{form.bio}</p>}
++                {form.location && (
++                  <span className="profile-editor-preview-location">
++                    <MapPin />
++                    {form.location}
++                  </span>
++                )}
++                <LigacoesRedesSociaisPerfil
++                  profile={{
++                    ligacoesRedesSociais: previsualizarLigacoes,
++                  }}
++                  compact
++                />
++              </div>
++            </div>
++            <p>As alterações aparecem aqui antes de guardar.</p>
++          </aside>
++        </div>
++        {erros.submit && (
++          <p
++            className="profile-editor-submit-error"
++            role="alert"
++          >
++            <AlertCircle />
++            {erros.submit}
++          </p>
++        )}
++        <footer className="profile-editor-footer">
++          <span>Personalize o perfil ao seu ritmo.</span>
++          <div>
++            <Botao
++              type="button"
++              variant="outline"
++              onClick={onFechar}
++              disabled={busy}
++            >
++              Cancelar
++            </Botao>
++            <Botao
++              type="submit"
++              isLoading={saving}
++              disabled={Boolean(processing)}
++              leftIcon={<Check />}
++            >
++              {processing ? 'A preparar imagem…' : 'Guardar alterações'}
++            </Botao>
++          </div>
++        </footer>
++        <input
++          ref={avatarEntrada}
++          type="file"
++          accept="image/jpeg,image/png,image/webp"
++          hidden
++          onChange={(evento) => carregar(evento, 'urlAvatar')}
++        />
++        <input
++          ref={capaEntrada}
++          type="file"
++          accept="image/jpeg,image/png,image/webp"
++          hidden
++          onChange={(evento) => carregar(evento, 'urlCapa')}
++        />
++      </form>
++    </Janela>
++  );
++}
+diff --git a/frontend/src/components/ProfileEditor/index.js b/frontend/src/components/ProfileEditor/index.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..463e56083f0d4573c3dd4a8c50b0736a96c4d07d
+--- /dev/null
++++ b/frontend/src/components/ProfileEditor/index.js
+@@ -0,0 +1 @@
++export * from './ProfileEditor';
+diff --git a/frontend/src/components/ProfileSocialLinks/ProfileSocialLinks.css b/frontend/src/components/ProfileSocialLinks/ProfileSocialLinks.css
+new file mode 100644
+index 0000000000000000000000000000000000000000..f04e89ea32af33d514645c789752eccc331c3766
+--- /dev/null
++++ b/frontend/src/components/ProfileSocialLinks/ProfileSocialLinks.css
+@@ -0,0 +1,41 @@
++@layer components {
++  .profile-social-links {
++    display: flex;
++    flex-wrap: wrap;
++    gap: 0.5rem;
++  }
++  .profile-social-links a {
++    display: inline-flex;
++    align-items: center;
++    gap: 0.5rem;
++    padding: 0.55rem 0.75rem;
++    border: 1px solid #e5e5e5;
++    border-radius: 0.75rem;
++    background: #fafafa;
++    color: #525252;
++    font-size: 0.75rem;
++    font-weight: 500;
++    transition:
++      border-color 150ms,
++      color 150ms,
++      background-color 150ms;
++  }
++  .profile-social-links a:hover {
++    color: #1d4ed8;
++    border-color: #bfdbfe;
++    background: #eff6ff;
++  }
++  .profile-social-links svg {
++    width: 1rem;
++    height: 1rem;
++    flex: none;
++  }
++  .profile-social-links .profile-social-link-arrow {
++    width: 0.75rem;
++    height: 0.75rem;
++    opacity: 0.6;
++  }
++  .profile-social-links-compact a {
++    padding: 0.55rem;
++  }
++}
+diff --git a/frontend/src/components/ProfileSocialLinks/ProfileSocialLinks.jsx b/frontend/src/components/ProfileSocialLinks/ProfileSocialLinks.jsx
+new file mode 100644
+index 0000000000000000000000000000000000000000..d6030c0a09e1b4ea1a37b82bb7f0e074b39959df
+--- /dev/null
++++ b/frontend/src/components/ProfileSocialLinks/ProfileSocialLinks.jsx
+@@ -0,0 +1,68 @@
++import './ProfileSocialLinks.css';
++import {
++  FiGithub as Github,
++  FiLinkedin as Linkedin,
++  FiInstagram as Instagram,
++  FiTwitter as Twitter,
++  FiYoutube as Youtube,
++  FiTwitch as Twitch,
++  FiFacebook as Facebook,
++} from 'react-icons/fi';
++import {
++  LuGlobe as Globe,
++  LuMusic2 as Music2,
++  LuMessageCircle as MessageCircle,
++  LuArrowUpRight as ArrowUpRight,
++} from 'react-icons/lu';
++import { obterPerfilLigacoes } from '../../utils/profileSocialLinks';
++
++export const NETWORK_ICONS = {
++  website: Globe,
++  github: Github,
++  linkedin: Linkedin,
++  instagram: Instagram,
++  twitter: Twitter,
++  youtube: Youtube,
++  tiktok: Music2,
++  twitch: Twitch,
++  discord: MessageCircle,
++  facebook: Facebook,
++};
++
++export function LigacoesRedesSociaisPerfil({ profile: perfil, compact = false }) {
++  const ligacoes = obterPerfilLigacoes(perfil);
++  if (!ligacoes.length) return null;
++
++  return (
++    <div
++      className={`profile-social-links ${compact ? 'profile-social-links-compact' : ''}`}
++      aria-label="Redes sociais"
++    >
++      {ligacoes.map(({ key: chave, label, url }) => {
++        const Icon = NETWORK_ICONS[chave];
++
++        return (
++          <a
++            key={chave}
++            href={url}
++            target="_blank"
++            rel="noopener noreferrer"
++            aria-label={`Abrir ${label}`}
++            title={label}
++          >
++            <Icon aria-hidden="true" />
++            {!compact && (
++              <>
++                <span>{label}</span>
++                <ArrowUpRight
++                  className="profile-social-link-arrow"
++                  aria-hidden="true"
++                />
++              </>
++            )}
++          </a>
++        );
++      })}
++    </div>
++  );
++}
+diff --git a/frontend/src/components/ProfileSocialLinks/index.js b/frontend/src/components/ProfileSocialLinks/index.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..d0e2a53d8e7f17c6591d7f5f2e975abf5d5ddbec
+--- /dev/null
++++ b/frontend/src/components/ProfileSocialLinks/index.js
+@@ -0,0 +1 @@
++export * from './ProfileSocialLinks';
+diff --git a/frontend/src/components/SocialShareDialog/SocialShareDialog.css b/frontend/src/components/SocialShareDialog/SocialShareDialog.css
+new file mode 100644
+index 0000000000000000000000000000000000000000..f5bd1b14d1cf9c61accf0949c2c89fd4c22ced00
+--- /dev/null
++++ b/frontend/src/components/SocialShareDialog/SocialShareDialog.css
+@@ -0,0 +1,284 @@
++@layer components {
++  .social-share-modal-share-links-color {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(5 150 105 / var(--nexo-bg-opacity, 1));
++    --nexo-text-opacity: 1;
++    color: rgb(255 255 255 / var(--nexo-text-opacity, 1));
++  }
++
++  .social-share-modal-share-links-color:hover {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(4 120 87 / var(--nexo-bg-opacity, 1));
++  }
++
++  .social-share-modal-share-links-color-2 {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(29 78 216 / var(--nexo-bg-opacity, 1));
++    --nexo-text-opacity: 1;
++    color: rgb(255 255 255 / var(--nexo-text-opacity, 1));
++  }
++
++  .social-share-modal-share-links-color-2:hover {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(30 64 175 / var(--nexo-bg-opacity, 1));
++  }
++
++  .social-share-modal-share-links-color-3 {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(28 28 28 / var(--nexo-bg-opacity, 1));
++    --nexo-text-opacity: 1;
++    color: rgb(255 255 255 / var(--nexo-text-opacity, 1));
++  }
++
++  .social-share-modal-share-links-color-3:hover {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(0 0 0 / var(--nexo-bg-opacity, 1));
++  }
++
++  .social-share-modal-share-links-color-4 {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(243 243 243 / var(--nexo-bg-opacity, 1));
++    --nexo-text-opacity: 1;
++    color: rgb(41 41 41 / var(--nexo-text-opacity, 1));
++  }
++
++  .social-share-modal-share-links-color-4:hover {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(229 229 229 / var(--nexo-bg-opacity, 1));
++  }
++
++  .social-share-modal-panel {
++    position: fixed;
++    inset: 0px;
++    z-index: 9999;
++    overflow-y: auto;
++  }
++
++  .social-share-modal-panel-2 {
++    position: fixed;
++    inset: 0px;
++    background-color: rgb(0 0 0 / 0.8);
++    transition-property: opacity;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 150ms;
++  }
++
++  .social-share-modal-panel-3 {
++    display: flex;
++    min-height: 100%;
++    align-items: center;
++    justify-content: center;
++    padding: 1rem;
++    text-align: center;
++  }
++
++  .social-share-modal-card {
++    position: relative;
++    z-index: 10;
++    width: 100%;
++    max-width: 28rem;
++    animation: fadeIn 0.15s ease-out forwards;
++  }
++
++  .social-share-modal-card > :not([hidden]) ~ :not([hidden]) {
++    --nexo-space-y-reverse: 0;
++    margin-top: calc(1.5rem * calc(1 - var(--nexo-space-y-reverse)));
++    margin-bottom: calc(1.5rem * var(--nexo-space-y-reverse));
++  }
++
++  .social-share-modal-card {
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(255 255 255 / var(--nexo-bg-opacity, 1));
++    padding: 1.5rem;
++    text-align: left;
++    --nexo-shadow: 0 25px 50px -12px rgb(0 0 0 / 0.25);
++    --nexo-shadow-colored: 0 25px 50px -12px var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++  }
++
++  .social-share-modal-panel-4 {
++    display: flex;
++    align-items: center;
++    justify-content: space-between;
++  }
++
++  .social-share-modal-panel-5 {
++    display: flex;
++    align-items: center;
++    gap: 0.625rem;
++  }
++
++  .social-share-modal-panel-6 {
++    display: flex;
++    height: 2rem;
++    width: 2rem;
++    align-items: center;
++    justify-content: center;
++    border-radius: 0.5rem;
++    background-color: rgb(37 99 235 / 0.1);
++    --nexo-text-opacity: 1;
++    color: rgb(37 99 235 / var(--nexo-text-opacity, 1));
++  }
++
++  .social-share-modal-share2 {
++    height: 1rem;
++    width: 1rem;
++  }
++
++  .social-share-modal-subheading {
++    font-size: 1rem;
++    line-height: 1.5rem;
++    font-weight: 650;
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++  }
++
++  .social-share-modal-button {
++    cursor: pointer;
++    border-radius: 0.375rem;
++    padding: 0.25rem;
++    --nexo-text-opacity: 1;
++    color: rgb(150 150 150 / var(--nexo-text-opacity, 1));
++  }
++
++  .social-share-modal-button:hover {
++    --nexo-text-opacity: 1;
++    color: rgb(64 64 64 / var(--nexo-text-opacity, 1));
++  }
++
++  .social-share-modal-description {
++    overflow: hidden;
++    display: -webkit-box;
++    -webkit-box-orient: vertical;
++    -webkit-line-clamp: 2;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    --nexo-text-opacity: 1;
++    color: rgb(82 82 82 / var(--nexo-text-opacity, 1));
++  }
++
++  .social-share-modal-panel-7 {
++    display: grid;
++    grid-template-columns: repeat(2, minmax(0, 1fr));
++    gap: 0.625rem;
++  }
++
++  @media (min-width: 640px) {
++    .social-share-modal-panel-7 {
++      grid-template-columns: repeat(4, minmax(0, 1fr));
++    }
++  }
++
++  .social-share-modal-link {
++    display: flex;
++    flex-direction: column;
++    align-items: center;
++    justify-content: center;
++    gap: 0.5rem;
++    border-radius: 0.75rem;
++    padding: 0.75rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 600;
++    --nexo-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
++    --nexo-shadow-colored: 0 1px 2px var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++    transition-property: all;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 150ms;
++  }
++
++  .social-share-modal-icon {
++    height: 1.25rem;
++    width: 1.25rem;
++  }
++
++  .social-share-modal-panel-8 > :not([hidden]) ~ :not([hidden]) {
++    --nexo-space-y-reverse: 0;
++    margin-top: calc(0.5rem * calc(1 - var(--nexo-space-y-reverse)));
++    margin-bottom: calc(0.5rem * var(--nexo-space-y-reverse));
++  }
++
++  .social-share-modal-field-label {
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(115 115 115 / var(--nexo-text-opacity, 1));
++  }
++
++  .social-share-modal-panel-9 {
++    display: flex;
++    align-items: center;
++    gap: 0.5rem;
++  }
++
++  .social-share-modal-field {
++    flex: 1 1 0%;
++    user-select: all;
++    border-radius: 0.75rem;
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(250 250 250 / var(--nexo-bg-opacity, 1));
++    padding-left: 0.75rem;
++    padding-right: 0.75rem;
++    padding-top: 0.5rem;
++    padding-bottom: 0.5rem;
++    font-family: var(--font-sans);
++    font-size: 0.75rem;
++    line-height: 1rem;
++    --nexo-text-opacity: 1;
++    color: rgb(41 41 41 / var(--nexo-text-opacity, 1));
++  }
++
++  .social-share-modal-field:focus {
++    outline: 2px solid transparent;
++    outline-offset: 2px;
++  }
++
++  .social-share-modal-check {
++    height: 0.875rem;
++    width: 0.875rem;
++    --nexo-text-opacity: 1;
++    color: rgb(16 185 129 / var(--nexo-text-opacity, 1));
++  }
++
++  .social-share-modal-copy {
++    height: 0.875rem;
++    width: 0.875rem;
++  }
++
++  .social-share-modal-button-2 {
++    flex-shrink: 0;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 600;
++  }
++
++  .social-share-modal-button-3 {
++    width: 100%;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 500;
++  }
++}
++
++@layer overrides {
++
++  div.social-share-modal-panel.inset-0[class~='bg-black/80'],
++  div.social-share-modal-panel-2.inset-0[class~='bg-black/80'] {
++    background-color: rgb(15 23 42 / 0.56);
++    backdrop-filter: blur(5px);
++    -webkit-backdrop-filter: blur(5px);
++    animation: modal-backdrop-in 180ms ease-out both;
++  }
++}
+diff --git a/frontend/src/components/SocialShareDialog/SocialShareDialog.jsx b/frontend/src/components/SocialShareDialog/SocialShareDialog.jsx
+new file mode 100644
+index 0000000000000000000000000000000000000000..0dc61ff609a423619f5d7c9aa2602ea78a3b40ae
+--- /dev/null
++++ b/frontend/src/components/SocialShareDialog/SocialShareDialog.jsx
+@@ -0,0 +1,183 @@
++import './SocialShareDialog.css';
++import { FiLinkedin as Linkedin } from 'react-icons/fi';
++import { useState } from 'react';
++import { createPortal } from 'react-dom';
++import {
++  LuShare2 as Share2,
++  LuCopy as Copy,
++  LuCheck as Check,
++  LuX as X,
++  LuSend as Send,
++  LuMessageCircle as MessageCircle,
++  LuMail as Mail,
++} from 'react-icons/lu';
++import { Botao } from '../Button';
++import { Cartao } from '../Card';
++import { useAvisos } from '../Alerts';
++
++export const SocialPartilharJanela = ({
++  isOpen: isAbrir,
++  onClose: onFechar,
++  title: titulo = 'NEXO — Cursos e comunidade',
++  text = 'Conheça esta formação de alta qualidade na plataforma NEXO:',
++  url = window.location.href,
++}) => {
++  const [copied, definirCopied] = useState(false);
++  const { toast: aviso } = useAvisos();
++  if (!isAbrir) return null;
++  const encodedUrl = encodeURIComponent(url);
++  const encodedText = encodeURIComponent(`${text} ${titulo}`);
++  const partilharLigacoes = [
++    {
++      name: 'WhatsApp',
++      href: `https://api.whatsapp.com/send?text=${encodedText}%20${encodedUrl}`,
++      icon: MessageCircle,
++      color: 'social-share-modal-share-links-color',
++    },
++    {
++      name: 'LinkedIn',
++      href: `https://www.linkedin.com/sharing/share-offsite/?url=${encodedUrl}`,
++      icon: Linkedin,
++      color: 'social-share-modal-share-links-color-2',
++    },
++    {
++      name: 'X (Twitter)',
++      href: `https://twitter.com/intent/tweet?text=${encodedText}&url=${encodedUrl}`,
++      icon: Send,
++      color: 'social-share-modal-share-links-color-3',
++    },
++    {
++      name: 'Email',
++      href: `mailto:?subject=${encodeURIComponent(titulo)}&body=${encodedText}%0A%0A${encodedUrl}`,
++      icon: Mail,
++      color: 'social-share-modal-share-links-color-4',
++    },
++  ];
++  const tratarCopyLigacao = async () => {
++    try {
++      await navigator.clipboard.writeText(url);
++      definirCopied(true);
++      aviso({
++        title: 'Ligação Copiada!',
++        message: 'A ligação foi copiada para a área de transferência.',
++        type: 'success',
++      });
++      setTimeout(() => definirCopied(false), 2500);
++    } catch {
++      aviso({
++        title: 'Erro ao Copiar',
++        message: 'Selecione e copie a ligação manualmente.',
++        type: 'error',
++      });
++    }
++  };
++
++  const tratarNativoPartilhar = async () => {
++    if (navigator.share) {
++      try {
++        await navigator.share({
++          title: titulo,
++          text,
++          url,
++        });
++        onFechar();
++      } catch {
++      }
++    }
++  };
++
++  return createPortal(
++    <div className="social-share-modal-panel dialog-layer">
++      <div
++        className="social-share-modal-panel-2"
++        onClick={onFechar}
++        aria-hidden="true"
++      />
++
++      <div className="social-share-modal-panel-3">
++        <Cartao className="social-share-modal-card">
++
++          <div className="social-share-modal-panel-4">
++            <div className="social-share-modal-panel-5">
++              <div className="social-share-modal-panel-6">
++                <Share2 className="social-share-modal-share2" />
++              </div>
++              <h3 className="social-share-modal-subheading">Partilhar Conteúdo</h3>
++            </div>
++            <button
++              onClick={onFechar}
++              className="social-share-modal-button"
++            >
++              <X className="social-share-modal-share2" />
++            </button>
++          </div>
++
++          <p className="social-share-modal-description">{titulo}</p>
++
++
++          <div className="social-share-modal-panel-7">
++            {partilharLigacoes.map((ligacao) => {
++              const Icon = ligacao.icon;
++
++              return (
++                <a
++                  key={ligacao.name}
++                  href={ligacao.href}
++                  target="_blank"
++                  rel="noopener noreferrer"
++                  className={`social-share-modal-link ${ligacao.color}`}
++                >
++                  <Icon className="social-share-modal-icon" />
++                  <span>{ligacao.name}</span>
++                </a>
++              );
++            })}
++          </div>
++
++
++          <div className="social-share-modal-panel-8">
++            <label className="social-share-modal-field-label">Copiar Ligação Direta</label>
++            <div className="social-share-modal-panel-9">
++              <input
++                type="text"
++                readOnly
++                value={url}
++                className="social-share-modal-field"
++              />
++              <Botao
++                variant={copied ? 'secondary' : 'primary'}
++                size="sm"
++                onClick={tratarCopyLigacao}
++                leftIcon={
++                  copied ? (
++                    <Check className="social-share-modal-check" />
++                  ) : (
++                    <Copy className="social-share-modal-copy" />
++                  )
++                }
++                className="social-share-modal-button-2"
++              >
++                {copied ? 'Copiado' : 'Copiar'}
++              </Botao>
++            </div>
++          </div>
++
++
++          {typeof navigator !== 'undefined' && navigator.share && (
++            <Botao
++              variant="secondary"
++              size="sm"
++              onClick={tratarNativoPartilhar}
++              className="social-share-modal-button-3"
++            >
++              Abrir opções de partilha do dispositivo
++            </Botao>
++          )}
++        </Cartao>
++      </div>
++    </div>,
++    document.body,
++  );
++};
++
++export default SocialPartilharJanela;
+diff --git a/frontend/src/components/SocialShareDialog/index.js b/frontend/src/components/SocialShareDialog/index.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..8d9850feb2ef3cd5279a4c58207a4af211b8489b
+--- /dev/null
++++ b/frontend/src/components/SocialShareDialog/index.js
+@@ -0,0 +1,3 @@
++export * from './SocialShareDialog';
++
++export { default } from './SocialShareDialog';
+diff --git a/frontend/src/pages/ProfilePage/ProfilePage.css b/frontend/src/pages/ProfilePage/ProfilePage.css
+new file mode 100644
+index 0000000000000000000000000000000000000000..c8bbc971cf9d3d3d3e324e8c91bd567ed95d70cb
+--- /dev/null
++++ b/frontend/src/pages/ProfilePage/ProfilePage.css
+@@ -0,0 +1,1063 @@
++@layer pages {
++  .profile-page-panel {
++    margin-left: auto;
++    margin-right: auto;
++    display: flex;
++    min-height: 400px;
++    max-width: 64rem;
++    flex-direction: column;
++    align-items: center;
++    justify-content: center;
++  }
++
++  .profile-page-loader2 {
++    height: 2rem;
++    width: 2rem;
++    animation: spin 1s linear infinite;
++    --nexo-text-opacity: 1;
++    color: rgb(37 99 235 / var(--nexo-text-opacity, 1));
++  }
++
++  .profile-page-panel-2 {
++    margin-left: auto;
++    margin-right: auto;
++    display: flex;
++    min-height: 400px;
++    max-width: 36rem;
++    flex-direction: column;
++    align-items: center;
++    justify-content: center;
++    border-radius: 0.75rem;
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(255 255 255 / var(--nexo-bg-opacity, 1));
++    padding: 2rem;
++    text-align: center;
++    --nexo-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
++    --nexo-shadow-colored: 0 1px 2px 0 var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++  }
++
++  .profile-page-users {
++    margin-bottom: 0.75rem;
++    height: 3rem;
++    width: 3rem;
++    --nexo-text-opacity: 1;
++    color: rgb(150 150 150 / var(--nexo-text-opacity, 1));
++  }
++
++  .profile-page-heading {
++    margin-bottom: 0.25rem;
++    font-size: 1.25rem;
++    line-height: 1.75rem;
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++  }
++
++  .profile-page-description {
++    margin-bottom: 1.5rem;
++    font-size: 0.875rem;
++    line-height: 1.25rem;
++    --nexo-text-opacity: 1;
++    color: rgb(115 115 115 / var(--nexo-text-opacity, 1));
++  }
++
++  .profile-page-panel-3 {
++    margin-left: auto;
++    margin-right: auto;
++    display: flex;
++    max-width: 64rem;
++    animation: fadeIn 0.15s ease-out forwards;
++    flex-direction: column;
++    gap: 2rem;
++    padding-bottom: 4rem;
++  }
++
++  .profile-page-panel-4 {
++    position: relative;
++    overflow: hidden;
++    border-radius: 0.75rem;
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(255 255 255 / var(--nexo-bg-opacity, 1));
++    --nexo-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
++    --nexo-shadow-colored: 0 1px 2px 0 var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++  }
++
++  .profile-page-panel-5 {
++    position: relative;
++    height: 11rem;
++    width: 100%;
++    overflow: hidden;
++  }
++
++  @media (min-width: 640px) {
++    .profile-page-panel-5 {
++      height: 14rem;
++    }
++  }
++
++  .profile-page-panel-8 {
++    position: absolute;
++    bottom: 0.75rem;
++    right: 0.75rem;
++    z-index: 10;
++    display: flex;
++    align-items: center;
++    gap: 0.5rem;
++  }
++
++  .profile-page-button {
++    display: flex;
++    cursor: pointer;
++    align-items: center;
++    gap: 0.375rem;
++    border-radius: 0.75rem;
++    border-width: 1px;
++    border-color: rgb(255 255 255 / 0.2);
++    background-color: rgb(0 0 0 / 0.5);
++    padding-left: 0.75rem;
++    padding-right: 0.75rem;
++    padding-top: 0.375rem;
++    padding-bottom: 0.375rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(255 255 255 / var(--nexo-text-opacity, 1));
++    --nexo-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
++    --nexo-shadow-colored:
++      0 4px 6px -1px var(--nexo-shadow-color), 0 2px 4px -2px var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++    --nexo-backdrop-blur: blur(4px);
++    -webkit-backdrop-filter: var(--nexo-backdrop-blur) var(--nexo-backdrop-brightness)
++      var(--nexo-backdrop-contrast) var(--nexo-backdrop-grayscale) var(--nexo-backdrop-hue-rotate)
++      var(--nexo-backdrop-invert) var(--nexo-backdrop-opacity) var(--nexo-backdrop-saturate)
++      var(--nexo-backdrop-sepia);
++    backdrop-filter: var(--nexo-backdrop-blur) var(--nexo-backdrop-brightness)
++      var(--nexo-backdrop-contrast) var(--nexo-backdrop-grayscale) var(--nexo-backdrop-hue-rotate)
++      var(--nexo-backdrop-invert) var(--nexo-backdrop-opacity) var(--nexo-backdrop-saturate)
++      var(--nexo-backdrop-sepia);
++    transition-property: color, background-color, border-color, text-decoration-color, fill, stroke;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 150ms;
++  }
++
++  .profile-page-button:hover {
++    background-color: rgb(0 0 0 / 0.7);
++  }
++
++  .profile-page-image-plus {
++    height: 0.875rem;
++    width: 0.875rem;
++  }
++
++  .profile-page-label {
++    display: none;
++  }
++
++  @media (min-width: 640px) {
++    .profile-page-label {
++      display: inline;
++    }
++  }
++
++  .profile-page-panel-9 {
++    padding-left: 1.25rem;
++    padding-right: 1.25rem;
++    padding-bottom: 2rem;
++    padding-top: 0px;
++  }
++
++  @media (min-width: 640px) {
++    .profile-page-panel-9 {
++      padding-left: 2.5rem;
++      padding-right: 2.5rem;
++    }
++  }
++
++  .profile-page-panel-10 {
++    margin-bottom: 1.5rem;
++    display: flex;
++    flex-direction: column;
++    justify-content: space-between;
++    gap: 1rem;
++  }
++
++  @media (min-width: 640px) {
++    .profile-page-panel-10 {
++      flex-direction: row;
++      align-items: flex-end;
++    }
++  }
++
++  .profile-page-panel-11 {
++    position: relative;
++    z-index: 20;
++    margin-top: -3.5rem;
++    flex-shrink: 0;
++    align-self: flex-start;
++  }
++
++  @media (min-width: 640px) {
++    .profile-page-panel-11 {
++      margin-top: -4rem;
++    }
++  }
++
++  .profile-page-avatar {
++    border-radius: 9999px;
++    --nexo-bg-opacity: 1;
++    background-color: rgb(255 255 255 / var(--nexo-bg-opacity, 1));
++    --nexo-shadow: 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);
++    --nexo-shadow-colored:
++      0 20px 25px -5px var(--nexo-shadow-color), 0 8px 10px -6px var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++    --nexo-ring-offset-shadow: var(--nexo-ring-inset) 0 0 0 var(--nexo-ring-offset-width)
++      var(--nexo-ring-offset-color);
++    --nexo-ring-shadow: var(--nexo-ring-inset) 0 0 0 calc(4px + var(--nexo-ring-offset-width))
++      var(--nexo-ring-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow), var(--nexo-ring-shadow), var(--nexo-shadow, 0 0 #0000);
++    --nexo-ring-opacity: 1;
++    --nexo-ring-color: rgb(255 255 255 / var(--nexo-ring-opacity, 1));
++  }
++
++  .profile-page-label-2 {
++    position: absolute;
++    bottom: 0.25rem;
++    right: 0.25rem;
++    height: 1rem;
++    width: 1rem;
++    border-radius: 9999px;
++    border-width: 2px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(255 255 255 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(16 185 129 / var(--nexo-bg-opacity, 1));
++    --nexo-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
++    --nexo-shadow-colored:
++      0 4px 6px -1px var(--nexo-shadow-color), 0 2px 4px -2px var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++  }
++
++  .profile-page-button-2 {
++    position: absolute;
++    inset: 0px;
++    display: flex;
++    cursor: pointer;
++    align-items: center;
++    justify-content: center;
++    border-radius: 9999px;
++    background-color: rgb(0 0 0 / 0);
++    opacity: 0;
++    transition-property: all;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 150ms;
++  }
++
++  .ui-group:hover .profile-page-button-2 {
++    background-color: rgb(0 0 0 / 0.4);
++    opacity: 1;
++  }
++
++  .profile-page-camera {
++    height: 1.5rem;
++    width: 1.5rem;
++    --nexo-text-opacity: 1;
++    color: rgb(255 255 255 / var(--nexo-text-opacity, 1));
++    --nexo-drop-shadow: drop-shadow(0 1px 2px rgb(0 0 0 / 0.1))
++      drop-shadow(0 1px 1px rgb(0 0 0 / 0.06));
++    filter: var(--nexo-blur) var(--nexo-brightness) var(--nexo-contrast) var(--nexo-grayscale)
++      var(--nexo-hue-rotate) var(--nexo-invert) var(--nexo-saturate) var(--nexo-sepia)
++      var(--nexo-drop-shadow);
++  }
++
++  .profile-page-panel-12 {
++    position: relative;
++    z-index: 20;
++    display: flex;
++    flex-wrap: wrap;
++    align-items: center;
++    gap: 0.625rem;
++    padding-top: 0.25rem;
++  }
++
++  @media (min-width: 640px) {
++    .profile-page-panel-12 {
++      padding-top: 0px;
++    }
++  }
++
++  .profile-page-edit3 {
++    height: 1rem;
++    width: 1rem;
++  }
++
++  .profile-page-button-3 {
++    cursor: pointer;
++    font-weight: 600;
++    --nexo-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
++    --nexo-shadow-colored: 0 1px 2px var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++  }
++
++  .profile-page-button-4 {
++    cursor: pointer;
++    font-weight: 600;
++  }
++
++  .profile-page-user-check {
++    height: 1rem;
++    width: 1rem;
++    --nexo-text-opacity: 1;
++    color: rgb(5 150 105 / var(--nexo-text-opacity, 1));
++  }
++
++  .profile-page-clock {
++    height: 1rem;
++    width: 1rem;
++    --nexo-text-opacity: 1;
++    color: rgb(217 119 6 / var(--nexo-text-opacity, 1));
++  }
++
++  .profile-page-panel-13 {
++    margin-bottom: 0.25rem;
++    display: flex;
++    flex-wrap: wrap;
++    align-items: flex-start;
++    gap: 0.75rem;
++  }
++
++  .profile-page-title {
++    font-size: 1.5rem;
++    line-height: 2rem;
++    font-weight: 650;
++    letter-spacing: -0.025em;
++    --nexo-text-opacity: 1;
++    color: rgb(23 23 23 / var(--nexo-text-opacity, 1));
++  }
++
++  @media (min-width: 640px) {
++    .profile-page-title {
++      font-size: 1.875rem;
++      line-height: 2.25rem;
++    }
++  }
++
++  .profile-page-label-3 {
++    align-self: center;
++    font-size: 0.875rem;
++    line-height: 1.25rem;
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(150 150 150 / var(--nexo-text-opacity, 1));
++  }
++
++  .profile-page-description-2 {
++    margin-bottom: 0.5rem;
++    font-size: 1rem;
++    line-height: 1.5rem;
++    font-weight: 500;
++    --nexo-text-opacity: 1;
++    color: rgb(37 99 235 / var(--nexo-text-opacity, 1));
++  }
++
++  .profile-page-description-3 {
++    margin-bottom: 1rem;
++    max-width: 48rem;
++    font-size: 0.875rem;
++    line-height: 1.25rem;
++    line-height: 1.625;
++    --nexo-text-opacity: 1;
++    color: rgb(82 82 82 / var(--nexo-text-opacity, 1));
++  }
++
++  .profile-page-panel-14 {
++    margin-bottom: 1rem;
++    display: flex;
++    flex-wrap: wrap;
++    align-items: center;
++    column-gap: 1rem;
++    row-gap: 0.5rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 450;
++    --nexo-text-opacity: 1;
++    color: rgb(115 115 115 / var(--nexo-text-opacity, 1));
++  }
++
++  .profile-page-label-4 {
++    display: flex;
++    align-items: center;
++    gap: 0.375rem;
++  }
++
++  .profile-page-map-pin {
++    height: 0.875rem;
++    width: 0.875rem;
++    flex-shrink: 0;
++  }
++
++  .profile-page-panel-15 {
++    display: flex;
++    flex-wrap: wrap;
++    align-items: center;
++    gap: 1.25rem;
++    border-top-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(243 243 243 / var(--nexo-border-opacity, 1));
++    padding-top: 1rem;
++    font-size: 0.875rem;
++    line-height: 1.25rem;
++    font-weight: 500;
++    --nexo-text-opacity: 1;
++    color: rgb(82 82 82 / var(--nexo-text-opacity, 1));
++  }
++
++  .profile-page-button-5 {
++    display: flex;
++    cursor: pointer;
++    align-items: center;
++    gap: 0.375rem;
++    transition-property: color, background-color, border-color, text-decoration-color, fill, stroke;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 150ms;
++  }
++
++  .profile-page-button-5:hover {
++    --nexo-text-opacity: 1;
++    color: rgb(37 99 235 / var(--nexo-text-opacity, 1));
++  }
++
++  .profile-page-users-2 {
++    height: 1rem;
++    width: 1rem;
++    --nexo-text-opacity: 1;
++    color: rgb(150 150 150 / var(--nexo-text-opacity, 1));
++  }
++
++  .profile-page-label-5 {
++    font-weight: 650;
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++  }
++
++  .profile-page-button-6 {
++    cursor: pointer;
++    transition-property: color, background-color, border-color, text-decoration-color, fill, stroke;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 150ms;
++  }
++
++  .profile-page-button-6:hover {
++    --nexo-text-opacity: 1;
++    color: rgb(37 99 235 / var(--nexo-text-opacity, 1));
++  }
++
++  .profile-page-panel-16 {
++    display: flex;
++    align-items: center;
++    gap: 0.375rem;
++    overflow-x: auto;
++    border-bottom-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    padding-bottom: 0px;
++  }
++
++  .profile-page-button-7 {
++    margin-bottom: -1px;
++    display: flex;
++    cursor: pointer;
++    align-items: center;
++    gap: 0.5rem;
++    white-space: nowrap;
++    border-bottom-width: 2px;
++    padding-left: 1rem;
++    padding-right: 1rem;
++    padding-top: 0.625rem;
++    padding-bottom: 0.625rem;
++    font-size: 0.875rem;
++    line-height: 1.25rem;
++    font-weight: 600;
++    transition-property: all;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 150ms;
++  }
++
++  .profile-page-button-8 {
++    --nexo-border-opacity: 1;
++    border-color: rgb(37 99 235 / var(--nexo-border-opacity, 1));
++    --nexo-text-opacity: 1;
++    color: rgb(29 78 216 / var(--nexo-text-opacity, 1));
++  }
++
++  .profile-page-button-9 {
++    border-color: transparent;
++    --nexo-text-opacity: 1;
++    color: rgb(115 115 115 / var(--nexo-text-opacity, 1));
++  }
++
++  .profile-page-button-9:hover {
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++  }
++
++  .profile-page-panel-17 {
++    display: flex;
++    flex-direction: column;
++    gap: 1rem;
++  }
++
++  .profile-page-panel-18 {
++    display: flex;
++    flex-direction: column;
++    justify-content: space-between;
++    gap: 0.75rem;
++  }
++
++  @media (min-width: 640px) {
++    .profile-page-panel-18 {
++      flex-direction: row;
++      align-items: center;
++    }
++  }
++
++  .profile-page-subheading {
++    font-size: 1.125rem;
++    line-height: 1.75rem;
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++  }
++
++  .profile-page-description-4 {
++    margin-top: 0.125rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    --nexo-text-opacity: 1;
++    color: rgb(115 115 115 / var(--nexo-text-opacity, 1));
++  }
++
++  .profile-page-panel-19 {
++    display: flex;
++    align-items: center;
++    gap: 0.375rem;
++    align-self: flex-start;
++    border-radius: 0.75rem;
++    border-width: 1px;
++    border-color: rgb(229 229 229 / 0.8);
++    --nexo-bg-opacity: 1;
++    background-color: rgb(243 243 243 / var(--nexo-bg-opacity, 1));
++    padding: 0.25rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++  }
++
++  @media (min-width: 640px) {
++    .profile-page-panel-19 {
++      align-self: auto;
++    }
++  }
++
++  .profile-page-button-10 {
++    cursor: pointer;
++    border-radius: 0.5rem;
++    padding-left: 0.75rem;
++    padding-right: 0.75rem;
++    padding-top: 0.375rem;
++    padding-bottom: 0.375rem;
++    font-weight: 600;
++    transition-property: all;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 150ms;
++  }
++
++  .profile-page-button-11 {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(255 255 255 / var(--nexo-bg-opacity, 1));
++    --nexo-text-opacity: 1;
++    color: rgb(37 99 235 / var(--nexo-text-opacity, 1));
++    --nexo-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
++    --nexo-shadow-colored: 0 1px 2px var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++  }
++
++  .profile-page-button-12 {
++    --nexo-text-opacity: 1;
++    color: rgb(82 82 82 / var(--nexo-text-opacity, 1));
++  }
++
++  .profile-page-button-12:hover {
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++  }
++
++  .profile-page-button-14 {
++    display: flex;
++    cursor: pointer;
++    align-items: center;
++    gap: 0.375rem;
++    border-radius: 0.5rem;
++    padding-left: 0.75rem;
++    padding-right: 0.75rem;
++    padding-top: 0.375rem;
++    padding-bottom: 0.375rem;
++    font-weight: 600;
++    transition-property: all;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 150ms;
++  }
++
++  .profile-page-button-16 {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(255 255 255 / var(--nexo-bg-opacity, 1));
++    --nexo-text-opacity: 1;
++    color: rgb(217 119 6 / var(--nexo-text-opacity, 1));
++    --nexo-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
++    --nexo-shadow-colored: 0 1px 2px var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++  }
++
++  .profile-page-panel-20 {
++    display: flex;
++    align-items: center;
++    gap: 0.625rem;
++    border-radius: 0.75rem;
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(253 230 138 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(255 251 235 / var(--nexo-bg-opacity, 1));
++    padding: 0.875rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    --nexo-text-opacity: 1;
++    color: rgb(120 53 15 / var(--nexo-text-opacity, 1));
++  }
++
++  .profile-page-eye-off {
++    height: 1rem;
++    width: 1rem;
++    flex-shrink: 0;
++    --nexo-text-opacity: 1;
++    color: rgb(217 119 6 / var(--nexo-text-opacity, 1));
++  }
++
++  .profile-page-card {
++    border-radius: 0.75rem;
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(250 250 250 / var(--nexo-bg-opacity, 1));
++    padding: 2.5rem;
++    text-align: center;
++  }
++
++  .profile-page-eye {
++    margin-left: auto;
++    margin-right: auto;
++    margin-bottom: 0.75rem;
++    height: 2.5rem;
++    width: 2.5rem;
++    --nexo-text-opacity: 1;
++    color: rgb(212 212 212 / var(--nexo-text-opacity, 1));
++  }
++
++  .profile-page-description-5 {
++    margin-bottom: 0.25rem;
++    font-size: 0.875rem;
++    line-height: 1.25rem;
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(64 64 64 / var(--nexo-text-opacity, 1));
++  }
++
++  .profile-page-description-6 {
++    margin-left: auto;
++    margin-right: auto;
++    margin-bottom: 1rem;
++    max-width: 24rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    --nexo-text-opacity: 1;
++    color: rgb(115 115 115 / var(--nexo-text-opacity, 1));
++  }
++
++  .profile-page-button-17 {
++    cursor: pointer;
++    border-radius: 0.75rem;
++    --nexo-bg-opacity: 1;
++    background-color: rgb(37 99 235 / var(--nexo-bg-opacity, 1));
++    padding-left: 1rem;
++    padding-right: 1rem;
++    padding-top: 0.5rem;
++    padding-bottom: 0.5rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(255 255 255 / var(--nexo-text-opacity, 1));
++    --nexo-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
++    --nexo-shadow-colored: 0 1px 2px var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++    transition-property: color, background-color, border-color, text-decoration-color, fill, stroke;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 150ms;
++  }
++
++  .profile-page-button-17:hover {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(29 78 216 / var(--nexo-bg-opacity, 1));
++  }
++
++  .profile-page-button-18 {
++    margin-top: 0.75rem;
++  }
++
++  .profile-page-panel-21 {
++    display: grid;
++    grid-template-columns: repeat(1, minmax(0, 1fr));
++    gap: 1rem;
++  }
++
++  @media (min-width: 640px) {
++    .profile-page-panel-21 {
++      grid-template-columns: repeat(2, minmax(0, 1fr));
++    }
++  }
++
++  .profile-page-card-2 {
++    display: flex;
++    flex-direction: column;
++    justify-content: space-between;
++    gap: 1rem;
++    border-radius: 0.75rem;
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(255 255 255 / var(--nexo-bg-opacity, 1));
++    padding: 1rem;
++    --nexo-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
++    --nexo-shadow-colored: 0 1px 2px var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++  }
++
++  .profile-page-panel-22 {
++    display: flex;
++    min-width: 0px;
++    align-items: flex-start;
++    gap: 0.875rem;
++  }
++
++  .profile-page-panel-23 {
++    position: relative;
++    flex-shrink: 0;
++  }
++
++  .profile-page-image-2 {
++    height: 4rem;
++    width: 4rem;
++    border-radius: 0.75rem;
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    object-fit: cover;
++  }
++
++  .profile-page-panel-24 {
++    position: absolute;
++    top: -0.375rem;
++    right: -0.375rem;
++    border-radius: 9999px;
++    --nexo-bg-opacity: 1;
++    background-color: rgb(245 158 11 / var(--nexo-bg-opacity, 1));
++    padding: 0.25rem;
++    --nexo-text-opacity: 1;
++    color: rgb(255 255 255 / var(--nexo-text-opacity, 1));
++    --nexo-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
++    --nexo-shadow-colored: 0 1px 2px var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++  }
++
++  .profile-page-eye-off-2 {
++    height: 0.75rem;
++    width: 0.75rem;
++  }
++
++  .profile-page-panel-25 {
++    min-width: 0px;
++    flex: 1 1 0%;
++  }
++
++  .profile-page-panel-26 {
++    margin-bottom: 0.25rem;
++    display: flex;
++    flex-wrap: wrap;
++    align-items: center;
++    gap: 0.375rem;
++  }
++
++  .profile-page-label-6 {
++    display: inline-flex;
++    align-items: center;
++    gap: 0.25rem;
++    border-radius: 0.375rem;
++    border-width: 1px;
++    border-color: rgb(245 158 11 / 0.2);
++    background-color: rgb(245 158 11 / 0.1);
++    padding-left: 0.5rem;
++    padding-right: 0.5rem;
++    padding-top: 0.125rem;
++    padding-bottom: 0.125rem;
++    font-size: 10px;
++    font-weight: 650;
++    --nexo-text-opacity: 1;
++    color: rgb(217 119 6 / var(--nexo-text-opacity, 1));
++  }
++
++  .profile-page-label-7 {
++    display: inline-flex;
++    align-items: center;
++    gap: 0.25rem;
++    border-radius: 0.375rem;
++    border-width: 1px;
++    border-color: rgb(16 185 129 / 0.2);
++    background-color: rgb(16 185 129 / 0.1);
++    padding-left: 0.5rem;
++    padding-right: 0.5rem;
++    padding-top: 0.125rem;
++    padding-bottom: 0.125rem;
++    font-size: 10px;
++    font-weight: 650;
++    --nexo-text-opacity: 1;
++    color: rgb(5 150 105 / var(--nexo-text-opacity, 1));
++  }
++
++  .profile-page-label-8 {
++    border-radius: 0.375rem;
++    --nexo-bg-opacity: 1;
++    background-color: rgb(243 243 243 / var(--nexo-bg-opacity, 1));
++    padding-left: 0.5rem;
++    padding-right: 0.5rem;
++    padding-top: 0.125rem;
++    padding-bottom: 0.125rem;
++    font-size: 10px;
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(82 82 82 / var(--nexo-text-opacity, 1));
++  }
++
++  .profile-page-caption {
++    margin-bottom: 0.375rem;
++    overflow: hidden;
++    display: -webkit-box;
++    -webkit-box-orient: vertical;
++    -webkit-line-clamp: 1;
++    font-size: 0.875rem;
++    line-height: 1.25rem;
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++  }
++
++  .profile-page-panel-27 {
++    height: 0.375rem;
++    width: 100%;
++    border-radius: 9999px;
++    --nexo-bg-opacity: 1;
++    background-color: rgb(243 243 243 / var(--nexo-bg-opacity, 1));
++  }
++
++  .profile-page-panel-28 {
++    height: 0.375rem;
++    border-radius: 9999px;
++    transition-property: all;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 150ms;
++  }
++
++  .profile-page-panel-29 {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(16 185 129 / var(--nexo-bg-opacity, 1));
++  }
++
++  .profile-page-panel-30 {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(37 99 235 / var(--nexo-bg-opacity, 1));
++  }
++
++  .profile-page-panel-31 {
++    margin-top: 0.25rem;
++    display: flex;
++    align-items: center;
++    justify-content: space-between;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    --nexo-text-opacity: 1;
++    color: rgb(115 115 115 / var(--nexo-text-opacity, 1));
++  }
++
++  .profile-page-label-9 {
++    display: flex;
++    align-items: center;
++    gap: 0.25rem;
++    font-size: 11px;
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(5 150 105 / var(--nexo-text-opacity, 1));
++  }
++
++  .profile-page-panel-32 {
++    display: flex;
++    align-items: center;
++    justify-content: space-between;
++    gap: 0.5rem;
++    border-top-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(243 243 243 / var(--nexo-border-opacity, 1));
++    padding-top: 0.5rem;
++  }
++
++  .profile-page-button-19 {
++    display: flex;
++    cursor: pointer;
++    align-items: center;
++    gap: 0.375rem;
++    border-radius: 0.5rem;
++    border-width: 1px;
++    padding-left: 0.75rem;
++    padding-right: 0.75rem;
++    padding-top: 0.375rem;
++    padding-bottom: 0.375rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 600;
++    transition-property: color, background-color, border-color, text-decoration-color, fill, stroke;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 150ms;
++  }
++
++  .profile-page-button-20 {
++    --nexo-border-opacity: 1;
++    border-color: rgb(191 219 254 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(239 246 255 / var(--nexo-bg-opacity, 1));
++    --nexo-text-opacity: 1;
++    color: rgb(37 99 235 / var(--nexo-text-opacity, 1));
++  }
++
++  .profile-page-button-20:hover {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(219 234 254 / var(--nexo-bg-opacity, 1));
++  }
++
++  .profile-page-button-21 {
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(250 250 250 / var(--nexo-bg-opacity, 1));
++    --nexo-text-opacity: 1;
++    color: rgb(82 82 82 / var(--nexo-text-opacity, 1));
++  }
++
++  .profile-page-button-21:hover {
++    --nexo-text-opacity: 1;
++    color: rgb(217 119 6 / var(--nexo-text-opacity, 1));
++  }
++
++  .profile-page-link-4 {
++    flex-shrink: 0;
++  }
++
++  .profile-page-button-22 {
++    font-weight: 600;
++  }
++
++  .profile-page-card-3 {
++    border-radius: 0.75rem;
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(250 250 250 / var(--nexo-bg-opacity, 1));
++    padding: 2rem;
++    text-align: center;
++  }
++
++  .profile-page-users-3 {
++    margin-left: auto;
++    margin-right: auto;
++    margin-bottom: 0.75rem;
++    height: 2.5rem;
++    width: 2.5rem;
++    --nexo-text-opacity: 1;
++    color: rgb(59 130 246 / var(--nexo-text-opacity, 1));
++  }
++
++  .profile-page-description-7 {
++    margin-bottom: 0.25rem;
++    font-size: 1rem;
++    line-height: 1.5rem;
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++  }
++
++  .profile-page-description-8 {
++    margin-left: auto;
++    margin-right: auto;
++    margin-bottom: 1.25rem;
++    max-width: 24rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    --nexo-text-opacity: 1;
++    color: rgb(115 115 115 / var(--nexo-text-opacity, 1));
++  }
++}
++
++@layer pages {
++  .profile-page-dynamic-1 {
++    width: var(--profile-page-width);
++  }
++}
++
++@layer pages {
++  .profile-banner-color {
++    background: var(--profile-banner-color);
++  }
++
++  .profile-banner-image {
++    background-image: var(--profile-banner-image);
++    background-size: cover;
++    background-position: 50% 50%;
++  }
++}
+diff --git a/frontend/src/pages/ProfilePage/ProfilePage.jsx b/frontend/src/pages/ProfilePage/ProfilePage.jsx
+new file mode 100644
+index 0000000000000000000000000000000000000000..be73ef229b3e6de95b0c44d3da0d17217ac2a85a
+--- /dev/null
++++ b/frontend/src/pages/ProfilePage/ProfilePage.jsx
+@@ -0,0 +1,713 @@
++import './ProfilePage.css';
++import { useState, useEffect, useRef } from 'react';
++import { PaginaEstado } from '../../components/StatusPage';
++import { useParams, Link, useNavigate } from 'react-router-dom';
++import {
++  LuMapPin as MapPin,
++  LuBookOpen as BookOpen,
++  LuUsers as Users,
++  LuPenLine as Edit3,
++  LuMessageSquare as MessageSquare,
++  LuUserPlus as UserPlus,
++  LuUserCheck as UserCheck,
++  LuClock as Clock,
++  LuCamera as Camera,
++  LuImagePlus as ImagePlus,
++  LuEye as Eye,
++  LuEyeOff as EyeOff,
++  LuCheck as Check,
++} from 'react-icons/lu';
++import { Cartao } from '../../components/Card';
++import { Botao } from '../../components/Button';
++import { Distintivo } from '../../components/Badge';
++import { Avatar } from '../../components/Avatar';
++import { PerfilEditor } from '../../components/ProfileEditor';
++import { PerfilCapa } from '../../components/ProfileCover';
++import { LigacoesRedesSociaisPerfil } from '../../components/ProfileSocialLinks';
++import { obterPerfilLigacoes } from '../../utils/profileSocialLinks';
++import { useAutenticacao } from '../../contexts/AuthContext';
++import { useAvisos } from '../../components/Alerts';
++import { soundEffects } from '../../services/soundEffects';
++import { api } from '../../services/api';
++import { formatarCategoria, formatarCargo } from '../../utils/formatting';
++import { EsqueletoPagina } from '../../components/Skeleton';
++
++export const PerfilPagina = () => {
++  const { username: nomeUtilizador } = useParams();
++  const { user: atualUtilizador, atualizarUtilizador } = useAutenticacao();
++  const { toast: aviso } = useAvisos();
++  const navigate = useNavigate();
++  const isMe =
++    !nomeUtilizador || nomeUtilizador === 'me' || nomeUtilizador === atualUtilizador?.username;
++  const [perfilUtilizador, definirPerfilUtilizador] = useState(null);
++  const [carregamento, definirCarregamento] = useState(!isMe);
++  const [notFound, definirNotFound] = useState(false);
++  const [socialEstado, definirSocialEstado] = useState({
++    isFollowing: false,
++    friendshipStatus: 'NONE',
++    isRequester: false,
++    followersCount: 0,
++    followingCount: 0,
++    friendsCount: 0,
++  });
++  const [ativoSeparador, definirAtivoSeparador] = useState('courses');
++  const [cursoFiltrar, definirCursoFiltrar] = useState('all');
++  const [meusCursos, definirMeusCursos] = useState([]);
++  const [isEditarAbrir, definirIsEditarAbrir] = useState(false);
++  const [editarSeccao, definirEditarSeccao] = useState('details');
++  const visibilidadeRequests = useRef(new Set());
++  const [carregarErro, definirCarregarErro] = useState('');
++  const [revision, definirRevision] = useState(0);
++  const alternarOcultarCurso = async (cursoId, cursoTitulo = 'Curso') => {
++    if (visibilidadeRequests.current.has(cursoId)) return;
++    visibilidadeRequests.current.add(cursoId);
++    try {
++      const { data: dados } = await api.post(
++        '/cursos/' + encodeURIComponent(cursoId) + '/alternar-visibilidade',
++      );
++
++      definirMeusCursos((cursos) =>
++        cursos.map((inscricao) =>
++          (inscricao.course?.id || inscricao.idCurso) === cursoId
++            ? {
++                ...inscricao,
++                estaOculto: dados.estaOculto,
++              }
++            : inscricao,
++        ),
++      );
++      aviso({
++        title: dados.estaOculto ? 'Curso ocultado no perfil' : 'Curso visível no perfil',
++        message: dados.estaOculto
++          ? '"' + cursoTitulo + '" deixou de aparecer no seu perfil público.'
++          : '"' + cursoTitulo + '" está visível no seu perfil público.',
++        type: 'success',
++      });
++    } catch (erro) {
++      aviso({
++        title: 'Não foi possível alterar a visibilidade',
++        message: erro.message,
++        type: 'error',
++      });
++    } finally {
++      visibilidadeRequests.current.delete(cursoId);
++    }
++  };
++
++  useEffect(() => {
++    let ativo = true;
++
++    definirCarregamento(true);
++    definirCarregarErro('');
++    definirNotFound(false);
++    definirMeusCursos([]);
++
++    const carregarPerfil = async () => {
++      try {
++        const person = isMe
++          ? atualUtilizador
++          : (await api.get('/autenticacao/user/' + encodeURIComponent(nomeUtilizador))).data;
++        if (!ativo) return;
++        definirPerfilUtilizador(person);
++
++        const cursos = isMe ? (await api.get('/cursos/minha-aprendizagem')).data : person?.courses;
++        if (!ativo) return;
++        definirMeusCursos(cursos || []);
++        if (person?.id) {
++          const { data: dados } = await api.get('/social/estado/' + encodeURIComponent(person.id));
++          if (ativo) definirSocialEstado(dados);
++        }
++      } catch (erro) {
++        if (!ativo) return;
++        if (erro.status === 404) definirNotFound(true);
++        else definirCarregarErro(erro.message || 'Não foi possível carregar o perfil.');
++      } finally {
++        if (ativo) definirCarregamento(false);
++      }
++    };
++
++    carregarPerfil();
++
++    return () => {
++      ativo = false;
++    };
++  }, [nomeUtilizador, atualUtilizador, isMe, revision]);
++
++  const abrirEditarJanela = (seccao = 'details') => {
++    definirEditarSeccao(typeof seccao === 'string' ? seccao : 'details');
++    definirIsEditarAbrir(true);
++  };
++
++  const tratarGuardarPerfil = async (values) => {
++    const resultado = await api
++      .put('/autenticacao/perfil', values)
++      .then(({ data: dados }) => dados);
++    if (resultado?.user) definirPerfilUtilizador(resultado.user);
++    await atualizarUtilizador();
++    definirIsEditarAbrir(false);
++    aviso({
++      title: 'Perfil atualizado',
++      message: 'As suas alterações foram guardadas.',
++      type: 'success',
++    });
++  };
++
++  const tratarAlternarFollow = async () => {
++    if (!perfilUtilizador) return;
++    soundEffects.play('click');
++    try {
++      if (socialEstado.isFollowing) {
++        await api
++          .post(`/social/deixar-seguir/${perfilUtilizador.id}`)
++          .then(({ data: dados }) => dados);
++        definirSocialEstado((p) => ({
++          ...p,
++          isFollowing: false,
++          followersCount: Math.max(0, p.followersCount - 1),
++        }));
++      } else {
++        await api.post(`/social/seguir/${perfilUtilizador.id}`).then(({ data: dados }) => dados);
++        definirSocialEstado((p) => ({
++          ...p,
++          isFollowing: true,
++          followersCount: p.followersCount + 1,
++        }));
++      }
++    } catch {
++      aviso({
++        title: 'Erro',
++        type: 'error',
++      });
++    }
++  };
++
++  const tratarAmigoAcao = async () => {
++    if (!perfilUtilizador) return;
++    soundEffects.play('click');
++    try {
++      if (socialEstado.friendshipStatus === 'NONE') {
++        await api
++          .post(`/social/amigos/pedir/${perfilUtilizador.id}`)
++          .then(({ data: dados }) => dados);
++        definirSocialEstado((p) => ({
++          ...p,
++          friendshipStatus: 'PENDING',
++          isRequester: true,
++        }));
++        aviso({
++          title: 'Pedido Enviado',
++          type: 'success',
++        });
++      } else if (socialEstado.friendshipStatus === 'ACCEPTED') {
++        await api
++          .delete(`/social/amigos/remover/${perfilUtilizador.id}`)
++          .then(({ data: dados }) => dados);
++        definirSocialEstado((p) => ({
++          ...p,
++          friendshipStatus: 'NONE',
++          friendsCount: Math.max(0, p.friendsCount - 1),
++        }));
++      }
++    } catch {
++      aviso({
++        title: 'Erro',
++        type: 'error',
++      });
++    }
++  };
++
++  if (carregamento) {
++    return <EsqueletoPagina variant="profile" label="A carregar perfil" />;
++  }
++
++  if (carregarErro)
++    return (
++      <PaginaEstado
++        title="Não foi possível carregar o perfil"
++        message={carregarErro}
++        onRetry={() => definirRevision((valor) => valor + 1)}
++      />
++    );
++  if (notFound || (!isMe && !perfilUtilizador)) {
++    return (
++      <div className="profile-page-panel-2">
++        <Users className="profile-page-users" />
++        <h2 className="profile-page-heading">Utilizador não encontrado</h2>
++        <p className="profile-page-description">
++          O perfil solicitado não existe ou pode ter sido alterado.
++        </p>
++        <Botao
++          onClick={() => navigate(-1)}
++          variant="secondary"
++        >
++          Voltar
++        </Botao>
++      </div>
++    );
++  }
++
++  const u = isMe ? atualUtilizador : perfilUtilizador;
++  const socialLigacoes = obterPerfilLigacoes(u?.profile);
++
++  return (
++    <div className="profile-page-panel-3">
++      <div className="profile-page-panel-4">
++        <PerfilCapa
++          value={u?.profile?.urlCapa}
++          className="profile-page-panel-5"
++        >
++          {isMe && (
++            <div className="profile-page-panel-8">
++              <button
++                type="button"
++                onClick={() => abrirEditarJanela('appearance')}
++                aria-label="Alterar capa do perfil"
++                className="profile-page-button"
++              >
++                <ImagePlus className="profile-page-image-plus" />
++                <span className="profile-page-label">Alterar Banner</span>
++              </button>
++            </div>
++          )}
++        </PerfilCapa>
++
++        <div className="profile-page-panel-9">
++          <div className="profile-page-panel-10">
++            <div className="profile-page-panel-11 ui-group">
++              <Avatar
++                src={u?.urlAvatar}
++                name={u?.name}
++                size="xl"
++                role={u?.role}
++                className="profile-page-avatar"
++              />
++              <span className="profile-page-label-2" />
++              {isMe && (
++                <button
++                  onClick={() => abrirEditarJanela('appearance')}
++                  className="profile-page-button-2"
++                  aria-label="Alterar foto de perfil"
++                >
++                  <Camera className="profile-page-camera" />
++                </button>
++              )}
++            </div>
++
++            <div className="profile-page-panel-12">
++              {isMe ? (
++                <Botao
++                  onClick={abrirEditarJanela}
++                  variant="secondary"
++                  size="md"
++                  leftIcon={<Edit3 className="profile-page-edit3" />}
++                  className="profile-page-button-3"
++                >
++                  Editar Perfil
++                </Botao>
++              ) : (
++                <>
++                  <Botao
++                    onClick={tratarAlternarFollow}
++                    variant={socialEstado.isFollowing ? 'secondary' : 'primary'}
++                    size="md"
++                    className="profile-page-button-4"
++                  >
++                    {socialEstado.isFollowing ? 'A Seguir' : '+ Seguir'}
++                  </Botao>
++                  <Botao
++                    onClick={tratarAmigoAcao}
++                    variant="secondary"
++                    size="md"
++                    leftIcon={
++                      socialEstado.friendshipStatus === 'ACCEPTED' ? (
++                        <UserCheck className="profile-page-user-check" />
++                      ) : socialEstado.friendshipStatus === 'PENDING' ? (
++                        <Clock className="profile-page-clock" />
++                      ) : (
++                        <UserPlus className="profile-page-edit3" />
++                      )
++                    }
++                    className="profile-page-button-4"
++                  >
++                    {socialEstado.friendshipStatus === 'ACCEPTED'
++                      ? 'Amigos'
++                      : socialEstado.friendshipStatus === 'PENDING'
++                        ? 'Pendente'
++                        : 'Adicionar'}
++                  </Botao>
++                  <Botao
++                    onClick={() =>
++                      navigate(`/mensagens?idUtilizador=${u.id}`, {
++                        state: {
++                          peer: u,
++                        },
++                      })
++                    }
++                    variant="secondary"
++                    size="md"
++                    leftIcon={<MessageSquare className="profile-page-edit3" />}
++                    className="profile-page-button-4"
++                  >
++                    Mensagem
++                  </Botao>
++                </>
++              )}
++            </div>
++          </div>
++
++          <div className="profile-page-panel-13">
++            <h1 className="profile-page-title">{u?.name}</h1>
++            <span className="profile-page-label-3">@{u?.username}</span>
++            <Distintivo
++              variant="brand"
++              size="sm"
++            >
++              {formatarCargo(u?.role)}
++            </Distintivo>
++          </div>
++
++          {u?.profile?.headline && (
++            <p className="profile-page-description-2">{u.profile.headline}</p>
++          )}
++
++          {u?.bio && (isMe || u?.profile?.mostrarBiografia !== false) && (
++            <p className="profile-page-description-3">{u.bio}</p>
++          )}
++
++          {u?.location && (isMe || ![false, 0].includes(u?.profile?.mostrarLocalizacao)) && (
++            <div className="profile-page-panel-14">
++              <span className="profile-page-label-4">
++                <MapPin className="profile-page-map-pin" />
++                {u.location}
++              </span>
++            </div>
++          )}
++          {socialLigacoes.length > 0 &&
++            (isMe || ![false, 0].includes(u?.profile?.mostrarRedesSociais)) && (
++              <LigacoesRedesSociaisPerfil profile={u?.profile} />
++            )}
++          <div className="profile-page-panel-15">
++            <button
++              onClick={() => definirAtivoSeparador('friends')}
++              className="profile-page-button-5"
++            >
++              <Users className="profile-page-users-2" />
++              <span className="profile-page-label-5">{socialEstado.friendsCount || 0}</span> Amigos
++            </button>
++            <button
++              onClick={() => definirAtivoSeparador('friends')}
++              className="profile-page-button-6"
++            >
++              <span className="profile-page-label-5">{socialEstado.followersCount || 0}</span>{' '}
++              Seguidores
++            </button>
++            <button
++              onClick={() => definirAtivoSeparador('friends')}
++              className="profile-page-button-6"
++            >
++              <span className="profile-page-label-5">{socialEstado.followingCount || 0}</span> A
++              Seguir
++            </button>
++          </div>
++        </div>
++      </div>
++
++      <div className="profile-page-panel-16 no-scrollbar">
++        {[
++          {
++            id: 'courses',
++            icon: BookOpen,
++            label: 'Cursos',
++          },
++          {
++            id: 'friends',
++            icon: Users,
++            label: 'Social',
++          },
++        ].map((separador) => (
++          <button
++            key={separador.id}
++            onClick={() => {
++              soundEffects.play('click');
++              definirAtivoSeparador(separador.id);
++            }}
++            className={`profile-page-button-7 ${ativoSeparador === separador.id ? 'profile-page-button-8' : 'profile-page-button-9'}`}
++          >
++            <separador.icon className="profile-page-edit3" />
++            {separador.label}
++          </button>
++        ))}
++      </div>
++
++      {ativoSeparador === 'courses' &&
++        (() => {
++          const isCursoOculto = (evento) => {
++            return Boolean(evento.estaOculto);
++          };
++
++          const totalCursos = !isMe && u?.profile?.mostrarCursos === false ? 0 : meusCursos.length;
++          const ocultoCursosListar = meusCursos.filter(isCursoOculto);
++          const visibleCursosListar = meusCursos.filter((evento) => !isCursoOculto(evento));
++          const ocultoContar = ocultoCursosListar.length;
++          const visibleContar = visibleCursosListar.length;
++          let displayCursos = meusCursos;
++          if (!isMe) {
++            displayCursos = u?.profile?.mostrarCursos === false ? [] : visibleCursosListar;
++          } else if (cursoFiltrar === 'visible') {
++            displayCursos = visibleCursosListar;
++          } else if (cursoFiltrar === 'hidden') {
++            displayCursos = ocultoCursosListar;
++          }
++
++          return (
++            <div className="profile-page-panel-17">
++              <div className="profile-page-panel-18">
++                <div>
++                  <h3 className="profile-page-subheading">
++                    Cursos Inscritos ({isMe ? totalCursos : displayCursos.length})
++                  </h3>
++                  {isMe && (
++                    <p className="profile-page-description-4">
++                      Gira a visibilidade das suas formações para terceiros no seu perfil público.
++                    </p>
++                  )}
++                </div>
++
++                {isMe && totalCursos > 0 && (
++                  <div className="profile-page-panel-19">
++                    <button
++                      onClick={() => definirCursoFiltrar('all')}
++                      className={`profile-page-button-10 ${cursoFiltrar === 'all' ? 'profile-page-button-11' : 'profile-page-button-12'}`}
++                    >
++                      Todos ({totalCursos})
++                    </button>
++                    <button
++                      onClick={() => definirCursoFiltrar('visible')}
++                      className={`profile-page-button-10 ${cursoFiltrar === 'visible' ? 'profile-page-button-11' : 'profile-page-button-12'}`}
++                    >
++                      Visíveis ({visibleContar})
++                    </button>
++                    <button
++                      onClick={() => definirCursoFiltrar('hidden')}
++                      className={`profile-page-button-14 ${cursoFiltrar === 'hidden' ? 'profile-page-button-16' : 'profile-page-button-12'}`}
++                    >
++                      <EyeOff className="profile-page-image-plus" />
++                      <span>Ocultados para Outros ({ocultoContar})</span>
++                    </button>
++                  </div>
++                )}
++              </div>
++
++              {isMe && cursoFiltrar === 'hidden' && ocultoContar > 0 && (
++                <div className="profile-page-panel-20">
++                  <EyeOff className="profile-page-eye-off" />
++                  <span>
++                    Estes cursos estão ocultados para outros utilizadores que visitem o seu perfil
++                    público. Apenas você consegue visualizá-los aqui.
++                  </span>
++                </div>
++              )}
++
++              {displayCursos.length === 0 ? (
++                <Cartao className="profile-page-card">
++                  {cursoFiltrar === 'hidden' ? (
++                    <>
++                      <Eye className="profile-page-eye" />
++                      <p className="profile-page-description-5">Não tem cursos ocultados</p>
++                      <p className="profile-page-description-6">
++                        Todos os seus cursos inscritos estão visíveis publicamente no seu perfil.
++                      </p>
++                      <button
++                        onClick={() => definirCursoFiltrar('all')}
++                        className="profile-page-button-17"
++                      >
++                        Ver Todos os Cursos
++                      </button>
++                    </>
++                  ) : (
++                    <>
++                      <BookOpen className="profile-page-eye" />
++                      <p className="profile-page-description-5">
++                        {isMe
++                          ? 'Ainda não está inscrito em nenhum curso.'
++                          : 'Nenhum curso visível no momento.'}
++                      </p>
++                      {isMe && (
++                        <Link to="/explorar">
++                          <Botao
++                            as="span"
++                            variant="primary"
++                            size="sm"
++                            className="profile-page-button-18"
++                          >
++                            Explorar Catálogo
++                          </Botao>
++                        </Link>
++                      )}
++                    </>
++                  )}
++                </Cartao>
++              ) : (
++                <div className="profile-page-panel-21">
++                  {displayCursos.map((evento) => {
++                    const cursoId = evento.course?.id || evento.idCurso;
++                    const isOculto = isCursoOculto(evento);
++                    const isFinished = (evento.percentagemProgresso || 0) >= 100;
++
++                    return (
++                      <Cartao
++                        key={evento.id || cursoId}
++                        hover
++                        className="profile-page-card-2"
++                      >
++                        <div className="profile-page-panel-22">
++                          <div className="profile-page-panel-23">
++                            <img
++                              src={evento.course?.urlMiniatura || '/images/curso-sem-capa.svg'}
++                              alt={evento.course?.title}
++                              className="profile-page-image-2"
++                            />
++                            {isMe && isOculto && (
++                              <div
++                                className="profile-page-panel-24"
++                                title="Ocultado para terceiros"
++                              >
++                                <EyeOff className="profile-page-eye-off-2" />
++                              </div>
++                            )}
++                          </div>
++
++                          <div className="profile-page-panel-25">
++                            <div className="profile-page-panel-26">
++                              {isMe &&
++                                (isOculto ? (
++                                  <span className="profile-page-label-6">
++                                    <EyeOff className="profile-page-eye-off-2" /> Ocultado para
++                                    terceiros
++                                  </span>
++                                ) : (
++                                  <span className="profile-page-label-7">
++                                    <Eye className="profile-page-eye-off-2" /> Visível no perfil
++                                  </span>
++                                ))}
++                              {evento.course?.category && (
++                                <span className="profile-page-label-8">
++                                  {formatarCategoria(evento.course.category)}
++                                </span>
++                              )}
++                            </div>
++
++                            <h4 className="profile-page-caption">{evento.course?.title}</h4>
++
++                            <div className="profile-page-panel-27">
++                              <div
++                                className={[
++                                  `profile-page-panel-28 ${isFinished ? 'profile-page-panel-29' : 'profile-page-panel-30'}`,
++                                  'profile-page-dynamic-1',
++                                ]
++                                  .filter(Boolean)
++                                  .join(' ')}
++                                style={{
++                                  '--profile-page-width': `${Math.round(evento.percentagemProgresso || 0)}%`,
++                                }}
++                              />
++                            </div>
++
++                            <div className="profile-page-panel-31">
++                              <span>{Math.round(evento.percentagemProgresso || 0)}% concluído</span>
++                              {isFinished && (
++                                <span className="profile-page-label-9">
++                                  <Check className="profile-page-eye-off-2" /> Concluído
++                                </span>
++                              )}
++                            </div>
++                          </div>
++                        </div>
++
++                        <div className="profile-page-panel-32">
++                          {isMe ? (
++                            <button
++                              onClick={(ev) => {
++                                ev.preventDefault();
++                                ev.stopPropagation();
++                                alternarOcultarCurso(cursoId, evento.course?.title);
++                              }}
++                              className={`profile-page-button-19 ${isOculto ? 'profile-page-button-20' : 'profile-page-button-21'}`}
++                              title={
++                                isOculto
++                                  ? 'Tornar este curso visível no seu perfil público'
++                                  : 'Ocultar este curso para outros utilizadores'
++                              }
++                            >
++                              {isOculto ? (
++                                <>
++                                  <Eye className="profile-page-image-plus" />
++                                  <span>Tornar Visível</span>
++                                </>
++                              ) : (
++                                <>
++                                  <EyeOff className="profile-page-image-plus" />
++                                  <span>Ocultar de Outros</span>
++                                </>
++                              )}
++                            </button>
++                          ) : (
++                            <span />
++                          )}
++
++                          <Link
++                            to={`/aprender/${cursoId}`}
++                            className="profile-page-link-4"
++                          >
++                            <Botao
++                              as="span"
++                              variant="primary"
++                              size="sm"
++                              className="profile-page-button-22"
++                            >
++                              Aceder
++                            </Botao>
++                          </Link>
++                        </div>
++                      </Cartao>
++                    );
++                  })}
++                </div>
++              )}
++            </div>
++          );
++        })()}
++
++      {ativoSeparador === 'friends' && (
++        <Cartao className="profile-page-card-3">
++          <Users className="profile-page-users-3" />
++          <p className="profile-page-description-7">Hub de Mensagens & Amigos</p>
++          <p className="profile-page-description-8">
++            Gere amizades, seguidores e conversas diretas no hub de mensagens.
++          </p>
++          <Link to="/mensagens">
++            <Botao
++              as="span"
++              variant="primary"
++              size="md"
++              leftIcon={<MessageSquare className="profile-page-edit3" />}
++            >
++              Abrir Mensagens
++            </Botao>
++          </Link>
++        </Cartao>
++      )}
++
++      {isEditarAbrir && (
++        <PerfilEditor
++          initialTab={editarSeccao}
++          user={atualUtilizador}
++          onClose={() => definirIsEditarAbrir(false)}
++          onSave={tratarGuardarPerfil}
++        />
++      )}
++    </div>
++  );
++};
++
++export default PerfilPagina;
+diff --git a/frontend/src/pages/ProfilePage/index.js b/frontend/src/pages/ProfilePage/index.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..43e9a40fc5537e5c63323f32b5372dd6e365dce6
+--- /dev/null
++++ b/frontend/src/pages/ProfilePage/index.js
+@@ -0,0 +1,3 @@
++export { default } from './ProfilePage.jsx';
++
++export * from './ProfilePage.jsx';
+diff --git a/frontend/src/pages/SettingsPage/SettingsPage.css b/frontend/src/pages/SettingsPage/SettingsPage.css
+new file mode 100644
+index 0000000000000000000000000000000000000000..74b8b266576bacae1f427e1930d17a8caee6ffd0
+--- /dev/null
++++ b/frontend/src/pages/SettingsPage/SettingsPage.css
+@@ -0,0 +1,563 @@
++@layer pages {
++  .settings-page-panel {
++    margin-left: auto;
++    margin-right: auto;
++    display: flex;
++    max-width: 56rem;
++    animation: fadeIn 0.15s ease-out forwards;
++    flex-direction: column;
++    gap: 2rem;
++    padding-bottom: 4rem;
++  }
++
++  .settings-page-panel-2 {
++    border-bottom-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    padding-bottom: 1rem;
++  }
++
++  .settings-page-panel-3 {
++    margin-bottom: 0.5rem;
++    display: flex;
++    align-items: center;
++    gap: 0.5rem;
++  }
++
++  .settings-page-title {
++    font-size: 1.875rem;
++    line-height: 2.25rem;
++    font-weight: 650;
++    letter-spacing: -0.025em;
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++  }
++
++  @media (min-width: 640px) {
++    .settings-page-title {
++      font-size: 2.25rem;
++      line-height: 2.5rem;
++    }
++  }
++
++  .settings-page-description {
++    margin-top: 0.25rem;
++    font-size: 1rem;
++    line-height: 1.5rem;
++    --nexo-text-opacity: 1;
++    color: rgb(82 82 82 / var(--nexo-text-opacity, 1));
++  }
++
++  .settings-page-subheading {
++    margin-bottom: 0.25rem;
++    font-size: 1.125rem;
++    line-height: 1.75rem;
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++  }
++
++  .settings-page-check {
++    height: 1.25rem;
++    width: 1.25rem;
++    --nexo-text-opacity: 1;
++    color: rgb(37 99 235 / var(--nexo-text-opacity, 1));
++  }
++
++  .settings-page-description-4 {
++    font-size: 0.75rem;
++    line-height: 1rem;
++    --nexo-text-opacity: 1;
++    color: rgb(115 115 115 / var(--nexo-text-opacity, 1));
++  }
++
++  .settings-page-card-2 {
++    display: flex;
++    flex-direction: column;
++    gap: 1.5rem;
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(255 255 255 / var(--nexo-bg-opacity, 1));
++    padding: 1.25rem;
++    --nexo-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
++    --nexo-shadow-colored: 0 1px 2px var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++  }
++
++  @media (min-width: 640px) {
++    .settings-page-card-2 {
++      padding: 2rem;
++    }
++  }
++
++  .settings-page-panel-6 {
++    border-bottom-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(243 243 243 / var(--nexo-border-opacity, 1));
++    padding-bottom: 1rem;
++  }
++
++  .settings-page-subheading-2 {
++    display: flex;
++    align-items: center;
++    gap: 0.5rem;
++    font-size: 1.125rem;
++    line-height: 1.75rem;
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++  }
++
++  .settings-page-description-5 {
++    margin-top: 0.125rem;
++    font-size: 0.875rem;
++    line-height: 1.25rem;
++    --nexo-text-opacity: 1;
++    color: rgb(115 115 115 / var(--nexo-text-opacity, 1));
++  }
++
++  .settings-page-panel-7 {
++    display: flex;
++    flex-direction: column;
++    gap: 1.5rem;
++  }
++
++  .settings-page-panel-8 {
++    display: flex;
++    flex-direction: column;
++    justify-content: space-between;
++    gap: 0.75rem;
++  }
++
++  @media (min-width: 640px) {
++    .settings-page-panel-8 {
++      flex-direction: row;
++      align-items: center;
++    }
++  }
++
++  .settings-page-panel-9 {
++    max-width: 32rem;
++    padding-right: 1rem;
++  }
++
++  .settings-page-field-label {
++    display: block;
++    font-size: 0.875rem;
++    line-height: 1.25rem;
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++  }
++
++  .settings-page-description-6 {
++    margin-top: 0.125rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    --nexo-text-opacity: 1;
++    color: rgb(115 115 115 / var(--nexo-text-opacity, 1));
++  }
++
++  .settings-page-panel-10 {
++    position: relative;
++    width: 100%;
++    flex-shrink: 0;
++  }
++
++  @media (min-width: 640px) {
++    .settings-page-panel-10 {
++      width: 18rem;
++    }
++  }
++
++  .settings-page-select {
++    width: 100%;
++    cursor: pointer;
++    appearance: none;
++    border-radius: 0.75rem;
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(212 212 212 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(250 250 250 / var(--nexo-bg-opacity, 1));
++    padding-left: 0.875rem;
++    padding-top: 0.625rem;
++    padding-bottom: 0.625rem;
++    padding-right: 2.25rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++    --nexo-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
++    --nexo-shadow-colored: 0 1px 2px var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++    transition-property: all;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 150ms;
++  }
++
++  .settings-page-select:focus {
++    --nexo-border-opacity: 1;
++    border-color: rgb(59 130 246 / var(--nexo-border-opacity, 1));
++    outline: 2px solid transparent;
++    outline-offset: 2px;
++    --nexo-ring-offset-shadow: var(--nexo-ring-inset) 0 0 0 var(--nexo-ring-offset-width)
++      var(--nexo-ring-offset-color);
++    --nexo-ring-shadow: var(--nexo-ring-inset) 0 0 0 calc(2px + var(--nexo-ring-offset-width))
++      var(--nexo-ring-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow), var(--nexo-ring-shadow), var(--nexo-shadow, 0 0 #0000);
++    --nexo-ring-color: rgb(59 130 246 / 0.3);
++  }
++
++  .settings-page-option {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(255 255 255 / var(--nexo-bg-opacity, 1));
++    padding-top: 0.25rem;
++    padding-bottom: 0.25rem;
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++  }
++
++  .settings-page-panel-11 {
++    display: flex;
++    align-items: flex-start;
++    justify-content: space-between;
++    gap: 1rem;
++    border-top-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(243 243 243 / var(--nexo-border-opacity, 1));
++    padding-top: 1rem;
++  }
++
++  .settings-page-panel-12 {
++    padding-right: 1rem;
++  }
++
++  .settings-page-field-label-2 {
++    display: block;
++    cursor: pointer;
++    font-size: 0.875rem;
++    line-height: 1.25rem;
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++  }
++
++  .settings-page-field {
++    margin-top: 0.25rem;
++    height: 1.25rem;
++    width: 1.25rem;
++    flex-shrink: 0;
++    cursor: pointer;
++    border-radius: 0.25rem;
++    accent-color: #2563eb;
++  }
++
++  .settings-page-panel-13 {
++    display: flex;
++    flex-direction: column;
++    justify-content: space-between;
++    gap: 0.75rem;
++    border-top-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(243 243 243 / var(--nexo-border-opacity, 1));
++    padding-top: 1rem;
++  }
++
++  @media (min-width: 640px) {
++    .settings-page-panel-13 {
++      flex-direction: row;
++      align-items: center;
++    }
++  }
++
++  .settings-page-button-4 {
++    margin-top: 0.5rem;
++    align-self: stretch;
++    font-weight: 600;
++    --nexo-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
++    --nexo-shadow-colored:
++      0 4px 6px -1px var(--nexo-shadow-color), 0 2px 4px -2px var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++    --nexo-shadow-color: rgb(59 130 246 / 0.2);
++    --nexo-shadow: var(--nexo-shadow-colored);
++  }
++
++  @media (min-width: 640px) {
++    .settings-page-button-4 {
++      align-self: flex-end;
++    }
++  }
++
++  .settings-page-panel-14 {
++    display: flex;
++    flex-direction: column;
++    justify-content: space-between;
++    gap: 0.5rem;
++    border-bottom-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(243 243 243 / var(--nexo-border-opacity, 1));
++    padding-bottom: 1rem;
++  }
++
++  @media (min-width: 640px) {
++    .settings-page-panel-14 {
++      flex-direction: row;
++      align-items: center;
++    }
++  }
++
++  .settings-page-link {
++    flex-shrink: 0;
++  }
++
++  .settings-page-eye {
++    height: 1rem;
++    width: 1rem;
++  }
++
++  .settings-page-button-5 {
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 600;
++  }
++
++  .settings-page-panel-15 {
++    display: flex;
++    flex-direction: column;
++    gap: 1rem;
++  }
++
++  .settings-page-panel-15 > :not([hidden]) ~ :not([hidden]) {
++    --nexo-divide-y-reverse: 0;
++    border-top-width: calc(1px * calc(1 - var(--nexo-divide-y-reverse)));
++    border-bottom-width: calc(1px * var(--nexo-divide-y-reverse));
++    --nexo-divide-opacity: 1;
++    border-color: rgb(243 243 243 / var(--nexo-divide-opacity, 1));
++  }
++
++  .settings-page-panel-16 {
++    display: flex;
++    align-items: center;
++    justify-content: space-between;
++    padding-top: 0.5rem;
++  }
++
++  .settings-page-description-7 {
++    display: flex;
++    align-items: center;
++    gap: 0.375rem;
++    font-size: 0.875rem;
++    line-height: 1.25rem;
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++  }
++
++  .settings-page-globe {
++    height: 1rem;
++    width: 1rem;
++    --nexo-text-opacity: 1;
++    color: rgb(59 130 246 / var(--nexo-text-opacity, 1));
++  }
++
++  .settings-page-field-2 {
++    height: 1.25rem;
++    width: 1.25rem;
++    flex-shrink: 0;
++    cursor: pointer;
++    border-radius: 0.25rem;
++    accent-color: #2563eb;
++  }
++
++  .settings-page-panel-17 {
++    display: flex;
++    align-items: center;
++    justify-content: space-between;
++    padding-top: 1rem;
++  }
++
++  .settings-page-description-8 {
++    font-size: 0.875rem;
++    line-height: 1.25rem;
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++  }
++
++  .settings-page-subheading-3 {
++    margin-bottom: 0.25rem;
++    display: flex;
++    align-items: center;
++    gap: 0.5rem;
++    font-size: 1.125rem;
++    line-height: 1.75rem;
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++  }
++
++  .settings-page-bell {
++    height: 1.25rem;
++    width: 1.25rem;
++    --nexo-text-opacity: 1;
++    color: rgb(59 130 246 / var(--nexo-text-opacity, 1));
++  }
++
++  .settings-page-description-9 {
++    font-size: 0.875rem;
++    line-height: 1.25rem;
++    --nexo-text-opacity: 1;
++    color: rgb(115 115 115 / var(--nexo-text-opacity, 1));
++  }
++
++  .settings-page-field-3 {
++    height: 1.25rem;
++    width: 1.25rem;
++    cursor: pointer;
++    border-radius: 0.25rem;
++    accent-color: #2563eb;
++  }
++
++  .settings-page-panel-18 {
++    display: flex;
++    flex-direction: column;
++    justify-content: space-between;
++    gap: 0.75rem;
++    padding-top: 0.5rem;
++  }
++
++  @media (min-width: 640px) {
++    .settings-page-panel-18 {
++      flex-direction: row;
++      align-items: center;
++    }
++  }
++
++  .settings-page-panel-19 {
++    display: flex;
++    align-items: flex-start;
++    gap: 0.75rem;
++  }
++
++  .settings-page-panel-20 {
++    display: flex;
++    height: 2.5rem;
++    width: 2.5rem;
++    flex-shrink: 0;
++    align-items: center;
++    justify-content: center;
++    border-radius: 0.75rem;
++    border-width: 1px;
++    border-color: rgb(199 210 254 / 0.5);
++    --nexo-bg-opacity: 1;
++    background-color: rgb(238 242 255 / var(--nexo-bg-opacity, 1));
++    --nexo-text-opacity: 1;
++    color: rgb(79 70 229 / var(--nexo-text-opacity, 1));
++  }
++
++  .settings-page-sparkles {
++    height: 1.25rem;
++    width: 1.25rem;
++  }
++
++  .settings-page-description-10 {
++    margin-top: 0.125rem;
++    max-width: 32rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    --nexo-text-opacity: 1;
++    color: rgb(115 115 115 / var(--nexo-text-opacity, 1));
++  }
++
++  .settings-page-link-2 {
++    flex-shrink: 0;
++    align-self: flex-start;
++  }
++
++  @media (min-width: 640px) {
++    .settings-page-link-2 {
++      align-self: center;
++    }
++  }
++
++  .settings-page-arrow-right {
++    height: 0.875rem;
++    width: 0.875rem;
++  }
++
++  .settings-page-button-6 {
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 500;
++  }
++
++  .settings-page-card-3 {
++    display: flex;
++    flex-direction: column;
++    justify-content: space-between;
++    gap: 1rem;
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(255 255 255 / var(--nexo-bg-opacity, 1));
++    padding: 1.25rem;
++    --nexo-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
++    --nexo-shadow-colored: 0 1px 2px var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++  }
++
++  @media (min-width: 640px) {
++    .settings-page-card-3 {
++      flex-direction: row;
++      align-items: center;
++      padding: 1.75rem;
++    }
++  }
++
++  .settings-page-caption {
++    font-size: 1rem;
++    line-height: 1.5rem;
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++  }
++
++  .settings-page-log-out {
++    height: 1rem;
++    width: 1rem;
++    --nexo-text-opacity: 1;
++    color: rgb(220 38 38 / var(--nexo-text-opacity, 1));
++  }
++
++  .settings-page-button-7 {
++    width: 100%;
++    font-weight: 500;
++    --nexo-text-opacity: 1;
++    color: rgb(220 38 38 / var(--nexo-text-opacity, 1));
++  }
++
++  .settings-page-button-7:hover {
++    --nexo-border-opacity: 1;
++    border-color: rgb(254 202 202 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(254 242 242 / var(--nexo-bg-opacity, 1));
++  }
++
++  @media (min-width: 640px) {
++    .settings-page-button-7 {
++      width: auto;
++    }
++  }
++}
+diff --git a/frontend/src/pages/SettingsPage/SettingsPage.jsx b/frontend/src/pages/SettingsPage/SettingsPage.jsx
+new file mode 100644
+index 0000000000000000000000000000000000000000..691dd5013e4d7768880544f3433027b0ec55406c
+--- /dev/null
++++ b/frontend/src/pages/SettingsPage/SettingsPage.jsx
+@@ -0,0 +1,670 @@
++import './SettingsPage.css';
++import { PagamentoHistorico } from '../../components/PaymentHistory';
++import { useState, useEffect } from 'react';
++import { Link } from 'react-router-dom';
++import {
++  LuLogOut as LogOut,
++  LuSparkles as Sparkles,
++  LuArrowRight as ArrowRight,
++  LuShieldCheck as ShieldCheck,
++  LuEye as Eye,
++  LuGlobe as Globe,
++  LuMessageSquare as MessageSquare,
++  LuBell as Bell,
++} from 'react-icons/lu';
++import { Cartao } from '../../components/Card';
++import { Botao } from '../../components/Button';
++import { Distintivo } from '../../components/Badge';
++import { Seletor } from '../../components/Select';
++import { useAutenticacao } from '../../contexts/AuthContext';
++import { useAvisos } from '../../components/Alerts';
++import { api } from '../../services/api';
++
++export const DefinicoesPagina = () => {
++  const {
++    user: utilizador,
++    terminarSessao: terminarSessao,
++    atualizarUtilizador,
++  } = useAutenticacao();
++  const { toast: aviso } = useAvisos();
++  const [emailNotifs, definirEmailNotifs] = useState(() => {
++    return localStorage.getItem(`nexo_notif_email_${utilizador?.id}`) !== 'false';
++  });
++  const [cursoUpdates, definirCursoUpdates] = useState(() => {
++    return localStorage.getItem(`nexo_notif_course_${utilizador?.id}`) !== 'false';
++  });
++  const [conversaMentions, definirConversaMentions] = useState(() => {
++    return localStorage.getItem(`nexo_notif_mentions_${utilizador?.id}`) !== 'false';
++  });
++
++  const [isPublico, definirIsPublico] = useState(utilizador?.profile?.ePublico !== false);
++  const [mostrarBiografia, definirMostrarBiografia] = useState(
++    utilizador?.profile?.mostrarBiografia !== false,
++  );
++  const [mostrarLocalizacao, definirMostrarLocalizacao] = useState(
++    utilizador?.profile?.mostrarLocalizacao !== false,
++  );
++  const [mostrarRedesSociais, definirMostrarRedesSociais] = useState(
++    utilizador?.profile?.mostrarRedesSociais !== false,
++  );
++  const [mostrarCursos, definirMostrarCursos] = useState(
++    utilizador?.profile?.mostrarCursos !== false,
++  );
++
++  const [mensagemDiretaPermission, definirMensagemDiretaPermission] = useState(() => {
++    return localStorage.getItem(`nexo_dm_permission_${utilizador?.id}`) || 'FRIENDS_ONLY';
++  });
++  const [exigirMensagemRequest, definirExigirMensagemRequest] = useState(() => {
++    return localStorage.getItem(`nexo_msg_request_${utilizador?.id}`) !== 'false';
++  });
++  const [amigosListarVisibilidade, definirAmigosListarVisibilidade] = useState(() => {
++    return localStorage.getItem(`nexo_friends_visibility_${utilizador?.id}`) || 'FRIENDS';
++  });
++  const [onlineEstadoVisibilidade, definirOnlineEstadoVisibilidade] = useState(() => {
++    return localStorage.getItem(`nexo_online_visibility_${utilizador?.id}`) || 'PUBLIC';
++  });
++  const [mostrarLerReceipts, definirMostrarLerReceipts] = useState(() => {
++    return localStorage.getItem(`nexo_read_receipts_${utilizador?.id}`) !== 'false';
++  });
++  const [isSavingPrivacidade, definirIsSavingPrivacidade] = useState(false);
++  const [isSavingMensagens, definirIsSavingMensagens] = useState(false);
++
++  useEffect(() => {
++    if (utilizador?.id) {
++      definirMensagemDiretaPermission(
++        localStorage.getItem(`nexo_dm_permission_${utilizador.id}`) || 'FRIENDS_ONLY',
++      );
++      definirExigirMensagemRequest(
++        localStorage.getItem(`nexo_msg_request_${utilizador.id}`) !== 'false',
++      );
++      definirAmigosListarVisibilidade(
++        localStorage.getItem(`nexo_friends_visibility_${utilizador.id}`) || 'FRIENDS',
++      );
++      definirOnlineEstadoVisibilidade(
++        localStorage.getItem(`nexo_online_visibility_${utilizador.id}`) || 'PUBLIC',
++      );
++      definirMostrarLerReceipts(
++        localStorage.getItem(`nexo_read_receipts_${utilizador.id}`) !== 'false',
++      );
++      definirEmailNotifs(localStorage.getItem(`nexo_notif_email_${utilizador.id}`) !== 'false');
++      definirCursoUpdates(localStorage.getItem(`nexo_notif_course_${utilizador.id}`) !== 'false');
++      definirConversaMentions(
++        localStorage.getItem(`nexo_notif_mentions_${utilizador.id}`) !== 'false',
++      );
++    }
++
++    if (utilizador?.profile) {
++      definirIsPublico(utilizador.profile.ePublico !== false);
++      definirMostrarBiografia(utilizador.profile.mostrarBiografia !== false);
++      definirMostrarLocalizacao(utilizador.profile.mostrarLocalizacao !== false);
++      definirMostrarRedesSociais(utilizador.profile.mostrarRedesSociais !== false);
++      definirMostrarCursos(utilizador.profile.mostrarCursos !== false);
++    }
++  }, [utilizador]);
++
++  const tratarGuardarPrivacidade = async () => {
++    definirIsSavingPrivacidade(true);
++    try {
++      await api
++        .put('/autenticacao/perfil', {
++          ePublico: isPublico,
++          mostrarBiografia: mostrarBiografia,
++          mostrarLocalizacao: mostrarLocalizacao,
++          mostrarRedesSociais: mostrarRedesSociais,
++          mostrarCursos: mostrarCursos,
++        })
++        .then(({ data: dados }) => dados);
++      await atualizarUtilizador();
++      aviso({
++        title: 'Privacidade Atualizada',
++        message: 'A visibilidade dos elementos do seu perfil foi guardada com sucesso.',
++        type: 'success',
++      });
++    } catch (erro) {
++      aviso({
++        title: 'Erro ao guardar',
++        message: erro.message || 'Não foi possível guardar as definições de visibilidade.',
++        type: 'error',
++      });
++    } finally {
++      definirIsSavingPrivacidade(false);
++    }
++  };
++
++  const tratarGuardarMensagensPermissoes = () => {
++    definirIsSavingMensagens(true);
++    try {
++      if (utilizador?.id) {
++        localStorage.setItem(`nexo_dm_permission_${utilizador.id}`, mensagemDiretaPermission);
++        localStorage.setItem(`nexo_msg_request_${utilizador.id}`, String(exigirMensagemRequest));
++        localStorage.setItem(`nexo_friends_visibility_${utilizador.id}`, amigosListarVisibilidade);
++        localStorage.setItem(`nexo_online_visibility_${utilizador.id}`, onlineEstadoVisibilidade);
++        localStorage.setItem(`nexo_read_receipts_${utilizador.id}`, String(mostrarLerReceipts));
++      }
++
++      aviso({
++        title: 'Permissões Guardadas',
++        message:
++          'As suas definições de mensagens, recibos de leitura e privacidade de contactos foram atualizadas.',
++        type: 'success',
++      });
++    } catch {
++      aviso({
++        title: 'Erro',
++        message: 'Falha ao guardar preferências locais.',
++        type: 'error',
++      });
++    } finally {
++      definirIsSavingMensagens(false);
++    }
++  };
++
++  const tratarGuardarPreferencias = () => {
++    if (utilizador?.id) {
++      localStorage.setItem(`nexo_notif_email_${utilizador.id}`, String(emailNotifs));
++      localStorage.setItem(`nexo_notif_course_${utilizador.id}`, String(cursoUpdates));
++      localStorage.setItem(`nexo_notif_mentions_${utilizador.id}`, String(conversaMentions));
++    }
++
++    aviso({
++      title: 'Notificações Atualizadas',
++      message: 'As suas preferências de notificações foram atualizadas com sucesso.',
++      type: 'success',
++    });
++  };
++
++  return (
++    <div className="settings-page-panel">
++      <div className="settings-page-panel-2">
++        <div className="settings-page-panel-3">
++          <Distintivo
++            size="md"
++            variant="primary"
++          >
++            Definições
++          </Distintivo>
++        </div>
++        <h1 className="settings-page-title">Definições da Conta</h1>
++        <p className="settings-page-description">
++          Gira as suas notificações, permissões de mensagens, privacidade e sessão.
++        </p>
++      </div>
++
++
++      <Cartao className="settings-page-card-2">
++        <div className="settings-page-panel-6">
++          <h3 className="settings-page-subheading-2">
++            <MessageSquare className="settings-page-check" />
++            <span>Permissões de Contacto & Mensagens Diretas (DMs)</span>
++          </h3>
++          <p className="settings-page-description-5">
++            Defina quem tem autorização para lhe enviar mensagens diretas e como funcionam os
++            pedidos de conversa.
++          </p>
++        </div>
++
++        <div className="settings-page-panel-7">
++
++          <div className="settings-page-panel-8">
++            <div className="settings-page-panel-9">
++              <label
++                htmlFor="dm-permission"
++                className="settings-page-field-label"
++              >
++                Quem me pode enviar Mensagens Diretas
++              </label>
++              <p className="settings-page-description-6">
++                Controlo restrito para evitar mensagens indesejadas de desconhecidos.
++              </p>
++            </div>
++
++            <div className="settings-page-panel-10">
++              <Seletor
++                id="dm-permission"
++                value={mensagemDiretaPermission}
++                onChange={(evento) => definirMensagemDiretaPermission(evento.target.value)}
++                className="settings-page-select"
++              >
++                <option
++                  value="FRIENDS_ONLY"
++                  className="settings-page-option"
++                >
++                  Apenas Amigos e Conexões Aceites
++                </option>
++                <option
++                  value="CLASSMATES"
++                  className="settings-page-option"
++                >
++                  Amigos, Colegas de Curso e Formadores
++                </option>
++                <option
++                  value="ALL"
++                  className="settings-page-option"
++                >
++                  Todos os utilizadores registados
++                </option>
++                <option
++                  value="NONE"
++                  className="settings-page-option"
++                >
++                  Ninguém (Desativar DMs privadas)
++                </option>
++              </Seletor>
++            </div>
++          </div>
++
++
++          <div className="settings-page-panel-11">
++            <div className="settings-page-panel-12">
++              <label
++                htmlFor="req-msg-toggle"
++                className="settings-page-field-label-2"
++              >
++                Exigir Pedido Prévio para não-amigos
++              </label>
++              <p className="settings-page-description-6">
++                Quando ativado, os utilizadores que não estão na sua lista de amigos devem enviar
++                primeiro uma solicitação de conversa. Apenas após aceitar o pedido é que as
++                mensagens diretas são entregues na sua caixa principal.
++              </p>
++            </div>
++            <input
++              id="req-msg-toggle"
++              type="checkbox"
++              checked={exigirMensagemRequest}
++              onChange={(evento) => definirExigirMensagemRequest(evento.target.checked)}
++              className="settings-page-field"
++            />
++          </div>
++
++
++          <div className="settings-page-panel-13">
++            <div className="settings-page-panel-9">
++              <label
++                htmlFor="friends-vis"
++                className="settings-page-field-label"
++              >
++                Visibilidade da Lista de Amigos e Conexões
++              </label>
++              <p className="settings-page-description-6">
++                Quem pode visualizar os seus amigos e colegas conectados no seu perfil.
++              </p>
++            </div>
++
++            <div className="settings-page-panel-10">
++              <Seletor
++                id="friends-vis"
++                value={amigosListarVisibilidade}
++                onChange={(evento) => definirAmigosListarVisibilidade(evento.target.value)}
++                className="settings-page-select"
++              >
++                <option
++                  value="PUBLIC"
++                  className="settings-page-option"
++                >
++                  Público (Todos os utilizadores)
++                </option>
++                <option
++                  value="FRIENDS"
++                  className="settings-page-option"
++                >
++                  Apenas os Meus Amigos
++                </option>
++                <option
++                  value="PRIVATE"
++                  className="settings-page-option"
++                >
++                  Privado (Apenas eu)
++                </option>
++              </Seletor>
++            </div>
++          </div>
++
++
++          <div className="settings-page-panel-13">
++            <div className="settings-page-panel-9">
++              <label
++                htmlFor="online-vis"
++                className="settings-page-field-label"
++              >
++                Estado de Presença (Online / Atividade)
++              </label>
++              <p className="settings-page-description-6">
++                Mostrar quando se encontra online na plataforma e em chamadas de mentoria.
++              </p>
++            </div>
++
++            <div className="settings-page-panel-10">
++              <Seletor
++                id="online-vis"
++                value={onlineEstadoVisibilidade}
++                onChange={(evento) => definirOnlineEstadoVisibilidade(evento.target.value)}
++                className="settings-page-select"
++              >
++                <option
++                  value="PUBLIC"
++                  className="settings-page-option"
++                >
++                  Mostrar a Todos (Online)
++                </option>
++                <option
++                  value="FRIENDS"
++                  className="settings-page-option"
++                >
++                  Apenas para Amigos
++                </option>
++                <option
++                  value="HIDDEN"
++                  className="settings-page-option"
++                >
++                  Invisível / Ocultar Sempre
++                </option>
++              </Seletor>
++            </div>
++          </div>
++
++
++          <div className="settings-page-panel-11">
++            <div className="settings-page-panel-12">
++              <label
++                htmlFor="read-receipts-toggle"
++                className="settings-page-field-label-2"
++              >
++                Recibos de Leitura (&quot;Dar Vista&quot;)
++              </label>
++              <p className="settings-page-description-6">
++                Permitir que os seus contactos vejam quando leu as mensagens deles (duplo visto azul
++                e hora de visualização) e ver quando as suas mensagens foram vistas.
++              </p>
++            </div>
++            <input
++              id="read-receipts-toggle"
++              type="checkbox"
++              checked={mostrarLerReceipts}
++              onChange={(evento) => definirMostrarLerReceipts(evento.target.checked)}
++              className="settings-page-field"
++            />
++          </div>
++        </div>
++
++        <Botao
++          onClick={tratarGuardarMensagensPermissoes}
++          isLoading={isSavingMensagens}
++          variant="primary"
++          size="md"
++          className="settings-page-button-4"
++        >
++          Guardar Permissões de Mensagens
++        </Botao>
++      </Cartao>
++
++
++      <Cartao className="settings-page-card-2">
++        <div className="settings-page-panel-14">
++          <div>
++            <h3 className="settings-page-subheading-2">
++              <ShieldCheck className="settings-page-check" />
++              <span>Privacidade & Elementos do Perfil</span>
++            </h3>
++            <p className="settings-page-description-5">
++              Escolha exatamente o que os outros utilizadores podem ver na sua página pública de
++              perfil.
++            </p>
++          </div>
++          <Link
++            to={`/perfil/${utilizador?.username || utilizador?.id}`}
++            className="settings-page-link"
++          >
++            <Botao
++              as="span"
++              variant="outline"
++              size="sm"
++              leftIcon={<Eye className="settings-page-eye" />}
++              className="settings-page-button-5"
++            >
++              Ver Meu Perfil
++            </Botao>
++          </Link>
++        </div>
++
++        <div className="settings-page-panel-15">
++
++          <div className="settings-page-panel-16">
++            <div className="settings-page-panel-12">
++              <p className="settings-page-description-7">
++                <Globe className="settings-page-globe" />
++                <span>Perfil Público Aberto</span>
++              </p>
++              <p className="settings-page-description-4">
++                Se desativado, o seu perfil ficará privado e invisível para visitantes externos e
++                outros alunos.
++              </p>
++            </div>
++            <input
++              type="checkbox"
++              checked={isPublico}
++              onChange={(evento) => definirIsPublico(evento.target.checked)}
++              className="settings-page-field-2"
++            />
++          </div>
++
++
++          <div className="settings-page-panel-17">
++            <div className="settings-page-panel-12">
++              <p className="settings-page-description-8">Mostrar Biografia e Apresentação</p>
++              <p className="settings-page-description-4">
++                Exibir o texto da sua apresentação pessoal no cabeçalho do perfil.
++              </p>
++            </div>
++            <input
++              type="checkbox"
++              checked={mostrarBiografia}
++              onChange={(evento) => definirMostrarBiografia(evento.target.checked)}
++              className="settings-page-field-2"
++            />
++          </div>
++
++
++          <div className="settings-page-panel-17">
++            <div className="settings-page-panel-12">
++              <p className="settings-page-description-8">Mostrar Localização / Cidade</p>
++              <p className="settings-page-description-4">
++                Exibir a cidade ou país configurado no perfil.
++              </p>
++            </div>
++            <input
++              type="checkbox"
++              checked={mostrarLocalizacao}
++              onChange={(evento) => definirMostrarLocalizacao(evento.target.checked)}
++              className="settings-page-field-2"
++            />
++          </div>
++
++
++          <div className="settings-page-panel-17">
++            <div className="settings-page-panel-12">
++              <p className="settings-page-description-8">Mostrar Redes Sociais & Links Externos</p>
++              <p className="settings-page-description-4">
++                Exibir botões de ligação para GitHub, LinkedIn, Twitter/X e Website pessoal.
++              </p>
++            </div>
++            <input
++              type="checkbox"
++              checked={mostrarRedesSociais}
++              onChange={(evento) => definirMostrarRedesSociais(evento.target.checked)}
++              className="settings-page-field-2"
++            />
++          </div>
++
++
++          <div className="settings-page-panel-17">
++            <div className="settings-page-panel-12">
++              <p className="settings-page-description-8">
++                Mostrar Cursos e Certificados Concluídos
++              </p>
++              <p className="settings-page-description-4">
++                Permitir que outros membros vejam a lista de formações em que participou e
++                certificados oficiais.
++              </p>
++            </div>
++            <input
++              type="checkbox"
++              checked={mostrarCursos}
++              onChange={(evento) => definirMostrarCursos(evento.target.checked)}
++              className="settings-page-field-2"
++            />
++          </div>
++        </div>
++
++        <Botao
++          onClick={tratarGuardarPrivacidade}
++          isLoading={isSavingPrivacidade}
++          variant="primary"
++          size="md"
++          className="settings-page-button-4"
++        >
++          Guardar Visibilidade do Perfil
++        </Botao>
++      </Cartao>
++
++
++      <Cartao className="settings-page-card-2">
++        <div>
++          <h3 className="settings-page-subheading-3">
++            <Bell className="settings-page-bell" />
++            <span>Notificações & Alertas</span>
++          </h3>
++          <p className="settings-page-description-9">
++            Escolha quais os alertas que deseja receber na plataforma e por email.
++          </p>
++        </div>
++
++        <div className="settings-page-panel-15">
++          <div className="settings-page-panel-17">
++            <div>
++              <p className="settings-page-description-8">Novidades & Aulas nos Meus Cursos</p>
++              <p className="settings-page-description-4">
++                Quando os formadores publicam novas aulas, materiais ou avisos importantes.
++              </p>
++            </div>
++            <input
++              type="checkbox"
++              checked={cursoUpdates}
++              onChange={(evento) => definirCursoUpdates(evento.target.checked)}
++              className="settings-page-field-3"
++            />
++          </div>
++
++          <div className="settings-page-panel-17">
++            <div>
++              <p className="settings-page-description-8">Menções na Comunidade & Conversa</p>
++              <p className="settings-page-description-4">
++                Quando alguém o menciona diretamente (@) ou responde a uma mensagem sua.
++              </p>
++            </div>
++            <input
++              type="checkbox"
++              checked={conversaMentions}
++              onChange={(evento) => definirConversaMentions(evento.target.checked)}
++              className="settings-page-field-3"
++            />
++          </div>
++
++          <div className="settings-page-panel-17">
++            <div>
++              <p className="settings-page-description-8">Resumo Semanal de Progresso</p>
++              <p className="settings-page-description-4">
++                Resumo semanal das aulas concluídas e estado das sequências de estudo.
++              </p>
++            </div>
++            <input
++              type="checkbox"
++              checked={emailNotifs}
++              onChange={(evento) => definirEmailNotifs(evento.target.checked)}
++              className="settings-page-field-3"
++            />
++          </div>
++        </div>
++
++        <Botao
++          onClick={tratarGuardarPreferencias}
++          variant="primary"
++          size="md"
++          className="settings-page-button-4"
++        >
++          Guardar Notificações
++        </Botao>
++      </Cartao>
++
++
++      {utilizador?.role !== 'CREATOR' && utilizador?.role !== 'ADMIN' && (
++        <Cartao className="settings-page-card-2">
++          <div>
++            <h3 className="settings-page-subheading">Programa de Formadores</h3>
++            <p className="settings-page-description-9">
++              Partilhe o seu conhecimento prático com a comunidade e publique os seus próprios
++              cursos.
++            </p>
++          </div>
++
++          <div className="settings-page-panel-18">
++            <div className="settings-page-panel-19">
++              <div className="settings-page-panel-20">
++                <Sparkles className="settings-page-sparkles" />
++              </div>
++              <div>
++                <p className="settings-page-description-8">Candidatura a Formador</p>
++                <p className="settings-page-description-10">
++                  Crie e publique cursos na plataforma, com suporte para módulos em vídeo,
++                  questionários práticos e salas de mentoria para as suas turmas.
++                </p>
++              </div>
++            </div>
++            <Link
++              to="/formador/candidatar"
++              className="settings-page-link-2"
++            >
++              <Botao
++                as="span"
++                variant="secondary"
++                size="sm"
++                rightIcon={<ArrowRight className="settings-page-arrow-right" />}
++                className="settings-page-button-6"
++              >
++                Candidatar
++              </Botao>
++            </Link>
++          </div>
++        </Cartao>
++      )}
++
++      <PagamentoHistorico />
++
++      <Cartao className="settings-page-card-3">
++        <div>
++          <h4 className="settings-page-caption">Gestão de Sessão</h4>
++          <p className="settings-page-description-5">
++            Sessão iniciada como {utilizador?.email} (
++            {utilizador?.role === 'CREATOR'
++              ? 'Formador'
++              : utilizador?.role === 'ADMIN'
++                ? 'Administrador & Formador'
++                : 'Aluno'}
++            )
++          </p>
++        </div>
++        <Botao
++          onClick={terminarSessao}
++          variant="secondary"
++          size="md"
++          leftIcon={<LogOut className="settings-page-log-out" />}
++          className="settings-page-button-7"
++        >
++          Terminar Sessão
++        </Botao>
++      </Cartao>
++    </div>
++  );
++};
++
++export default DefinicoesPagina;
+diff --git a/frontend/src/pages/SettingsPage/index.js b/frontend/src/pages/SettingsPage/index.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..e4183347f21828cf56e05e3ca99d10e1a166554d
+--- /dev/null
++++ b/frontend/src/pages/SettingsPage/index.js
+@@ -0,0 +1,3 @@
++export { default } from './SettingsPage.jsx';
++
++export * from './SettingsPage.jsx';

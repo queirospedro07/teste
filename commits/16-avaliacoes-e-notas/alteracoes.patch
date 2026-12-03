@@ -1,0 +1,1227 @@
+From 35751d1f9fd04c7bc544d9cb7fe451b9c36417fc Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Tiago=20Martins=20=28Simula=C3=A7=C3=A3o=29?=
+ <tiago.martins@example.invalid>
+Date: Mon, 16 Nov 2026 16:40:00 +0000
+Subject: [PATCH] =?UTF-8?q?Guardar=20question=C3=A1rios,=20projetos=20e=20?=
+ =?UTF-8?q?notas=20pessoais?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Persistir tentativas de questionário, submissões de projeto e notas por aula. A avaliação pode envolver classificação automática e revisão do formador. As notas são pessoais.
+
+Cria o modelo relacional de questionários e respostas, com linhas para perguntas, opções, palavras-chave e escolhas. Inclui entregas de projetos por link e notas privadas.
+
+Cria o modelo relacional de questionários e respostas, com linhas para perguntas, opções, palavras-chave e escolhas. Inclui entregas de projetos por link e notas privadas.
+
+Cria o modelo relacional de questionários e respostas, com linhas para perguntas, opções, palavras-chave e escolhas. Inclui entregas de projetos por link e notas privadas.
+
+Cria o modelo relacional de questionários e respostas, com linhas para perguntas, opções, palavras-chave e escolhas. Inclui entregas de projetos por link e notas privadas.
+---
+ backend/src/controllers/notes.controller.js   | 100 +++++
+ backend/src/controllers/project.controller.js | 131 +++++++
+ backend/src/controllers/quiz.controller.js    | 146 +++++++
+ .../001_16_questionarios-projetos-e-notas.sql | 367 ++++++++++++++++++
+ backend/src/models/notes.js                   |  41 ++
+ backend/src/models/project.js                 |  39 ++
+ backend/src/models/quiz.js                    |  36 ++
+ backend/src/routes/notes.routes.js            |  14 +
+ backend/src/routes/project.routes.js          |  21 +
+ backend/src/routes/quiz.routes.js             |  30 ++
+ backend/src/services/reviews.js               | 192 +++++++++
+ 11 files changed, 1117 insertions(+)
+ create mode 100644 backend/src/controllers/notes.controller.js
+ create mode 100644 backend/src/controllers/project.controller.js
+ create mode 100644 backend/src/controllers/quiz.controller.js
+ create mode 100644 backend/src/database/migrations/001_16_questionarios-projetos-e-notas.sql
+ create mode 100644 backend/src/models/notes.js
+ create mode 100644 backend/src/models/project.js
+ create mode 100644 backend/src/models/quiz.js
+ create mode 100644 backend/src/routes/notes.routes.js
+ create mode 100644 backend/src/routes/project.routes.js
+ create mode 100644 backend/src/routes/quiz.routes.js
+ create mode 100644 backend/src/services/reviews.js
+
+diff --git a/backend/src/controllers/notes.controller.js b/backend/src/controllers/notes.controller.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..4a9128622fb0566b4d45c4e64a864a5fb3e4f001
+--- /dev/null
++++ b/backend/src/controllers/notes.controller.js
+@@ -0,0 +1,100 @@
++const Notas = require('../models/notes.js');
++const { randomUUID } = require('node:crypto');
++const { transacao, bloquearTransacao } = require('../database/connection.js');
++const { erroAcessoAula, aulaComCurso } = require('../services/courseAccess.js');
++const obterNotasPorAulaId = async (pedido, resposta) => {
++  try {
++    const { idAula: aulaId } = pedido.params;
++    const utilizadorId = pedido.user.id;
++    const aula = await aulaComCurso(aulaId);
++    if (!aula) return resposta.status(404).json({ error: 'Aula não encontrada.' });
++    const erroAcesso = await erroAcessoAula(pedido.user, await Notas.procurarCursosPorId([aula.idCurso]), aula.id);
++    if (erroAcesso) return resposta.status(403).json({ error: erroAcesso });
++    const nota = await Notas.procurarNotaPorUtilizadorIdAndAulaId([utilizadorId, aulaId]);
++
++    return resposta.json(
++      nota || {
++        content: '',
++      },
++    );
++  } catch {
++    return resposta.status(500).json({
++      error: 'Falha ao obter anotação',
++    });
++  }
++};
++
++const enviarNotasPorAulaId = async (pedido, resposta) => {
++  try {
++    const { idAula: aulaId } = pedido.params;
++    const { content: conteudo } = pedido.body;
++    const utilizadorId = pedido.user.id;
++    if (typeof conteudo !== 'string' || conteudo.length > 20000)
++      return resposta.status(400).json({
++        error: 'A anotação deve ter até 20 000 caracteres.',
++      });
++    const agora = new Date().toISOString();
++    const aula = await aulaComCurso(aulaId);
++    if (!aula) {
++      return resposta.status(404).json({
++        error: 'Aula não encontrada',
++      });
++    }
++    const erroAcesso = await erroAcessoAula(pedido.user, await Notas.procurarCursosPorId([aula.idCurso]), aula.id);
++    if (erroAcesso) return resposta.status(403).json({ error: erroAcesso });
++
++    const nota = await transacao(async () => {
++      await bloquearTransacao(`note:${utilizadorId}:${aulaId}`);
++
++      const existente = await Notas.procurarExistentePorUtilizadorIdAndAulaId([
++        utilizadorId,
++        aulaId,
++      ]);
++      if (existente)
++        await Notas.atualizarNotasPorConteudoAndAtualizadoAtAndId([conteudo, agora, existente.id]);
++      else await Notas.inserirNotas([randomUUID(), utilizadorId, aulaId, conteudo, agora, agora]);
++
++      return Notas.procurarNotaPorUtilizadorIdAndAulaId([utilizadorId, aulaId]);
++    });
++
++    return resposta.json(nota);
++  } catch {
++    return resposta.status(500).json({
++      error: 'Falha ao guardar anotação',
++    });
++  }
++};
++
++const obterNotas = async (pedido, resposta) => {
++  try {
++    const utilizadorId = pedido.user.id;
++    const notas = await Notas.listarNotasPorUtilizadorId([utilizadorId]);
++
++    return resposta.json(
++      notas.map((n) => ({
++        id: n.id,
++        content: n.content,
++        atualizadoEm: n.atualizadoEm,
++        lesson: {
++          id: n.idAula,
++          title: n.lesson_title,
++          module: {
++            title: n.module_title,
++            course: {
++              id: n.course_id,
++              title: n.course_title,
++            },
++          },
++        },
++      })),
++    );
++  } catch {
++    return resposta.status(500).json({
++      error: 'Falha ao obter anotações',
++    });
++  }
++};
++
++exports.obterNotasPorAulaId = obterNotasPorAulaId;
++exports.enviarNotasPorAulaId = enviarNotasPorAulaId;
++exports.obterNotas = obterNotas;
+diff --git a/backend/src/controllers/project.controller.js b/backend/src/controllers/project.controller.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..d4d6b4bdb307d9327f96e64d3df04c1ea2efbdc7
+--- /dev/null
++++ b/backend/src/controllers/project.controller.js
+@@ -0,0 +1,131 @@
++const Projeto = require('../models/project.js');
++const { assincronoFiltrar } = require('../utils/asyncCollections.js');
++const { randomUUID } = require('node:crypto');
++const { transacao } = require('../database/connection.js');
++const { erroAcessoAula, podeGerirCurso, aulaComCurso } = require('../services/courseAccess.js');
++const { concluirAula } = require('../services/progress.js');
++const obterProjetoAvaliacoes = async (pedido, resposta) => {
++  const registos = await Projeto.listarSubmissoesProjeto([
++    pedido.user.id,
++    pedido.user.role === 'ADMIN',
++  ]);
++
++  return resposta.json(
++    await assincronoFiltrar(
++      registos,
++      async (r) =>
++        await podeGerirCurso(pedido.user, await Projeto.procurarCursosPorId([r.idCurso])),
++    ),
++  );
++};
++
++const atualizarProjetoAvaliacoesPorId = async (pedido, resposta) => {
++  const registo = await Projeto.procurarSubmissoesProjetoPorId([pedido.params.id]);
++  const aula = registo && (await aulaComCurso(registo.id_aula));
++  if (!aula)
++    return resposta.status(404).json({
++      error: 'Projeto não encontrado.',
++    });
++  if (!(await podeGerirCurso(pedido.user, await Projeto.procurarCursosPorId([aula.idCurso]))))
++    return resposta.status(403).json({
++      error: 'Sem permissão para avaliar este projeto.',
++    });
++  if (
++    !['APPROVED', 'CHANGES_REQUESTED'].includes(pedido.body.status) ||
++    typeof pedido.body.feedback !== 'string' ||
++    pedido.body.feedback.length > 2000
++  )
++    return resposta.status(400).json({
++      error: 'Avaliação inválida. Inclua um parecer com até 2000 caracteres.',
++    });
++  if (pedido.body.status === 'CHANGES_REQUESTED' && !pedido.body.feedback.trim())
++    return resposta.status(400).json({
++      error: 'Indique as alterações necessárias no feedback.',
++    });
++  await transacao(async () => {
++    await Projeto.reverProjetoSubmissao([
++      pedido.body.status,
++      pedido.body.feedback.trim(),
++      pedido.user.id,
++      new Date().toISOString(),
++      registo.id,
++    ]);
++    if (pedido.body.status === 'APPROVED')
++      await concluirAula(
++        {
++          id: registo.id_utilizador,
++        },
++        aula.idCurso,
++        aula.id,
++      );
++  });
++
++  return resposta.json({
++    status: pedido.body.status,
++    feedback: pedido.body.feedback.trim(),
++  });
++};
++
++const obterProjetoAulaPorId = async (pedido, resposta) => {
++  const aula = await aulaComCurso(pedido.params.id);
++  if (!aula || aula.type !== 'project')
++    return resposta.status(404).json({
++      error: 'Projeto não encontrado.',
++    });
++  const erroAcesso = await erroAcessoAula(pedido.user, await Projeto.procurarCursosPorId([aula.idCurso]), aula.id);
++  if (erroAcesso) return resposta.status(403).json({ error: erroAcesso });
++
++  return resposta.json(
++    (await Projeto.procurarSubmissoesProjetoPorIdUtilizadorAndIdAula([pedido.user.id, aula.id])) ||
++      null,
++  );
++};
++
++const enviarProjetoAulaPorId = async (pedido, resposta) => {
++  const aula = await aulaComCurso(pedido.params.id);
++  if (!aula || aula.type !== 'project')
++    return resposta.status(404).json({
++      error: 'Projeto não encontrado.',
++    });
++  const erroAcesso = await erroAcessoAula(pedido.user, await Projeto.procurarCursosPorId([aula.idCurso]), aula.id);
++  if (erroAcesso) return resposta.status(403).json({ error: erroAcesso });
++  let url;
++  try {
++    url = new URL(pedido.body.url);
++  } catch {
++    return resposta.status(400).json({
++      error: 'Use um link http ou https para o seu projeto.',
++    });
++  }
++
++  if (
++    !['https:', 'http:'].includes(url.protocol) ||
++    url.username ||
++    url.password ||
++    url.href.length > 2000
++  )
++    return resposta.status(400).json({
++      error: 'Link de projeto inválido.',
++    });
++  const id = randomUUID();
++
++  await Projeto.inserirSubmissoesProjeto([
++    id,
++    pedido.user.id,
++    aula.id,
++    url.href,
++    new Date().toISOString(),
++  ]);
++
++  return resposta.status(201).json({
++    id,
++    url: url.href,
++    status: 'SUBMITTED',
++    feedback: '',
++  });
++};
++
++exports.obterProjetoAvaliacoes = obterProjetoAvaliacoes;
++exports.atualizarProjetoAvaliacoesPorId = atualizarProjetoAvaliacoesPorId;
++exports.obterProjetoAulaPorId = obterProjetoAulaPorId;
++exports.enviarProjetoAulaPorId = enviarProjetoAulaPorId;
+diff --git a/backend/src/controllers/quiz.controller.js b/backend/src/controllers/quiz.controller.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..cf09996ebf9bad38f2911d4ea3530a9f9f0be289
+--- /dev/null
++++ b/backend/src/controllers/quiz.controller.js
+@@ -0,0 +1,146 @@
++const { lerJsonCompativel } = require('../utils/fieldCompatibility.js');
++const Questionario = require('../models/quiz.js');
++const { assincronoFiltrar, assincronoMap } = require('../utils/asyncCollections.js');
++const { concluirAula } = require('../services/progress.js');
++const { transacao } = require('../database/connection.js');
++const { podeGerirCurso, erroAcessoAula } = require('../services/courseAccess.js');
++const {
++  carregarAvaliacao,
++  publicoAvaliacao,
++  classificarAvaliacao,
++  registarAvaliacao,
++} = require('../services/reviews.js');
++const obterQuestionarioAvaliacoes = async (pedido, resposta) => {
++  const registos = await Questionario.listarSubmissoesQuestionario([
++    pedido.user.id,
++    pedido.user.role === 'ADMIN',
++  ]);
++
++  return resposta.json(
++    await assincronoMap(
++      await assincronoFiltrar(
++        registos,
++        async (registo) =>
++          await podeGerirCurso(
++            pedido.user,
++            await Questionario.procurarCursosPorId([registo.idCurso]),
++          ),
++      ),
++      async (registo) => ({
++        id: registo.id,
++        studentName: registo.studentName,
++        lessonTitle: registo.lessonTitle,
++        idCurso: registo.idCurso,
++        tituloCurso: registo.tituloCurso,
++        submittedAt: registo.criado_em,
++        answers: lerJsonCompativel(registo.respostas),
++        quiz: publicoAvaliacao(await carregarAvaliacao(registo.id_aula)),
++      }),
++    ),
++  );
++};
++
++const atualizarQuestionarioAvaliacoesPorId = async (pedido, resposta) => {
++  const tentativa = await Questionario.procurarTentativaPorId([pedido.params.id]);
++  if (!tentativa)
++    return resposta.status(404).json({
++      error: 'Submissão não encontrada.',
++    });
++  const questionario = await carregarAvaliacao(tentativa.id_aula);
++  if (
++    !questionario ||
++    !(await podeGerirCurso(
++      pedido.user,
++      await Questionario.procurarCursosPorId([questionario.idCurso]),
++    ))
++  )
++    return resposta.status(403).json({
++      error: 'Sem permissão para avaliar esta submissão.',
++    });
++  const pontuacao = pedido.body.score;
++  if (!Number.isInteger(pontuacao) || pontuacao < 0 || pontuacao > 100)
++    return resposta.status(400).json({
++      error: 'A nota deve ser um número inteiro entre 0 e 100.',
++    });
++  const resultado = {
++    ...lerJsonCompativel(tentativa.resultado_completo),
++    score: pontuacao,
++    passed: pontuacao >= questionario.pontuacaoAprovacao,
++    pendingTeacherReviewCount: 0,
++  };
++
++  await transacao(async () => {
++    await Questionario.reverQuestionarioSubmissao([
++      pontuacao,
++      resultado.passed,
++      pedido.user.id,
++      new Date().toISOString(),
++      tentativa.id,
++    ]);
++    if (resultado.passed)
++      await concluirAula(
++        {
++          id: tentativa.id_utilizador,
++        },
++        questionario.idCurso,
++        questionario.idAula,
++      );
++  });
++
++  return resposta.json(resultado);
++};
++
++const obterQuestionarioAulaPorAulaId = async (pedido, resposta) => {
++  const questionario = await carregarAvaliacao(pedido.params.idAula);
++  if (!questionario)
++    return resposta.status(404).json({
++      error: 'Questionário não encontrado.',
++    });
++  const erroAcesso = await erroAcessoAula(pedido.user,
++    await Questionario.procurarCursosPorId([questionario.idCurso]), questionario.idAula);
++  if (erroAcesso) return resposta.status(403).json({ error: erroAcesso });
++  const recente = await Questionario.procurarRecentePorIdUtilizadorAndIdAula([
++    pedido.user.id,
++    questionario.idAula,
++  ]);
++
++  return resposta.json({
++    ...publicoAvaliacao(questionario),
++    latestAttempt: recente ? lerJsonCompativel(recente.resultado) : null,
++  });
++};
++
++const enviarQuestionarioPorQuestionarioIdSubmeter = async (pedido, resposta) => {
++  const guardado = await Questionario.procurarGuardadoPorId([pedido.params.idQuestionario]);
++  const questionario = await carregarAvaliacao(guardado?.idAula || pedido.params.idQuestionario);
++  if (!questionario)
++    return resposta.status(404).json({
++      error: 'Questionário não encontrado.',
++    });
++  const erroAcesso = await erroAcessoAula(pedido.user,
++    await Questionario.procurarCursosPorId([questionario.idCurso]), questionario.idAula);
++  if (erroAcesso) return resposta.status(403).json({ error: erroAcesso });
++  try {
++    const resultado = classificarAvaliacao(questionario, pedido.body.answers);
++    const tentativaId = await registarAvaliacao(
++      pedido.user.id,
++      questionario,
++      pedido.body.answers,
++      resultado,
++    );
++
++    return resposta.json({
++      ...resultado,
++      attemptId: tentativaId,
++    });
++  } catch (erro) {
++    return resposta.status(400).json({
++      error: erro.message,
++    });
++  }
++};
++
++exports.obterQuestionarioAvaliacoes = obterQuestionarioAvaliacoes;
++exports.atualizarQuestionarioAvaliacoesPorId = atualizarQuestionarioAvaliacoesPorId;
++exports.obterQuestionarioAulaPorAulaId = obterQuestionarioAulaPorAulaId;
++exports.enviarQuestionarioPorQuestionarioIdSubmeter = enviarQuestionarioPorQuestionarioIdSubmeter;
+diff --git a/backend/src/database/migrations/001_16_questionarios-projetos-e-notas.sql b/backend/src/database/migrations/001_16_questionarios-projetos-e-notas.sql
+new file mode 100644
+index 0000000000000000000000000000000000000000..15d9c32d29e50a605f5771227193790994db0140
+--- /dev/null
++++ b/backend/src/database/migrations/001_16_questionarios-projetos-e-notas.sql
+@@ -0,0 +1,367 @@
++CREATE TABLE notas (
++  id text CONSTRAINT notas_id_not_null NOT NULL,
++  id_utilizador text CONSTRAINT notas_id_utilizador_not_null NOT NULL,
++  id_aula text CONSTRAINT notas_id_aula_not_null NOT NULL,
++  conteudo text CONSTRAINT notas_conteudo_not_null NOT NULL,
++  criado_em timestamp with time zone CONSTRAINT notas_criado_em_not_null NOT NULL,
++  atualizado_em timestamp with time zone CONSTRAINT notas_atualizado_em_not_null NOT NULL
++);
++
++CREATE TABLE pergunta_opcoes (
++  id_questionario text CONSTRAINT pergunta_opcoes_id_questionario_not_null NOT NULL,
++  chave_pergunta text CONSTRAINT pergunta_opcoes_chave_pergunta_not_null NOT NULL,
++  chave text CONSTRAINT pergunta_opcoes_chave_not_null NOT NULL,
++  ordem integer CONSTRAINT pergunta_opcoes_ordem_not_null NOT NULL,
++  texto text CONSTRAINT pergunta_opcoes_texto_not_null NOT NULL,
++  correta boolean DEFAULT false CONSTRAINT pergunta_opcoes_correta_not_null NOT NULL
++);
++
++CREATE TABLE pergunta_palavras_chave (
++  id_questionario text CONSTRAINT pergunta_palavras_chave_id_questionario_not_null NOT NULL,
++  chave_pergunta text CONSTRAINT pergunta_palavras_chave_chave_pergunta_not_null NOT NULL,
++  ordem integer CONSTRAINT pergunta_palavras_chave_ordem_not_null NOT NULL,
++  palavra text CONSTRAINT pergunta_palavras_chave_palavra_not_null NOT NULL
++);
++
++CREATE TABLE perguntas_quiz (
++  id_questionario text CONSTRAINT perguntas_quiz_id_questionario_not_null NOT NULL,
++  chave text CONSTRAINT perguntas_quiz_chave_not_null NOT NULL,
++  ordem integer CONSTRAINT perguntas_quiz_ordem_not_null NOT NULL,
++  tipo text CONSTRAINT perguntas_quiz_tipo_not_null NOT NULL,
++  pergunta text CONSTRAINT perguntas_quiz_pergunta_not_null1 NOT NULL,
++  pontos smallint CONSTRAINT perguntas_quiz_pontos_not_null NOT NULL,
++  explicacao text,
++  resposta_esperada text,
++  modo_correcao text,
++  minimo_palavras integer
++);
++
++CREATE TABLE questionarios (
++  id text CONSTRAINT questionarios_id_not_null NOT NULL,
++  id_aula text CONSTRAINT questionarios_id_aula_not_null NOT NULL,
++  titulo text CONSTRAINT questionarios_titulo_not_null NOT NULL,
++  descricao text,
++  pontuacao_aprovacao smallint DEFAULT 70 CONSTRAINT questionarios_pontuacao_aprovacao_not_null NOT NULL
++);
++
++CREATE TABLE resposta_opcoes (
++  id_submissao text CONSTRAINT resposta_opcoes_id_submissao_not_null NOT NULL,
++  chave_pergunta text CONSTRAINT resposta_opcoes_chave_pergunta_not_null NOT NULL,
++  ordem integer CONSTRAINT resposta_opcoes_ordem_not_null NOT NULL,
++  chave_opcao text CONSTRAINT resposta_opcoes_chave_opcao_not_null NOT NULL
++);
++
++CREATE TABLE respostas_questionario (
++  id_submissao text CONSTRAINT respostas_questionario_id_submissao_not_null NOT NULL,
++  chave_pergunta text CONSTRAINT respostas_questionario_chave_pergunta_not_null NOT NULL,
++  texto text,
++  multipla boolean DEFAULT false CONSTRAINT respostas_questionario_multipla_not_null NOT NULL,
++  conteudo_legado jsonb
++);
++
++CREATE TABLE submissoes_projeto (
++  id text CONSTRAINT submissoes_projeto_id_not_null NOT NULL,
++  id_utilizador text CONSTRAINT submissoes_projeto_id_utilizador_not_null NOT NULL,
++  id_aula text CONSTRAINT submissoes_projeto_id_aula_not_null NOT NULL,
++  url text CONSTRAINT submissoes_projeto_url_not_null NOT NULL,
++  estado text DEFAULT 'SUBMITTED'::text CONSTRAINT submissoes_projeto_estado_not_null NOT NULL,
++  parecer text DEFAULT ''::text CONSTRAINT submissoes_projeto_parecer_not_null NOT NULL,
++  criado_em timestamp with time zone CONSTRAINT submissoes_projeto_criado_em_not_null NOT NULL,
++  revisto_por text,
++  revisto_em timestamp with time zone
++);
++
++CREATE TABLE submissoes_questionario (
++  id text CONSTRAINT submissoes_questionario_id_not_null NOT NULL,
++  id_utilizador text CONSTRAINT submissoes_questionario_id_utilizador_not_null NOT NULL,
++  id_aula text CONSTRAINT submissoes_questionario_id_aula_not_null NOT NULL,
++  resultado jsonb CONSTRAINT submissoes_questionario_resultado_not_null NOT NULL,
++  nota smallint CONSTRAINT submissoes_questionario_nota_not_null NOT NULL,
++  aprovado boolean DEFAULT false CONSTRAINT submissoes_questionario_aprovado_not_null NOT NULL,
++  criado_em timestamp with time zone CONSTRAINT submissoes_questionario_criado_em_not_null NOT NULL,
++  revisto_por text,
++  revisto_em timestamp with time zone,
++  numero_pendente smallint DEFAULT 0 CONSTRAINT submissoes_questionario_numero_pendente_not_null NOT NULL
++);
++
++ALTER TABLE notas ADD CONSTRAINT notas_pkey PRIMARY KEY (id);
++
++ALTER TABLE notas ADD CONSTRAINT notas_utilizador_aula_uq UNIQUE (id_utilizador, id_aula);
++
++ALTER TABLE pergunta_opcoes ADD CONSTRAINT pergunta_opcoes_id_questionario_chave_pergunta_ordem_key UNIQUE (id_questionario, chave_pergunta, ordem);
++
++ALTER TABLE pergunta_opcoes ADD CONSTRAINT pergunta_opcoes_ordem_check CHECK ((ordem > 0));
++
++ALTER TABLE pergunta_opcoes ADD CONSTRAINT pergunta_opcoes_pkey PRIMARY KEY (id_questionario, chave_pergunta, chave);
++
++ALTER TABLE pergunta_palavras_chave ADD CONSTRAINT pergunta_palavras_chave_ordem_check CHECK ((ordem > 0));
++
++ALTER TABLE pergunta_palavras_chave ADD CONSTRAINT pergunta_palavras_chave_pkey PRIMARY KEY (id_questionario, chave_pergunta, ordem);
++
++ALTER TABLE perguntas_quiz ADD CONSTRAINT perguntas_quiz_id_questionario_ordem_key UNIQUE (id_questionario, ordem);
++
++ALTER TABLE perguntas_quiz ADD CONSTRAINT perguntas_quiz_minimo_palavras_check CHECK ((minimo_palavras >= 0));
++
++ALTER TABLE perguntas_quiz ADD CONSTRAINT perguntas_quiz_modo_correcao_check CHECK ((modo_correcao = ANY (ARRAY['auto'::text, 'teacher'::text])));
++
++ALTER TABLE perguntas_quiz ADD CONSTRAINT perguntas_quiz_ordem_check CHECK ((ordem > 0));
++
++ALTER TABLE perguntas_quiz ADD CONSTRAINT perguntas_quiz_pkey PRIMARY KEY (id_questionario, chave);
++
++ALTER TABLE perguntas_quiz ADD CONSTRAINT perguntas_quiz_pontos_check CHECK (((pontos >= 1) AND (pontos <= 100)));
++
++ALTER TABLE perguntas_quiz ADD CONSTRAINT perguntas_quiz_tipo_check CHECK ((tipo = ANY (ARRAY['single'::text, 'multiple'::text, 'open-ended'::text, 'true-false'::text])));
++
++ALTER TABLE questionarios ADD CONSTRAINT questionarios_id_aula_key UNIQUE (id_aula);
++
++ALTER TABLE questionarios ADD CONSTRAINT questionarios_pkey PRIMARY KEY (id);
++
++ALTER TABLE questionarios ADD CONSTRAINT questionarios_pontuacao_valida CHECK (((pontuacao_aprovacao >= 0) AND (pontuacao_aprovacao <= 100)));
++
++ALTER TABLE resposta_opcoes ADD CONSTRAINT resposta_opcoes_ordem_check CHECK ((ordem > 0));
++
++ALTER TABLE resposta_opcoes ADD CONSTRAINT resposta_opcoes_pkey PRIMARY KEY (id_submissao, chave_pergunta, ordem);
++
++ALTER TABLE respostas_questionario ADD CONSTRAINT respostas_questionario_pkey PRIMARY KEY (id_submissao, chave_pergunta);
++
++ALTER TABLE respostas_questionario ADD CONSTRAINT respostas_representacao_valida CHECK (((num_nonnulls(texto, conteudo_legado) + (multipla)::integer) = 1));
++
++ALTER TABLE submissoes_projeto ADD CONSTRAINT submissoes_projeto_estado_valido CHECK ((estado = ANY (ARRAY['SUBMITTED'::text, 'APPROVED'::text, 'CHANGES_REQUESTED'::text])));
++
++ALTER TABLE submissoes_projeto ADD CONSTRAINT submissoes_projeto_pkey PRIMARY KEY (id);
++
++ALTER TABLE submissoes_questionario ADD CONSTRAINT submissoes_aprovacao_final CHECK (((NOT aprovado) OR (numero_pendente = 0)));
++
++ALTER TABLE submissoes_questionario ADD CONSTRAINT submissoes_questionario_nota_valida CHECK (((nota >= 0) AND (nota <= 100)));
++
++ALTER TABLE submissoes_questionario ADD CONSTRAINT submissoes_questionario_numero_pendente_check CHECK ((numero_pendente >= 0));
++
++ALTER TABLE submissoes_questionario ADD CONSTRAINT submissoes_questionario_pkey PRIMARY KEY (id);
++
++ALTER TABLE submissoes_questionario ADD CONSTRAINT submissoes_resultado_objeto CHECK ((jsonb_typeof(resultado) = 'object'::text));
++
++ALTER TABLE notas ADD CONSTRAINT notas_id_aula_fkey FOREIGN KEY (id_aula) REFERENCES aulas(id) ON DELETE CASCADE;
++
++ALTER TABLE notas ADD CONSTRAINT notas_id_utilizador_fkey FOREIGN KEY (id_utilizador) REFERENCES utilizadores(id) ON DELETE CASCADE;
++
++ALTER TABLE pergunta_opcoes ADD CONSTRAINT pergunta_opcoes_id_questionario_chave_pergunta_fkey FOREIGN KEY (id_questionario, chave_pergunta) REFERENCES perguntas_quiz(id_questionario, chave) ON DELETE CASCADE;
++
++ALTER TABLE pergunta_palavras_chave ADD CONSTRAINT pergunta_palavras_chave_id_questionario_chave_pergunta_fkey FOREIGN KEY (id_questionario, chave_pergunta) REFERENCES perguntas_quiz(id_questionario, chave) ON DELETE CASCADE;
++
++ALTER TABLE perguntas_quiz ADD CONSTRAINT perguntas_quiz_id_questionario_fkey FOREIGN KEY (id_questionario) REFERENCES questionarios(id) ON DELETE CASCADE;
++
++ALTER TABLE questionarios ADD CONSTRAINT questionarios_id_aula_fkey FOREIGN KEY (id_aula) REFERENCES aulas(id) ON DELETE CASCADE;
++
++ALTER TABLE resposta_opcoes ADD CONSTRAINT resposta_opcoes_id_submissao_chave_pergunta_fkey FOREIGN KEY (id_submissao, chave_pergunta) REFERENCES respostas_questionario(id_submissao, chave_pergunta) ON DELETE CASCADE;
++
++ALTER TABLE respostas_questionario ADD CONSTRAINT respostas_questionario_id_submissao_fkey FOREIGN KEY (id_submissao) REFERENCES submissoes_questionario(id) ON DELETE CASCADE;
++
++ALTER TABLE submissoes_projeto ADD CONSTRAINT submissoes_projeto_id_aula_fkey FOREIGN KEY (id_aula) REFERENCES aulas(id) ON DELETE CASCADE;
++
++ALTER TABLE submissoes_projeto ADD CONSTRAINT submissoes_projeto_id_utilizador_fkey FOREIGN KEY (id_utilizador) REFERENCES utilizadores(id) ON DELETE CASCADE;
++
++ALTER TABLE submissoes_projeto ADD CONSTRAINT submissoes_projeto_revisto_por_fkey FOREIGN KEY (revisto_por) REFERENCES utilizadores(id);
++
++ALTER TABLE submissoes_questionario ADD CONSTRAINT submissoes_questionario_id_aula_fkey FOREIGN KEY (id_aula) REFERENCES aulas(id) ON DELETE CASCADE;
++
++ALTER TABLE submissoes_questionario ADD CONSTRAINT submissoes_questionario_id_utilizador_fkey FOREIGN KEY (id_utilizador) REFERENCES utilizadores(id) ON DELETE CASCADE;
++
++ALTER TABLE submissoes_questionario ADD CONSTRAINT submissoes_questionario_revisto_por_fkey FOREIGN KEY (revisto_por) REFERENCES utilizadores(id);
++
++CREATE INDEX idx_projetos_aluno_aula ON submissoes_projeto USING btree (id_utilizador, id_aula, criado_em);
++
++CREATE INDEX idx_submissoes_aluno_aula ON submissoes_questionario USING btree (id_utilizador, id_aula, criado_em);
++
++CREATE INDEX submissoes_questionario_pendentes_idx ON submissoes_questionario USING btree (criado_em, id) WHERE (numero_pendente > 0);
++
++CREATE OR REPLACE FUNCTION nexo_guardar_questionario(aula text, definicao jsonb)
++ RETURNS void
++ LANGUAGE plpgsql
++ SET search_path FROM CURRENT
++AS $function$
++DECLARE
++  questionario text;
++  pergunta record;
++  chave_pergunta text;
++BEGIN
++  INSERT INTO questionarios (id, id_aula, titulo, descricao, pontuacao_aprovacao)
++  SELECT 'quiz-' || aula, aula, COALESCE(NULLIF(definicao->>'title', ''), a.titulo),
++    definicao->>'description',
++    GREATEST(1, LEAST(100, COALESCE(NULLIF(COALESCE(definicao->>'pontuacaoAprovacao', definicao->>'passingScore'), '')::integer, q.pontuacao_aprovacao, 70)))
++  FROM aulas a LEFT JOIN questionarios q ON q.id_aula = a.id
++  WHERE a.id = aula
++  ON CONFLICT (id_aula) DO UPDATE SET titulo = excluded.titulo, descricao = excluded.descricao,
++    pontuacao_aprovacao = excluded.pontuacao_aprovacao
++  RETURNING id INTO STRICT questionario;
++
++  DELETE FROM perguntas_quiz WHERE id_questionario = questionario;
++  FOR pergunta IN
++    SELECT p.item, p.ordem
++    FROM jsonb_array_elements(CASE WHEN jsonb_typeof(definicao->'questions') = 'array'
++      THEN definicao->'questions' ELSE '[]'::jsonb END) WITH ORDINALITY p(item, ordem)
++  LOOP
++    chave_pergunta := COALESCE(NULLIF(pergunta.item->>'id', ''), 'q-' || (pergunta.ordem - 1));
++    INSERT INTO perguntas_quiz
++      (id_questionario, chave, ordem, tipo, pergunta, pontos, explicacao, resposta_esperada, modo_correcao, minimo_palavras)
++    VALUES (questionario, chave_pergunta, pergunta.ordem, COALESCE(pergunta.item->>'type', 'single'),
++      COALESCE(pergunta.item->>'question', 'Questão ' || pergunta.ordem),
++      GREATEST(1, LEAST(100, COALESCE(NULLIF(pergunta.item->>'points', '')::integer, 10))),
++      pergunta.item->>'explanation', pergunta.item->>'expectedAnswer',
++      pergunta.item->>'gradingMode', NULLIF(pergunta.item->>'minWords', '')::integer);
++
++    INSERT INTO pergunta_opcoes (id_questionario, chave_pergunta, chave, ordem, texto, correta)
++    SELECT questionario, chave_pergunta,
++      COALESCE(NULLIF(opcao.item->>'id', ''), 'opt-' || (pergunta.ordem - 1) || '-' || (opcao.ordem - 1)),
++      opcao.ordem, COALESCE(opcao.item->>'text', opcao.item #>> '{}'),
++      CASE WHEN jsonb_typeof(opcao.item) = 'string'
++        THEN opcao.ordem - 1 = COALESCE((pergunta.item->>'indiceOpcaoCorreta')::integer, -1)
++        ELSE COALESCE(opcao.item->'isCorrect' = 'true'::jsonb, false)
++      END
++    FROM jsonb_array_elements(CASE WHEN jsonb_typeof(pergunta.item->'options') = 'array'
++      THEN pergunta.item->'options' ELSE '[]'::jsonb END) WITH ORDINALITY opcao(item, ordem);
++
++    INSERT INTO pergunta_palavras_chave (id_questionario, chave_pergunta, ordem, palavra)
++    SELECT questionario, chave_pergunta, chave.ordem, chave.item
++    FROM jsonb_array_elements_text(CASE WHEN jsonb_typeof(pergunta.item->'keywords') = 'array'
++      THEN pergunta.item->'keywords' ELSE '[]'::jsonb END) WITH ORDINALITY chave(item, ordem);
++  END LOOP;
++END;
++$function$;
++
++CREATE OR REPLACE FUNCTION nexo_guardar_respostas(submissao text, respostas jsonb)
++ RETURNS void
++ LANGUAGE plpgsql
++ SET search_path FROM CURRENT
++AS $function$
++BEGIN
++  INSERT INTO respostas_questionario (id_submissao, chave_pergunta, texto, multipla)
++  SELECT submissao, r.key, CASE WHEN jsonb_typeof(r.value) = 'string' THEN r.value #>> '{}' END,
++    jsonb_typeof(r.value) = 'array'
++  FROM jsonb_each(respostas) r;
++
++  INSERT INTO resposta_opcoes (id_submissao, chave_pergunta, ordem, chave_opcao)
++  SELECT submissao, r.key, o.ordem, o.chave
++  FROM jsonb_each(respostas) r
++  CROSS JOIN LATERAL jsonb_array_elements_text(CASE WHEN jsonb_typeof(r.value) = 'array'
++    THEN r.value ELSE '[]'::jsonb END) WITH ORDINALITY o(chave, ordem);
++END;
++$function$;
++
++CREATE OR REPLACE FUNCTION nexo_questionario_aula(aula text)
++ RETURNS jsonb
++ LANGUAGE sql
++ STABLE
++ SET search_path FROM CURRENT
++AS $function$
++  SELECT jsonb_strip_nulls(jsonb_build_object(
++    'id', q.id, 'title', q.titulo, 'description', q.descricao,
++    'pontuacaoAprovacao', q.pontuacao_aprovacao,
++    'questions', COALESCE((
++      SELECT jsonb_agg(jsonb_strip_nulls(jsonb_build_object(
++        'id', p.chave, 'type', p.tipo, 'question', p.pergunta, 'points', p.pontos,
++        'explanation', p.explicacao, 'expectedAnswer', p.resposta_esperada, 'gradingMode', p.modo_correcao,
++        'minWords', p.minimo_palavras,
++        'options', COALESCE((SELECT jsonb_agg(jsonb_build_object('id', o.chave, 'text', o.texto, 'isCorrect', o.correta) ORDER BY o.ordem)
++          FROM pergunta_opcoes o WHERE (o.id_questionario, o.chave_pergunta) = (p.id_questionario, p.chave)), '[]'::jsonb),
++        'keywords', (SELECT jsonb_agg(k.palavra ORDER BY k.ordem) FROM pergunta_palavras_chave k
++          WHERE (k.id_questionario, k.chave_pergunta) = (p.id_questionario, p.chave))
++      )) ORDER BY p.ordem)
++      FROM perguntas_quiz p WHERE p.id_questionario = q.id
++    ), '[]'::jsonb)
++  )) FROM questionarios q WHERE q.id_aula = aula;
++$function$;
++
++CREATE VIEW consulta_submissoes_questionario AS
++ SELECT id,
++    id_utilizador,
++    id_aula,
++    resultado,
++    nota,
++    aprovado,
++    criado_em,
++    revisto_por,
++    revisto_em,
++    numero_pendente,
++    COALESCE(( SELECT jsonb_object_agg(r.chave_pergunta,
++                CASE
++                    WHEN r.multipla THEN COALESCE(( SELECT jsonb_agg(o.chave_opcao ORDER BY o.ordem) AS jsonb_agg
++                       FROM resposta_opcoes o
++                      WHERE o.id_submissao = r.id_submissao AND o.chave_pergunta = r.chave_pergunta), '[]'::jsonb)
++                    ELSE COALESCE(to_jsonb(r.texto), r.conteudo_legado)
++                END) AS jsonb_object_agg
++           FROM respostas_questionario r
++          WHERE r.id_submissao = s.id), '{}'::jsonb)::text AS respostas,
++    (resultado || jsonb_build_object('score', nota, 'passed', aprovado, 'pendingTeacherReviewCount', numero_pendente))::text AS resultado_completo
++   FROM submissoes_questionario s;
++
++CREATE OR REPLACE VIEW lessons AS
++ SELECT id,
++    id_modulo AS "moduleId",
++    titulo AS title,
++    tipo AS type,
++        CASE
++            WHEN tipo = 'quiz'::text THEN nexo_questionario_aula(id)::text
++            ELSE conteudo
++        END AS content,
++    url_video AS "videoUrl",
++    duracao_minutos AS "durationMin",
++    indice_ordem AS "orderIndex"
++   FROM aulas;
++
++CREATE VIEW notes AS
++ SELECT id,
++    id_utilizador AS "userId",
++    id_aula AS "lessonId",
++    conteudo AS content,
++    criado_em AS "createdAt",
++    atualizado_em AS "updatedAt"
++   FROM notas;
++
++CREATE VIEW quiz_questions AS
++ SELECT chave AS id,
++    id_questionario AS "quizId",
++    pergunta AS question,
++    COALESCE(( SELECT jsonb_agg(o.texto ORDER BY o.ordem)::text AS jsonb_agg
++           FROM pergunta_opcoes o
++          WHERE o.id_questionario = p.id_questionario AND o.chave_pergunta = p.chave), '[]'::text) AS options,
++    COALESCE(( SELECT min(o.ordem) - 1
++           FROM pergunta_opcoes o
++          WHERE o.id_questionario = p.id_questionario AND o.chave_pergunta = p.chave AND o.correta), '-1'::integer) AS "correctOptionIndex",
++    explicacao AS explanation,
++    ordem - 1 AS "orderIndex"
++   FROM perguntas_quiz p;
++
++CREATE VIEW quizzes AS
++ SELECT id,
++    id_aula AS "lessonId",
++    titulo AS title,
++    descricao AS description,
++    pontuacao_aprovacao AS "passingScore"
++   FROM questionarios;
++
++CREATE VIEW consulta_notas AS
++ SELECT id,
++    "userId" AS "idUtilizador",
++    "lessonId" AS "idAula",
++    content,
++    "createdAt" AS "criadoEm",
++    "updatedAt" AS "atualizadoEm"
++   FROM notes;
++
++CREATE VIEW consulta_perguntas_questionario AS
++ SELECT id,
++    "quizId" AS "idQuestionario",
++    question,
++    options,
++    "correctOptionIndex" AS "indiceOpcaoCorreta",
++    explanation,
++    "orderIndex" AS "indiceOrdem"
++   FROM quiz_questions;
++
++CREATE VIEW consulta_questionarios AS
++ SELECT id,
++    "lessonId" AS "idAula",
++    title,
++    description,
++    "passingScore" AS "pontuacaoAprovacao"
++   FROM quizzes;
+diff --git a/backend/src/models/notes.js b/backend/src/models/notes.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..7fe4ae859a0017667b9ceefe042a1e230ef9ed3b
+--- /dev/null
++++ b/backend/src/models/notes.js
+@@ -0,0 +1,41 @@
++const { consultarUm, executar, consultarTodos } = require('../database/connection.js');
++const Notas = {
++  procurarCursosPorId(parametros = []) {
++    return consultarUm('SELECT * FROM consulta_cursos WHERE id = $1', parametros);
++  },
++  procurarNotaPorUtilizadorIdAndAulaId(parametros = []) {
++    return consultarUm(
++      'SELECT * FROM consulta_notas WHERE "idUtilizador" = $1 AND "idAula" = $2',
++      parametros,
++    );
++  },
++  procurarExistentePorUtilizadorIdAndAulaId(parametros = []) {
++    return consultarUm(
++      'SELECT id FROM consulta_notas WHERE "idUtilizador" = $1 AND "idAula" = $2',
++      parametros,
++    );
++  },
++  atualizarNotasPorConteudoAndAtualizadoAtAndId(parametros = []) {
++    return executar('UPDATE notas SET conteudo = $1, atualizado_em = $2 WHERE id = $3', parametros);
++  },
++  inserirNotas(parametros = []) {
++    return executar(
++      'INSERT INTO notas (id, id_utilizador, id_aula, conteudo, criado_em, atualizado_em) VALUES ($1, $2, $3, $4, $5, $6)',
++      parametros,
++    );
++  },
++  listarNotasPorUtilizadorId(parametros = []) {
++    return consultarTodos(
++      `SELECT n.*, l.title as lesson_title, m.title as module_title, c.title as course_title, c.id as course_id
++       FROM consulta_notas n
++       JOIN consulta_aulas l ON n."idAula" = l.id
++       JOIN consulta_modulos_curso m ON l."idModulo" = m.id
++       JOIN consulta_cursos c ON m."idCurso" = c.id
++       WHERE n."idUtilizador" = $1
++       ORDER BY n."atualizadoEm" DESC`,
++      parametros,
++    );
++  },
++};
++
++module.exports = Notas;
+diff --git a/backend/src/models/project.js b/backend/src/models/project.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..746e7603a79dd0ade1ea4ddea2579334e81b8092
+--- /dev/null
++++ b/backend/src/models/project.js
+@@ -0,0 +1,39 @@
++const { consultarTodos, consultarUm, executar } = require('../database/connection.js');
++const Projeto = {
++  listarSubmissoesProjeto(parametros = []) {
++    return consultarTodos(
++      `SELECT s.*, u.name AS "studentName", u.username AS "studentUsername", l.title AS "lessonTitle", m."idCurso", c.title AS "tituloCurso"
++       FROM submissoes_projeto s JOIN consulta_utilizadores u ON u.id=s.id_utilizador JOIN consulta_aulas l ON l.id=s.id_aula
++       JOIN consulta_modulos_curso m ON m.id=l."idModulo" JOIN consulta_cursos c ON c.id=m."idCurso"
++       WHERE s.estado = 'SUBMITTED' AND ($2::boolean OR c."idFormador"=$1 OR EXISTS (SELECT 1 FROM colaboradores_curso cc WHERE cc.id_curso=c.id AND cc.id_utilizador=$1))
++       ORDER BY s.criado_em LIMIT 200`,
++      parametros,
++    );
++  },
++  procurarCursosPorId(parametros = []) {
++    return consultarUm('SELECT * FROM consulta_cursos WHERE id = $1', parametros);
++  },
++  procurarSubmissoesProjetoPorId(parametros = []) {
++    return consultarUm('SELECT * FROM submissoes_projeto WHERE id = $1', parametros);
++  },
++  reverProjetoSubmissao(parametros = []) {
++    return executar(
++      'UPDATE submissoes_projeto SET estado = $1, parecer = $2, revisto_por = $3, revisto_em = $4 WHERE id = $5',
++      parametros,
++    );
++  },
++  procurarSubmissoesProjetoPorIdUtilizadorAndIdAula(parametros = []) {
++    return consultarUm(
++      'SELECT id, url, estado AS status, parecer AS feedback FROM submissoes_projeto WHERE id_utilizador = $1 AND id_aula = $2 ORDER BY criado_em DESC LIMIT 1',
++      parametros,
++    );
++  },
++  inserirSubmissoesProjeto(parametros = []) {
++    return executar(
++      'INSERT INTO submissoes_projeto (id, id_utilizador, id_aula, url, criado_em) VALUES ($1, $2, $3, $4, $5)',
++      parametros,
++    );
++  },
++};
++
++module.exports = Projeto;
+diff --git a/backend/src/models/quiz.js b/backend/src/models/quiz.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..b26f83b02ae08bdafc89823854022ab3ab694e7e
+--- /dev/null
++++ b/backend/src/models/quiz.js
+@@ -0,0 +1,36 @@
++const { consultarTodos, consultarUm, executar } = require('../database/connection.js');
++const Questionario = {
++  listarSubmissoesQuestionario(parametros = []) {
++    return consultarTodos(
++      `SELECT s.*, u.name AS "studentName", u.username AS "studentUsername", l.title AS "lessonTitle", m."idCurso", c.title AS "tituloCurso"
++       FROM consulta_submissoes_questionario s JOIN consulta_utilizadores u ON u.id=s.id_utilizador JOIN consulta_aulas l ON l.id=s.id_aula
++       JOIN consulta_modulos_curso m ON m.id=l."idModulo" JOIN consulta_cursos c ON c.id=m."idCurso"
++       WHERE s.numero_pendente > 0 AND ($2::boolean OR c."idFormador"=$1 OR EXISTS (SELECT 1 FROM colaboradores_curso cc WHERE cc.id_curso=c.id AND cc.id_utilizador=$1))
++       ORDER BY s.criado_em LIMIT 200`,
++      parametros,
++    );
++  },
++  procurarCursosPorId(parametros = []) {
++    return consultarUm('SELECT * FROM consulta_cursos WHERE id = $1', parametros);
++  },
++  procurarTentativaPorId(parametros = []) {
++    return consultarUm('SELECT * FROM consulta_submissoes_questionario WHERE id = $1', parametros);
++  },
++  reverQuestionarioSubmissao(parametros = []) {
++    return executar(
++      'UPDATE submissoes_questionario SET nota = $1, aprovado = $2, numero_pendente = 0, revisto_por = $3, revisto_em = $4 WHERE id = $5',
++      parametros,
++    );
++  },
++  procurarRecentePorIdUtilizadorAndIdAula(parametros = []) {
++    return consultarUm(
++      'SELECT resultado_completo AS resultado FROM consulta_submissoes_questionario WHERE id_utilizador = $1 AND id_aula = $2 ORDER BY criado_em DESC, id DESC LIMIT 1',
++      parametros,
++    );
++  },
++  procurarGuardadoPorId(parametros = []) {
++    return consultarUm('SELECT "idAula" FROM consulta_questionarios WHERE id = $1', parametros);
++  },
++};
++
++module.exports = Questionario;
+diff --git a/backend/src/routes/notes.routes.js b/backend/src/routes/notes.routes.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..68d41004d0da5fe988b823a29df933c4a129d1bf
+--- /dev/null
++++ b/backend/src/routes/notes.routes.js
+@@ -0,0 +1,14 @@
++const { Router } = require('express');
++const { autenticar: autenticar } = require('../middleware/authentication.js');
++const {
++  obterNotasPorAulaId,
++  enviarNotasPorAulaId,
++  obterNotas,
++} = require('../controllers/notes.controller.js');
++const { assincronoTratador } = require('../middleware/asyncHandler.js');
++const router = Router();
++
++router.get('/:idAula', autenticar, assincronoTratador(obterNotasPorAulaId));
++router.post('/:idAula', autenticar, assincronoTratador(enviarNotasPorAulaId));
++router.get('/', autenticar, assincronoTratador(obterNotas));
++module.exports = router;
+diff --git a/backend/src/routes/project.routes.js b/backend/src/routes/project.routes.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..65a1acc54579745e3ab43580b40e87639061226e
+--- /dev/null
++++ b/backend/src/routes/project.routes.js
+@@ -0,0 +1,21 @@
++const { Router } = require('express');
++const { autenticar: autenticar, exigirFormacao } = require('../middleware/authentication.js');
++const {
++  obterProjetoAvaliacoes,
++  atualizarProjetoAvaliacoesPorId,
++  obterProjetoAulaPorId,
++  enviarProjetoAulaPorId,
++} = require('../controllers/project.controller.js');
++const { assincronoTratador } = require('../middleware/asyncHandler.js');
++const router = Router();
++
++router.use(autenticar);
++router.get(['/avaliacoes', '/reviews'], exigirFormacao, assincronoTratador(obterProjetoAvaliacoes));
++router.put(
++  ['/avaliacoes/:id', '/reviews/:id'],
++  exigirFormacao,
++  assincronoTratador(atualizarProjetoAvaliacoesPorId),
++);
++router.get('/lesson/:id', assincronoTratador(obterProjetoAulaPorId));
++router.post('/lesson/:id', assincronoTratador(enviarProjetoAulaPorId));
++module.exports = router;
+diff --git a/backend/src/routes/quiz.routes.js b/backend/src/routes/quiz.routes.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..ca0293c6056b62e1003a447de26a58194f47c529
+--- /dev/null
++++ b/backend/src/routes/quiz.routes.js
+@@ -0,0 +1,30 @@
++const { Router } = require('express');
++const { autenticar: autenticar, exigirFormacao } = require('../middleware/authentication.js');
++const {
++  obterQuestionarioAvaliacoes,
++  atualizarQuestionarioAvaliacoesPorId,
++  obterQuestionarioAulaPorAulaId,
++  enviarQuestionarioPorQuestionarioIdSubmeter,
++} = require('../controllers/quiz.controller.js');
++const { assincronoTratador } = require('../middleware/asyncHandler.js');
++const router = Router();
++
++router.get(
++  ['/avaliacoes', '/reviews'],
++  autenticar,
++  exigirFormacao,
++  assincronoTratador(obterQuestionarioAvaliacoes),
++);
++router.put(
++  ['/avaliacoes/:id', '/reviews/:id'],
++  autenticar,
++  exigirFormacao,
++  assincronoTratador(atualizarQuestionarioAvaliacoesPorId),
++);
++router.get('/lesson/:idAula', autenticar, assincronoTratador(obterQuestionarioAulaPorAulaId));
++router.post(
++  ['/:idQuestionario/submeter', '/:idQuestionario/submit'],
++  autenticar,
++  assincronoTratador(enviarQuestionarioPorQuestionarioIdSubmeter),
++);
++module.exports = router;
+diff --git a/backend/src/services/reviews.js b/backend/src/services/reviews.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..ce89058169b046231d183fe7ca2298376dbf9b42
+--- /dev/null
++++ b/backend/src/services/reviews.js
+@@ -0,0 +1,192 @@
++const { lerJsonCompativel } = require('../utils/fieldCompatibility.js');
++const { consultarUm, executar, transacao } = require('../database/connection.js');
++const { aulaComCurso } = require('./courseAccess.js');
++const { randomUUID } = require('node:crypto');
++const parse = (valor, fallback) => {
++  try {
++    return typeof valor === 'string' ? lerJsonCompativel(valor) : valor || fallback;
++  } catch {
++    return fallback;
++  }
++};
++
++const normalizar = (text) =>
++  String(text || '')
++    .normalize('NFD')
++    .replace(/[\u0300-\u036f]/g, '')
++    .toLowerCase()
++    .replace(/[^a-z0-9\s]/g, ' ')
++    .replace(/\s+/g, ' ')
++    .trim();
++
++async function carregarAvaliacao(aulaId) {
++  const aula = await aulaComCurso(aulaId);
++  if (!aula || aula.type !== 'quiz') return null;
++  const conteudo = parse(aula.content, {});
++  const perguntas = Array.isArray(conteudo.questions) ? conteudo.questions : [];
++  const formatted = perguntas.map((q, indice) => ({
++    ...q,
++    id: String(q.id || `q-${indice}`),
++    type: q.type || 'single',
++    points: Math.max(1, Math.min(100, Number(q.points) || 10)),
++    options: (Array.isArray(q.options) ? q.options : []).map((opcao, opcaoIndice) => ({
++      id: String(opcao?.id || `opt-${indice}-${opcaoIndice}`),
++      text: typeof opcao === 'string' ? opcao : String(opcao?.text || ''),
++      isCorrect:
++        typeof opcao === 'string'
++          ? opcaoIndice === Number(q.indiceOpcaoCorreta ?? -1)
++          : opcao?.isCorrect === true,
++    })),
++  }));
++
++  return {
++    idAula: aula.id,
++    idCurso: aula.idCurso,
++    id: aula.id,
++    title: conteudo.title || aula.title,
++    description: conteudo.description || '',
++    pontuacaoAprovacao: Math.max(
++      1,
++      Math.min(100, Number(conteudo.pontuacaoAprovacao) || 70),
++    ),
++    questions: formatted,
++  };
++}
++
++function publicoAvaliacao(questionario) {
++  if (!questionario) return null;
++
++  return {
++    id: questionario.id,
++    idAula: questionario.idAula,
++    title: questionario.title,
++    description: questionario.description,
++    pontuacaoAprovacao: questionario.pontuacaoAprovacao,
++    questions: questionario.questions.map((q) => ({
++      id: q.id,
++      type: q.type,
++      question: q.question,
++      points: q.points,
++      gradingMode: q.gradingMode,
++      minWords: q.minWords,
++      options: q.options.map(({ id, text }) => ({
++        id,
++        text,
++      })),
++    })),
++  };
++}
++
++function classificarAvaliacao(questionario, answers) {
++  if (
++    !answers ||
++    typeof answers !== 'object' ||
++    Array.isArray(answers) ||
++    JSON.stringify(answers).length > 60000
++  )
++    throw new Error('Respostas inválidas.');
++  if (!questionario.questions.length) throw new Error('O questionário ainda não tem perguntas.');
++  let earned = 0;
++  let total = 0;
++  let corretaContar = 0;
++  let pendente = 0;
++  const resultados = questionario.questions.map((q) => {
++    const resposta = answers[q.id];
++    let isCorreta;
++    if (q.type === 'open-ended') {
++      if (typeof resposta !== 'string' || !resposta.trim() || resposta.length > 5000)
++        throw new Error('Responda a todas as perguntas. Use até 5000 caracteres por resposta.');
++      const keywords = Array.isArray(q.keywords) ? q.keywords.map(normalizar).filter(Boolean) : [];
++      if (q.gradingMode === 'teacher' || !keywords.length) {
++        pendente++;
++        isCorreta = null;
++      } else {
++        const matched = keywords.filter((word) => normalizar(resposta).includes(word)).length;
++
++        isCorreta =
++          resposta.trim().split(/\s+/).length >= (Number(q.minWords) || 1) &&
++          (matched / keywords.length >= 0.5 || matched >= Math.min(2, keywords.length));
++      }
++    } else {
++      const selecionado = q.type === 'multiple' ? resposta : [resposta];
++      if (
++        !Array.isArray(selecionado) ||
++        !selecionado.length ||
++        selecionado.some((id) => typeof id !== 'string' || !q.options.some((o) => o.id === id))
++      )
++        throw new Error('Selecione uma resposta válida em cada pergunta.');
++      const correta = q.options.filter((o) => o.isCorrect).map((o) => o.id);
++      if (!correta.length)
++        throw new Error('O formador ainda não configurou as respostas deste questionário.');
++      const unique = new Set(selecionado);
++
++      isCorreta = unique.size === correta.length && correta.every((id) => unique.has(id));
++    }
++
++    total += q.points;
++    if (isCorreta) {
++      earned += q.points;
++      corretaContar++;
++    }
++
++    return {
++      questionId: q.id,
++      isCorrect: isCorreta,
++      correctOptionIds: q.options.filter((o) => o.isCorrect).map((o) => o.id),
++      explanation: q.explanation || '',
++      expectedAnswer: q.expectedAnswer || '',
++    };
++  });
++  const pontuacao = Math.round((earned / total) * 100);
++
++  return {
++    score: pontuacao,
++    passed: pendente === 0 && pontuacao >= questionario.pontuacaoAprovacao,
++    correctCount: corretaContar,
++    totalCount: questionario.questions.length,
++    earnedXp: 0,
++    pendingTeacherReviewCount: pendente,
++    results: resultados,
++  };
++}
++
++async function registarAvaliacao(utilizadorId, questionario, answers, resultado) {
++  const id = randomUUID();
++
++  const respostas = Object.fromEntries(questionario.questions.map(({ id }) => [id, answers[id]]));
++  await transacao(async () => {
++    await executar(
++      `INSERT INTO submissoes_questionario
++         (id, id_utilizador, id_aula, resultado, nota, aprovado, numero_pendente, criado_em)
++       VALUES ($1, $2, $3, $4::jsonb - ARRAY['score', 'passed', 'pendingTeacherReviewCount'], $5, $6, $7, $8)`,
++      [
++        id,
++        utilizadorId,
++        questionario.idAula,
++        JSON.stringify(resultado),
++        resultado.score,
++        resultado.passed,
++        resultado.pendingTeacherReviewCount,
++        new Date().toISOString(),
++      ],
++    );
++    await executar('SELECT nexo_guardar_respostas($1, $2::jsonb)', [id, JSON.stringify(respostas)]);
++  });
++
++  return id;
++}
++
++async function temAprovadoAvaliacao(utilizadorId, aulaId) {
++  return Boolean(
++    await consultarUm(
++      'SELECT id FROM submissoes_questionario WHERE id_utilizador = $1 AND id_aula = $2 AND aprovado = true LIMIT 1',
++      [utilizadorId, aulaId],
++    ),
++  );
++}
++
++exports.carregarAvaliacao = carregarAvaliacao;
++exports.publicoAvaliacao = publicoAvaliacao;
++exports.classificarAvaliacao = classificarAvaliacao;
++exports.registarAvaliacao = registarAvaliacao;
++exports.temAprovadoAvaliacao = temAprovadoAvaliacao;

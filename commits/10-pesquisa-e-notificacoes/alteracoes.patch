@@ -1,0 +1,1463 @@
+From 4a35c55bb6cf74e3b4b2c09b33c02dbf622073d1 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Tiago=20Martins=20=28Simula=C3=A7=C3=A3o=29?=
+ <tiago.martins@example.invalid>
+Date: Thu, 12 Nov 2026 16:40:00 +0000
+Subject: [PATCH] =?UTF-8?q?Integrar=20pesquisa=20global,=20notifica=C3=A7?=
+ =?UTF-8?q?=C3=B5es=20e=20metadados?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Juntar a pesquisa na navegação, a apresentação de avisos de conta e os metadados das páginas. As notificações persistentes são separadas dos alertas momentâneos da interface.
+
+Acrescenta notificações persistentes por utilizador.
+---
+ .../migrations/001_10_notificacoes.sql        |  38 ++
+ .../components/GlobalSearch/GlobalSearch.css  | 393 ++++++++++++++++++
+ .../components/GlobalSearch/GlobalSearch.jsx  | 279 +++++++++++++
+ frontend/src/components/GlobalSearch/index.js |   3 +
+ .../Notifications/Notifications.css           | 221 ++++++++++
+ .../Notifications/Notifications.jsx           | 269 ++++++++++++
+ frontend/src/components/SEO/SEO.jsx           |  92 ++++
+ frontend/src/components/SEO/index.js          |   3 +
+ .../src/pages/NotFoundPage/NotFoundPage.css   |  34 ++
+ .../src/pages/NotFoundPage/NotFoundPage.jsx   |  24 ++
+ frontend/src/pages/NotFoundPage/index.js      |   3 +
+ 11 files changed, 1359 insertions(+)
+ create mode 100644 backend/src/database/migrations/001_10_notificacoes.sql
+ create mode 100644 frontend/src/components/GlobalSearch/GlobalSearch.css
+ create mode 100644 frontend/src/components/GlobalSearch/GlobalSearch.jsx
+ create mode 100644 frontend/src/components/GlobalSearch/index.js
+ create mode 100644 frontend/src/components/Notifications/Notifications.css
+ create mode 100644 frontend/src/components/Notifications/Notifications.jsx
+ create mode 100644 frontend/src/components/SEO/SEO.jsx
+ create mode 100644 frontend/src/components/SEO/index.js
+ create mode 100644 frontend/src/pages/NotFoundPage/NotFoundPage.css
+ create mode 100644 frontend/src/pages/NotFoundPage/NotFoundPage.jsx
+ create mode 100644 frontend/src/pages/NotFoundPage/index.js
+
+diff --git a/backend/src/database/migrations/001_10_notificacoes.sql b/backend/src/database/migrations/001_10_notificacoes.sql
+new file mode 100644
+index 0000000000000000000000000000000000000000..836da2ab93721657c72ccf12ddaff10bb3dc8461
+--- /dev/null
++++ b/backend/src/database/migrations/001_10_notificacoes.sql
+@@ -0,0 +1,38 @@
++CREATE TABLE notificacoes (
++  id text CONSTRAINT notificacoes_id_not_null NOT NULL,
++  id_utilizador text CONSTRAINT notificacoes_id_utilizador_not_null NOT NULL,
++  tipo text CONSTRAINT notificacoes_tipo_not_null NOT NULL,
++  titulo text CONSTRAINT notificacoes_titulo_not_null NOT NULL,
++  conteudo text CONSTRAINT notificacoes_conteudo_not_null NOT NULL,
++  ligacao text,
++  esta_lida boolean DEFAULT false CONSTRAINT notificacoes_esta_lida_not_null NOT NULL,
++  criado_em timestamp with time zone CONSTRAINT notificacoes_criado_em_not_null NOT NULL
++);
++
++ALTER TABLE notificacoes ADD CONSTRAINT notificacoes_pkey PRIMARY KEY (id);
++
++ALTER TABLE notificacoes ADD CONSTRAINT notificacoes_id_utilizador_fkey FOREIGN KEY (id_utilizador) REFERENCES utilizadores(id) ON DELETE CASCADE;
++
++CREATE INDEX idx_notificacoes_utilizador ON notificacoes USING btree (id_utilizador);
++
++CREATE VIEW notifications AS
++ SELECT id,
++    id_utilizador AS "userId",
++    tipo AS type,
++    titulo AS title,
++    conteudo AS content,
++    ligacao AS link,
++    esta_lida::integer AS "isRead",
++    criado_em AS "createdAt"
++   FROM notificacoes;
++
++CREATE VIEW consulta_notificacoes AS
++ SELECT id,
++    "userId" AS "idUtilizador",
++    type,
++    title,
++    content,
++    link,
++    "isRead" AS "estaLida",
++    "createdAt" AS "criadoEm"
++   FROM notifications;
+diff --git a/frontend/src/components/GlobalSearch/GlobalSearch.css b/frontend/src/components/GlobalSearch/GlobalSearch.css
+new file mode 100644
+index 0000000000000000000000000000000000000000..6e4b20a1ea903750ff7c840c8e84614ae302bc3c
+--- /dev/null
++++ b/frontend/src/components/GlobalSearch/GlobalSearch.css
+@@ -0,0 +1,393 @@
++@layer components {
++  .global-search-panel {
++    position: relative;
++    width: 100%;
++    max-width: 28rem;
++  }
++
++  .global-search-form {
++    position: relative;
++    width: 100%;
++  }
++
++  .global-search-search {
++    pointer-events: none;
++    position: absolute;
++    left: 0.875rem;
++    top: 50%;
++    height: 1rem;
++    width: 1rem;
++    --nexo-translate-y: -50%;
++    transform: translate(var(--nexo-translate-x), var(--nexo-translate-y))
++      rotate(var(--nexo-rotate)) skewX(var(--nexo-skew-x)) skewY(var(--nexo-skew-y))
++      scaleX(var(--nexo-scale-x)) scaleY(var(--nexo-scale-y));
++    --nexo-text-opacity: 1;
++    color: rgb(150 150 150 / var(--nexo-text-opacity, 1));
++  }
++
++  .global-search-field {
++    width: 100%;
++    border-radius: 1rem;
++    border-width: 1px;
++    border-color: rgb(229 229 229 / 0.9);
++    background-color: rgb(243 243 243 / 0.9);
++    padding-top: 0.5rem;
++    padding-bottom: 0.5rem;
++    padding-left: 2.5rem;
++    padding-right: 2.25rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 450;
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++    transition-property: all;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 150ms;
++  }
++
++  .global-search-field::placeholder {
++    --nexo-text-opacity: 1;
++    color: rgb(150 150 150 / var(--nexo-text-opacity, 1));
++  }
++
++  .global-search-field:hover {
++    border-color: rgb(59 130 246 / 0.5);
++  }
++
++  .global-search-field:focus {
++    --nexo-border-opacity: 1;
++    border-color: rgb(37 99 235 / var(--nexo-border-opacity, 1));
++    outline: 2px solid transparent;
++    outline-offset: 2px;
++    --nexo-ring-offset-shadow: var(--nexo-ring-inset) 0 0 0 var(--nexo-ring-offset-width)
++      var(--nexo-ring-offset-color);
++    --nexo-ring-shadow: var(--nexo-ring-inset) 0 0 0 calc(2px + var(--nexo-ring-offset-width))
++      var(--nexo-ring-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow), var(--nexo-ring-shadow), var(--nexo-shadow, 0 0 #0000);
++    --nexo-ring-color: rgb(59 130 246 / 0.2);
++  }
++
++  @media (min-width: 640px) {
++    .global-search-field {
++      font-size: 0.875rem;
++      line-height: 1.25rem;
++    }
++  }
++
++  .global-search-button {
++    position: absolute;
++    right: 0.75rem;
++    top: 50%;
++    --nexo-translate-y: -50%;
++    transform: translate(var(--nexo-translate-x), var(--nexo-translate-y))
++      rotate(var(--nexo-rotate)) skewX(var(--nexo-skew-x)) skewY(var(--nexo-skew-y))
++      scaleX(var(--nexo-scale-x)) scaleY(var(--nexo-scale-y));
++    cursor: pointer;
++    --nexo-text-opacity: 1;
++    color: rgb(150 150 150 / var(--nexo-text-opacity, 1));
++  }
++
++  .global-search-button:hover {
++    --nexo-text-opacity: 1;
++    color: rgb(82 82 82 / var(--nexo-text-opacity, 1));
++  }
++
++  .global-search-loader2 {
++    height: 0.875rem;
++    width: 0.875rem;
++    animation: spin 1s linear infinite;
++  }
++
++  .global-search-x {
++    height: 0.875rem;
++    width: 0.875rem;
++  }
++
++  .global-search-panel-2 {
++    position: absolute;
++    top: 100%;
++    left: 0px;
++    right: 0px;
++    z-index: 50;
++    margin-top: 0.5rem;
++    max-height: 420px;
++    animation: fadeIn 0.15s ease-out forwards;
++    overflow: hidden;
++    overflow-y: auto;
++    border-radius: 1rem;
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(255 255 255 / var(--nexo-bg-opacity, 1));
++    --nexo-shadow: 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);
++    --nexo-shadow-colored:
++      0 20px 25px -5px var(--nexo-shadow-color), 0 8px 10px -6px var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++  }
++
++  .global-search-panel-3 {
++    padding: 1rem;
++    text-align: center;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    --nexo-text-opacity: 1;
++    color: rgb(115 115 115 / var(--nexo-text-opacity, 1));
++  }
++
++  .global-search-panel-4 {
++    border-bottom-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(243 243 243 / var(--nexo-border-opacity, 1));
++    padding: 0.5rem;
++  }
++
++  .global-search-panel-5 {
++    display: flex;
++    align-items: center;
++    gap: 0.375rem;
++    padding-left: 0.75rem;
++    padding-right: 0.75rem;
++    padding-top: 0.375rem;
++    padding-bottom: 0.375rem;
++    font-size: 11px;
++    font-weight: 600;
++    text-transform: uppercase;
++    letter-spacing: 0.05em;
++    --nexo-text-opacity: 1;
++    color: rgb(150 150 150 / var(--nexo-text-opacity, 1));
++  }
++
++  .global-search-book-open {
++    height: 0.875rem;
++    width: 0.875rem;
++    --nexo-text-opacity: 1;
++    color: rgb(59 130 246 / var(--nexo-text-opacity, 1));
++  }
++
++  .global-search-panel-6 > :not([hidden]) ~ :not([hidden]) {
++    --nexo-space-y-reverse: 0;
++    margin-top: calc(0.25rem * calc(1 - var(--nexo-space-y-reverse)));
++    margin-bottom: calc(0.25rem * var(--nexo-space-y-reverse));
++  }
++
++  .global-search-button-2 {
++    display: flex;
++    width: 100%;
++    cursor: pointer;
++    align-items: center;
++    gap: 0.75rem;
++    border-radius: 0.75rem;
++    padding: 0.5rem;
++    text-align: left;
++    transition-property: color, background-color, border-color, text-decoration-color, fill, stroke;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 150ms;
++  }
++
++  .global-search-button-2:hover {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(250 250 250 / var(--nexo-bg-opacity, 1));
++  }
++
++  .global-search-panel-7 {
++    height: 2.25rem;
++    width: 2.25rem;
++    flex-shrink: 0;
++    overflow: hidden;
++    border-radius: 0.5rem;
++    border-width: 1px;
++    border-color: rgb(229 229 229 / 0.6);
++    --nexo-bg-opacity: 1;
++    background-color: rgb(243 243 243 / var(--nexo-bg-opacity, 1));
++  }
++
++  .global-search-image {
++    height: 100%;
++    width: 100%;
++    object-fit: cover;
++  }
++
++  .global-search-panel-8 {
++    display: flex;
++    height: 100%;
++    width: 100%;
++    align-items: center;
++    justify-content: center;
++    --nexo-text-opacity: 1;
++    color: rgb(150 150 150 / var(--nexo-text-opacity, 1));
++  }
++
++  .global-search-book-open-2 {
++    height: 1rem;
++    width: 1rem;
++  }
++
++  .global-search-panel-9 {
++    min-width: 0px;
++    flex: 1 1 0%;
++  }
++
++  .global-search-description {
++    overflow: hidden;
++    text-overflow: ellipsis;
++    white-space: nowrap;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++  }
++
++  .ui-group:hover .global-search-description {
++    --nexo-text-opacity: 1;
++    color: rgb(37 99 235 / var(--nexo-text-opacity, 1));
++  }
++
++  .global-search-description-2 {
++    overflow: hidden;
++    text-overflow: ellipsis;
++    white-space: nowrap;
++    font-size: 11px;
++    --nexo-text-opacity: 1;
++    color: rgb(115 115 115 / var(--nexo-text-opacity, 1));
++  }
++
++  .global-search-label {
++    flex-shrink: 0;
++    border-radius: 0.375rem;
++    --nexo-bg-opacity: 1;
++    background-color: rgb(239 246 255 / var(--nexo-bg-opacity, 1));
++    padding-left: 0.5rem;
++    padding-right: 0.5rem;
++    padding-top: 0.125rem;
++    padding-bottom: 0.125rem;
++    font-size: 10px;
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(37 99 235 / var(--nexo-text-opacity, 1));
++  }
++
++  .global-search-panel-10 {
++    padding: 0.5rem;
++  }
++
++  .global-search-user {
++    height: 0.875rem;
++    width: 0.875rem;
++    --nexo-text-opacity: 1;
++    color: rgb(99 102 241 / var(--nexo-text-opacity, 1));
++  }
++
++  .global-search-panel-11 {
++    display: flex;
++    width: 100%;
++    cursor: pointer;
++    align-items: center;
++    justify-content: space-between;
++    gap: 0.75rem;
++    border-radius: 0.75rem;
++    padding: 0.5rem;
++    text-align: left;
++    transition-property: color, background-color, border-color, text-decoration-color, fill, stroke;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 150ms;
++  }
++
++  .global-search-panel-11:hover {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(250 250 250 / var(--nexo-bg-opacity, 1));
++  }
++
++  .global-search-panel-12 {
++    display: flex;
++    min-width: 0px;
++    flex: 1 1 0%;
++    align-items: center;
++    gap: 0.625rem;
++  }
++
++  .global-search-description-3 {
++    overflow: hidden;
++    text-overflow: ellipsis;
++    white-space: nowrap;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++  }
++
++  .ui-group:hover .global-search-description-3 {
++    --nexo-text-opacity: 1;
++    color: rgb(79 70 229 / var(--nexo-text-opacity, 1));
++  }
++
++  .global-search-panel-13 {
++    display: flex;
++    flex-shrink: 0;
++    align-items: center;
++    gap: 0.25rem;
++  }
++
++  .global-search-button-3 {
++    border-radius: 0.5rem;
++    padding: 0.375rem;
++    --nexo-text-opacity: 1;
++    color: rgb(150 150 150 / var(--nexo-text-opacity, 1));
++    transition-property: color, background-color, border-color, text-decoration-color, fill, stroke;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 150ms;
++  }
++
++  .global-search-button-3:hover {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(239 246 255 / var(--nexo-bg-opacity, 1));
++    --nexo-text-opacity: 1;
++    color: rgb(37 99 235 / var(--nexo-text-opacity, 1));
++  }
++
++  .global-search-arrow-right {
++    height: 0.875rem;
++    width: 0.875rem;
++    --nexo-text-opacity: 1;
++    color: rgb(150 150 150 / var(--nexo-text-opacity, 1));
++    transition-property: all;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 150ms;
++  }
++
++  .ui-group:hover .global-search-arrow-right {
++    --nexo-translate-x: 0.125rem;
++    transform: translate(var(--nexo-translate-x), var(--nexo-translate-y))
++      rotate(var(--nexo-rotate)) skewX(var(--nexo-skew-x)) skewY(var(--nexo-skew-y))
++      scaleX(var(--nexo-scale-x)) scaleY(var(--nexo-scale-y));
++    --nexo-text-opacity: 1;
++    color: rgb(99 102 241 / var(--nexo-text-opacity, 1));
++  }
++
++  .global-search-panel-14 {
++    border-top-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(243 243 243 / var(--nexo-border-opacity, 1));
++    background-color: rgb(250 250 250 / 0.5);
++    padding: 0.5rem;
++    text-align: center;
++  }
++
++  .global-search-button-4 {
++    cursor: pointer;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 500;
++    --nexo-text-opacity: 1;
++    color: rgb(37 99 235 / var(--nexo-text-opacity, 1));
++  }
++
++  .global-search-button-4:hover {
++    text-decoration-line: underline;
++  }
++}
+diff --git a/frontend/src/components/GlobalSearch/GlobalSearch.jsx b/frontend/src/components/GlobalSearch/GlobalSearch.jsx
+new file mode 100644
+index 0000000000000000000000000000000000000000..108b21d6ef5ab4dc9b93506d9880da6f48cba1e5
+--- /dev/null
++++ b/frontend/src/components/GlobalSearch/GlobalSearch.jsx
+@@ -0,0 +1,279 @@
++import './GlobalSearch.css';
++import { useState, useEffect, useRef } from 'react';
++import { useNavigate } from 'react-router-dom';
++import {
++  LuSearch as Search,
++  LuBookOpen as BookOpen,
++  LuUser as Utilizador,
++  LuX as X,
++  LuArrowRight as ArrowRight,
++  LuLoaderCircle as Loader2,
++  LuMessageSquare as MessageSquare,
++} from 'react-icons/lu';
++import { Avatar } from '../Avatar';
++import { api } from '../../services/api';
++import { formatarCursoPreco } from '../../utils/formatting';
++import { useAutenticacao } from '../../contexts/AuthContext';
++
++export const PesquisaGlobal = ({ onClose: onFechar } = {}) => {
++  const { user: utilizador } = useAutenticacao();
++  const [consultar, definirConsultar] = useState('');
++  const [isAbrir, definirIsAbrir] = useState(false);
++  const [carregamento, definirCarregamento] = useState(false);
++  const [cursos, definirCursos] = useState([]);
++  const [utilizadores, definirUtilizadores] = useState([]);
++  const containerRef = useRef(null);
++  const navigate = useNavigate();
++
++  useEffect(() => {
++    const tratarClickOutside = (evento) => {
++      if (containerRef.current && !containerRef.current.contains(evento.target)) {
++        definirIsAbrir(false);
++      }
++    };
++
++    document.addEventListener('mousedown', tratarClickOutside);
++
++    return () => document.removeEventListener('mousedown', tratarClickOutside);
++  }, []);
++  useEffect(() => {
++    if (!consultar.trim()) {
++      definirCursos([]);
++      definirUtilizadores([]);
++      definirIsAbrir(false);
++
++      return;
++    }
++
++    const timer = setTimeout(async () => {
++      definirCarregamento(true);
++      try {
++        const [cursosResposta, utilizadoresResposta] = await Promise.allSettled([
++          api
++            .get('/cursos', {
++              params: {
++                search: consultar.trim(),
++              },
++            })
++            .then(({ data: dados }) => dados),
++          api
++            .get(
++              `/social/utilizadores/pesquisar?query=${encodeURIComponent(consultar.trim() === undefined ? '' : consultar.trim())}`,
++            )
++            .then(({ data: dados }) => dados),
++        ]);
++        const foundCursos =
++          cursosResposta.status === 'fulfilled' && Array.isArray(cursosResposta.value)
++            ? cursosResposta.value.slice(0, 4)
++            : [];
++        const foundUtilizadores =
++          utilizadoresResposta.status === 'fulfilled' && Array.isArray(utilizadoresResposta.value)
++            ? utilizadoresResposta.value.slice(0, 4)
++            : [];
++
++        definirCursos(foundCursos);
++        definirUtilizadores(foundUtilizadores);
++        definirIsAbrir(true);
++      } catch {
++      } finally {
++        definirCarregamento(false);
++      }
++    }, 220);
++
++    return () => clearTimeout(timer);
++  }, [consultar]);
++  if (!utilizador) return null;
++  const tratarSubmeter = (evento) => {
++    evento.preventDefault();
++    if (!consultar.trim()) return;
++    definirIsAbrir(false);
++    onFechar?.();
++    navigate(`/search?q=${encodeURIComponent(consultar.trim())}`);
++  };
++
++  const tratarSelecionarCurso = (curso) => {
++    definirIsAbrir(false);
++    definirConsultar('');
++    onFechar?.();
++    navigate(`/cursos/${curso.id || curso.slug}`);
++  };
++
++  const tratarSelecionarUtilizador = (utilizador2) => {
++    definirIsAbrir(false);
++    definirConsultar('');
++    onFechar?.();
++    navigate(`/perfil/${utilizador2.username}`);
++  };
++
++  const temResultados = cursos.length > 0 || utilizadores.length > 0;
++
++  return (
++    <div
++      ref={containerRef}
++      className="global-search-panel"
++    >
++      <form
++        onSubmit={tratarSubmeter}
++        className="global-search-form"
++      >
++        <Search className="global-search-search" />
++        <input
++          type="text"
++          placeholder="Pesquisar cursos e pessoas..."
++          value={consultar}
++          onFocus={() => {
++            if (consultar.trim() && temResultados) definirIsAbrir(true);
++          }}
++          onChange={(evento) => definirConsultar(evento.target.value)}
++          className="global-search-field"
++        />
++        {consultar && (
++          <button
++            type="button"
++            onClick={() => {
++              definirConsultar('');
++              definirIsAbrir(false);
++            }}
++            className="global-search-button"
++          >
++            {carregamento ? (
++              <Loader2 className="global-search-loader2" />
++            ) : (
++              <X className="global-search-x" />
++            )}
++          </button>
++        )}
++      </form>
++
++      {isAbrir && (
++        <div className="global-search-panel-2">
++          {!temResultados && !carregamento && (
++            <div className="global-search-panel-3">
++              Nenhum resultado encontrado para "{consultar}"
++            </div>
++          )}
++
++          {cursos.length > 0 && (
++            <div className="global-search-panel-4">
++              <div className="global-search-panel-5">
++                <BookOpen className="global-search-book-open" />
++                <span>Cursos</span>
++              </div>
++              <div className="global-search-panel-6">
++                {cursos.map((curso) => (
++                  <button
++                    key={curso.id || curso.slug}
++                    type="button"
++                    onClick={() => tratarSelecionarCurso(curso)}
++                    className="global-search-button-2 ui-group"
++                  >
++                    <div className="global-search-panel-7">
++                      {curso.urlMiniatura ? (
++                        <img
++                          src={curso.urlMiniatura}
++                          alt={curso.title}
++                          className="global-search-image"
++                        />
++                      ) : (
++                        <div className="global-search-panel-8">
++                          <BookOpen className="global-search-book-open-2" />
++                        </div>
++                      )}
++                    </div>
++                    <div className="global-search-panel-9">
++                      <p className="global-search-description">{curso.title}</p>
++                      <p className="global-search-description-2">
++                        {curso.category} •{' '}
++                        {curso.difficulty === 'Beginner'
++                          ? 'Iniciante'
++                          : curso.difficulty === 'Intermediate'
++                            ? 'Intermédio'
++                            : curso.difficulty === 'Advanced'
++                              ? 'Avançado'
++                              : curso.difficulty || 'Geral'}
++                      </p>
++                    </div>
++                    <span className="global-search-label">{formatarCursoPreco(curso)}</span>
++                  </button>
++                ))}
++              </div>
++            </div>
++          )}
++
++          {utilizadores.length > 0 && (
++            <div className="global-search-panel-10">
++              <div className="global-search-panel-5">
++                <Utilizador className="global-search-user" />
++                <span>Pessoas</span>
++              </div>
++              <div className="global-search-panel-6">
++                {utilizadores.map((u) => (
++                  <div
++                    key={u.id || u.username}
++                    onClick={() => tratarSelecionarUtilizador(u)}
++                    className="global-search-panel-11 ui-group"
++                  >
++                    <div className="global-search-panel-12">
++                      <Avatar
++                        src={u.urlAvatar}
++                        name={u.name}
++                        role={u.role}
++                        size="sm"
++                      />
++                      <div className="global-search-panel-9">
++                        <p className="global-search-description-3">{u.name}</p>
++                        <p className="global-search-description-2">
++                          @{u.username} •{' '}
++                          {u.role === 'CREATOR'
++                            ? 'Formador'
++                            : u.role === 'ADMIN'
++                              ? 'Administrador'
++                              : 'Estudante'}
++                        </p>
++                      </div>
++                    </div>
++                    <div className="global-search-panel-13">
++                      <button
++                        type="button"
++                        onClick={(evento) => {
++                          evento.stopPropagation();
++                          definirIsAbrir(false);
++                          definirConsultar('');
++                          onFechar?.();
++                          navigate(`/messages?idUtilizador=${u.id}`, {
++                            state: {
++                              peer: u,
++                            },
++                          });
++                        }}
++                        className="global-search-button-3"
++                        title="Enviar mensagem direta"
++                      >
++                        <MessageSquare className="global-search-x" />
++                      </button>
++                      <ArrowRight className="global-search-arrow-right" />
++                    </div>
++                  </div>
++                ))}
++              </div>
++            </div>
++          )}
++
++          {temResultados && (
++            <div className="global-search-panel-14">
++              <button
++                type="button"
++                onClick={tratarSubmeter}
++                className="global-search-button-4"
++              >
++                Ver todos os resultados para "{consultar}" →
++              </button>
++            </div>
++          )}
++        </div>
++      )}
++    </div>
++  );
++};
++
++export default PesquisaGlobal;
+diff --git a/frontend/src/components/GlobalSearch/index.js b/frontend/src/components/GlobalSearch/index.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..b777182bb4c4ec6bf6c66dcd9cb374d3927a896f
+--- /dev/null
++++ b/frontend/src/components/GlobalSearch/index.js
+@@ -0,0 +1,3 @@
++export * from './GlobalSearch';
++
++export { default } from './GlobalSearch';
+diff --git a/frontend/src/components/Notifications/Notifications.css b/frontend/src/components/Notifications/Notifications.css
+new file mode 100644
+index 0000000000000000000000000000000000000000..98a21e5dadb308480e8f1048d27cea3114351c41
+--- /dev/null
++++ b/frontend/src/components/Notifications/Notifications.css
+@@ -0,0 +1,221 @@
++@layer components {
++  .notifications-trigger {
++    position: relative;
++    display: inline-flex;
++    align-items: center;
++    justify-content: center;
++    padding: 10px;
++    border-radius: 8px;
++    color: var(--text-primary);
++  }
++  .notifications-trigger:hover {
++    background: var(--notifica-hover, var(--bg-secondary));
++    color: var(--interface-destaque, #2563eb);
++  }
++  .notifications-trigger svg {
++    width: 19px;
++    height: 19px;
++  }
++  .notifications-trigger > span {
++    position: absolute;
++    top: -2px;
++    right: -3px;
++    padding: 1px 4px;
++    min-width: 16px;
++    border-radius: 4px;
++    background: #2563eb;
++    color: #fff;
++    font-size: 10px;
++    font-weight: 600;
++    line-height: 14px;
++    text-align: center;
++  }
++  .notifications-center {
++    --notifica-linha: var(--interface-linha, var(--border-color));
++    --notifica-texto: var(--text-primary);
++    --notifica-secundario: var(--text-secondary);
++    --notifica-hover: var(--bg-secondary, var(--border-color));
++    --notifica-nova: var(--interface-superficie, var(--bg-card));
++  }
++  .notifications-summary {
++    margin: 0 0 18px;
++    color: var(--notifica-secundario);
++    font-size: 13px;
++    line-height: 1.5;
++  }
++  .notifications-toolbar {
++    display: flex;
++    flex-wrap: wrap;
++    align-items: center;
++    justify-content: space-between;
++    gap: 12px;
++    border-bottom: 1px solid var(--notifica-linha);
++  }
++  .notifications-filters {
++    display: flex;
++    gap: 20px;
++  }
++  .notifications-filters button {
++    padding: 0 0 12px;
++    border-bottom: 2px solid transparent;
++    font-size: 13px;
++    color: var(--notifica-secundario);
++    font-weight: 500;
++  }
++  .notifications-filters button[aria-pressed='true'] {
++    border-color: #2563eb;
++    color: var(--interface-destaque, #2563eb);
++  }
++  .notifications-read-all {
++    display: inline-flex;
++    align-items: center;
++    gap: 6px;
++    padding-bottom: 12px;
++    font-size: 12px;
++    color: var(--notifica-secundario);
++  }
++  .notifications-read-all:hover:not(:disabled) {
++    color: var(--interface-destaque, #2563eb);
++  }
++  .notifications-read-all:disabled {
++    opacity: 0.45;
++    cursor: default;
++  }
++  .notifications-read-all svg {
++    width: 15px;
++    height: 15px;
++  }
++  .notifications-list {
++    list-style: none;
++    padding: 0;
++    margin: 0;
++    display: grid;
++  }
++  .notifications-row {
++    position: relative;
++    display: flex;
++    align-items: flex-start;
++    border-bottom: 1px solid var(--notifica-linha);
++  }
++  .notifications-row:last-child {
++    border-bottom: 0;
++  }
++  .notifications-unread {
++    background: var(--notifica-nova);
++    box-shadow: none;
++  }
++  .notifications-open {
++    flex: 1;
++    min-width: 0;
++    padding: 16px 12px;
++    text-align: left;
++    color: var(--notifica-texto);
++    border-radius: 0;
++  }
++  .notifications-open:hover {
++    background: var(--notifica-hover);
++  }
++  .notifications-item-heading {
++    display: flex;
++    align-items: flex-start;
++    gap: 12px;
++    justify-content: space-between;
++  }
++  .notifications-item-heading strong {
++    font-size: 14px;
++    line-height: 1.5;
++    font-weight: 500;
++    overflow-wrap: anywhere;
++  }
++  .notifications-unread strong {
++    font-weight: 600;
++  }
++  .notifications-item-heading > svg {
++    flex-shrink: 0;
++    width: 15px;
++    height: 15px;
++    margin-top: 3px;
++    color: var(--notifica-secundario);
++  }
++  .notifications-open p {
++    margin: 5px 0 10px;
++    color: var(--notifica-secundario);
++    font-size: 13px;
++    line-height: 1.6;
++    white-space: pre-wrap;
++    overflow-wrap: anywhere;
++  }
++  .notifications-meta {
++    display: flex;
++    flex-wrap: wrap;
++    gap: 12px;
++    color: var(--notifica-secundario);
++    font-size: 11px;
++    line-height: 1.5;
++  }
++  .notifications-meta > span {
++    color: var(--interface-destaque, #2563eb);
++  }
++  .notifications-mark {
++    margin: 12px 8px 0 0;
++    flex-shrink: 0;
++    display: grid;
++    place-items: center;
++    width: 32px;
++    height: 32px;
++    border-radius: 6px;
++    color: var(--notifica-secundario);
++  }
++  .notifications-mark:hover {
++    background: var(--interface-selecao, #eff6ff);
++    color: var(--interface-destaque, #2563eb);
++  }
++  .notifications-mark svg {
++    width: 16px;
++    height: 16px;
++  }
++  .notifications-empty {
++    display: grid;
++    justify-items: center;
++    text-align: center;
++    padding: 40px 12px;
++    gap: 8px;
++  }
++  .notifications-empty > svg {
++    width: 24px;
++    height: 24px;
++    color: var(--notifica-secundario);
++    margin-bottom: 4px;
++  }
++  .notifications-empty h4 {
++    font-size: 14px;
++    font-weight: 500;
++    color: var(--notifica-texto);
++  }
++  .notifications-empty p {
++    color: var(--notifica-secundario);
++    font-size: 13px;
++    max-width: 34ch;
++    line-height: 1.6;
++  }
++  .notifications-error {
++    margin-block: 16px;
++    padding: 12px;
++    border-left: 2px solid #dc2626;
++    background: var(--notifica-hover);
++    font-size: 13px;
++  }
++  .notifications-error p {
++    margin-bottom: 8px;
++  }
++  @media (pointer: coarse) {
++    .notifications-mark {
++      width: 44px;
++      height: 44px;
++    }
++    .notifications-filters button,
++    .notifications-trigger {
++      min-height: 44px;
++    }
++  }
++}
+diff --git a/frontend/src/components/Notifications/Notifications.jsx b/frontend/src/components/Notifications/Notifications.jsx
+new file mode 100644
+index 0000000000000000000000000000000000000000..992c0bf7c1c54de2d5fafcaa495e6bfa858aa3cc
+--- /dev/null
++++ b/frontend/src/components/Notifications/Notifications.jsx
+@@ -0,0 +1,269 @@
++import { useCallback, useEffect, useState } from 'react';
++import { useNavigate } from 'react-router-dom';
++import { LuBell, LuCheck, LuCheckCheck, LuArrowUpRight } from 'react-icons/lu';
++import { api } from '../../services/api';
++import { Janela } from '../Dialog';
++import { Botao } from '../Button';
++import { EsqueletoLinhas } from '../Skeleton';
++import './Notifications.css';
++
++function formatarData(valor) {
++  const data = new Date(valor);
++  if (!valor || Number.isNaN(data.getTime())) return '';
++
++  return data.toLocaleString('pt-PT', {
++    day: 'numeric',
++    month: 'short',
++    hour: '2-digit',
++    minute: '2-digit',
++  });
++}
++
++export default function Notificacoes() {
++  const [abrir, definirAbrir] = useState(false);
++  const [itens, definirItens] = useState([]);
++  const [carregamento, definirCarregamento] = useState(true);
++  const [erro, definirErro] = useState('');
++  const [busy, definirBusy] = useState(false);
++  const [filtro, definirFiltro] = useState('todas');
++  const navigate = useNavigate();
++  const carregar = useCallback(async (signal) => {
++    try {
++      const { data: dados } = await api.get('/notificacoes', { signal });
++      if (!signal?.aborted) {
++        definirItens(
++          Array.isArray(dados) ? [...new Map(dados.map((item) => [item.id, item])).values()] : [],
++        );
++        definirErro('');
++      }
++    } catch (falha) {
++      if (!signal?.aborted)
++        definirErro(falha.message || 'Não foi possível carregar as notificações.');
++    } finally {
++      if (!signal?.aborted) definirCarregamento(false);
++    }
++  }, []);
++
++  useEffect(() => {
++    const controlador = new AbortController();
++    const atualizar = () => {
++      if (!document.hidden) carregar(controlador.signal);
++    };
++
++    atualizar();
++
++    const temporizador = setInterval(atualizar, 60000);
++
++    window.addEventListener('focus', atualizar);
++
++    return () => {
++      controlador.abort();
++      clearInterval(temporizador);
++      window.removeEventListener('focus', atualizar);
++    };
++  }, [carregar]);
++
++  const naoLidas = itens.filter((item) => !item.estaLida).length;
++  const visiveis = itens
++    .filter((item) => filtro === 'todas' || !item.estaLida)
++    .toSorted((a, b) => (Date.parse(b.criadoEm) || 0) - (Date.parse(a.criadoEm) || 0));
++
++  async function marcarLida(item) {
++    if (item.estaLida) return;
++    await api.put(`/notificacoes/${item.id}/ler`);
++    definirItens((atual) =>
++      atual.map((valor) => (valor.id === item.id ? { ...valor, estaLida: true } : valor)),
++    );
++  }
++
++  async function tratarItem(item, abrirDestino) {
++    if (busy) return;
++    definirBusy(true);
++    definirErro('');
++    try {
++      await marcarLida(item);
++      if (abrirDestino) {
++        const destino =
++          typeof item.link === 'string' &&
++          /^\/(?!\/)/.test(item.link) &&
++          !item.link.includes('\\') &&
++          !Array.from(item.link).some((carater) => carater.charCodeAt(0) < 32)
++            ? item.link
++            : '/painel';
++
++        definirAbrir(false);
++        navigate(destino);
++      }
++    } catch (falha) {
++      definirErro(falha.message || 'Não foi possível atualizar a notificação.');
++    } finally {
++      definirBusy(false);
++    }
++  }
++
++  async function marcarTodas() {
++    if (busy || !naoLidas) return;
++    definirBusy(true);
++    definirErro('');
++    try {
++      await api.put('/notificacoes/ler-todas');
++      definirItens((atual) => atual.map((item) => ({ ...item, estaLida: true })));
++    } catch (falha) {
++      definirErro(falha.message || 'Não foi possível atualizar as notificações.');
++    } finally {
++      definirBusy(false);
++    }
++  }
++
++  return (
++    <>
++      <button
++        className="notifications-trigger"
++        type="button"
++        aria-label={`Notificações (${naoLidas} por ler)`}
++        aria-haspopup="dialog"
++        aria-expanded={abrir}
++        onClick={() => {
++          definirAbrir(true);
++          carregar();
++        }}
++      >
++        <LuBell aria-hidden="true" />
++        {naoLidas > 0 && <span aria-hidden="true">{naoLidas > 99 ? '99+' : naoLidas}</span>}
++      </button>
++      <Janela
++        isOpen={abrir}
++        title="Notificações"
++        maxWidth="lg"
++        onClose={() => definirAbrir(false)}
++      >
++        <section
++          className="notifications-center"
++          aria-label="Centro de notificações"
++          aria-busy={busy}
++        >
++          <p
++            className="notifications-summary"
++            role="status"
++          >
++            {carregamento
++              ? 'A carregar notificações…'
++              : naoLidas
++                ? `${naoLidas} ${naoLidas === 1 ? 'notificação por ler' : 'notificações por ler'}`
++                : 'Está tudo em dia.'}
++          </p>
++          <div className="notifications-toolbar">
++            <div
++              className="notifications-filters"
++              role="group"
++              aria-label="Filtrar notificações"
++            >
++              <button
++                type="button"
++                aria-pressed={filtro === 'todas'}
++                onClick={() => definirFiltro('todas')}
++              >
++                Todas
++              </button>
++              <button
++                type="button"
++                aria-pressed={filtro === 'por-ler'}
++                onClick={() => definirFiltro('por-ler')}
++              >
++                Por ler
++              </button>
++            </div>
++            <button
++              className="notifications-read-all"
++              type="button"
++              disabled={busy || !naoLidas}
++              onClick={marcarTodas}
++            >
++              <LuCheckCheck aria-hidden="true" /> Marcar todas como lidas
++            </button>
++          </div>
++          {erro && (
++            <div
++              className="notifications-error"
++              role="alert"
++            >
++              <p>{erro}</p>
++              <Botao
++                variant="secondary"
++                size="sm"
++                onClick={() => carregar()}
++              >
++                Tentar novamente
++              </Botao>
++            </div>
++          )}
++          {carregamento && (
++            <EsqueletoLinhas count={4} withAvatar label="A carregar notificações" />
++          )}
++          {!carregamento && !erro && !visiveis.length && (
++            <div className="notifications-empty">
++              <LuBell aria-hidden="true" />
++              <h4>
++                {filtro === 'por-ler'
++                  ? 'Nenhuma notificação por ler'
++                  : 'Ainda não tem notificações'}
++              </h4>
++              <p>
++                {filtro === 'por-ler'
++                  ? 'Pode consultar as anteriores no separador Todas.'
++                  : 'Os avisos sobre os seus cursos e a sua conta aparecem aqui.'}
++              </p>
++            </div>
++          )}
++          <ul className="notifications-list">
++            {visiveis.map((item) => (
++              <li
++                key={item.id}
++                className={
++                  item.estaLida ? 'notifications-row' : 'notifications-row notifications-unread'
++                }
++              >
++                <button
++                  className="notifications-open"
++                  type="button"
++                  disabled={busy}
++                  onClick={() => tratarItem(item, true)}
++                >
++                  <span className="notifications-item-heading">
++                    <strong>{item.title}</strong>
++                    <LuArrowUpRight aria-hidden="true" />
++                  </span>
++                  <p>{item.content}</p>
++                  <span className="notifications-meta">
++                    <time
++                      dateTime={
++                        Number.isNaN(Date.parse(item.criadoEm))
++                          ? undefined
++                          : new Date(item.criadoEm).toISOString()
++                      }
++                    >
++                      {formatarData(item.criadoEm)}
++                    </time>
++                    {!item.estaLida && <span>Por ler</span>}
++                  </span>
++                </button>
++                {!item.estaLida && (
++                  <button
++                    className="notifications-mark"
++                    type="button"
++                    disabled={busy}
++                    aria-label="Marcar como lida"
++                    title="Marcar como lida"
++                    onClick={() => tratarItem(item, false)}
++                  >
++                    <LuCheck aria-hidden="true" />
++                  </button>
++                )}
++              </li>
++            ))}
++          </ul>
++        </section>
++      </Janela>
++    </>
++  );
++}
+diff --git a/frontend/src/components/SEO/SEO.jsx b/frontend/src/components/SEO/SEO.jsx
+new file mode 100644
+index 0000000000000000000000000000000000000000..6a48a46b86227ff17d5ea36d0ae5362ef4611f32
+--- /dev/null
++++ b/frontend/src/components/SEO/SEO.jsx
+@@ -0,0 +1,92 @@
++import { useEffect } from 'react';
++
++export const SEO = ({
++  title: titulo = 'NEXO — Cursos e comunidade de aprendizagem',
++  description:
++    descricao = 'NEXO — Plataforma de aprendizagem online, mentoria por voz e vídeo em direto, certificação digital verificada e estúdio de criadores em Portugal.',
++  canonical,
++  ogType = 'website',
++  ogImage: ogImagem = '/nexo_wordmark.png',
++  keywords = 'cursos online, formação prática, mentoria por voz e vídeo, certificados portugal, programação, marketing, negócios, NEXO',
++  structuredData: structuredDados,
++}) => {
++  useEffect(() => {
++    document.title = titulo.includes('NEXO') ? titulo : `${titulo} | NEXO`;
++
++    const definirMetaTag = (attribute, valor, conteudo) => {
++      if (!conteudo) return;
++      let element = document.querySelector(`meta[${attribute}="${valor}"]`);
++      if (!element) {
++        element = document.createElement('meta');
++        element.setAttribute(attribute, valor);
++        document.head.appendChild(element);
++      }
++
++      element.setAttribute('content', conteudo);
++    };
++
++    definirMetaTag('name', 'description', descricao);
++    definirMetaTag('name', 'keywords', keywords);
++
++    definirMetaTag('property', 'og:title', titulo);
++    definirMetaTag('property', 'og:description', descricao);
++    definirMetaTag('property', 'og:type', ogType);
++    definirMetaTag('property', 'og:site_name', 'NEXO');
++    definirMetaTag('property', 'og:locale', 'pt_PT');
++    if (ogImagem) {
++      const completoImagemUrl = ogImagem.startsWith('http')
++        ? ogImagem
++        : `${window.location.origin}${ogImagem}`;
++
++      definirMetaTag('property', 'og:image', completoImagemUrl);
++    }
++
++    const siteOrigem = import.meta.env.VITE_SITE_URL || window.location.origin;
++    const canonicalCaminho = canonical
++      ? new URL(canonical, siteOrigem).pathname
++      : window.location.pathname;
++    const atualUrl = new URL(canonicalCaminho, siteOrigem).href;
++
++    definirMetaTag('property', 'og:url', atualUrl);
++
++    definirMetaTag('name', 'twitter:card', 'summary_large_image');
++    definirMetaTag('name', 'twitter:title', titulo);
++    definirMetaTag('name', 'twitter:description', descricao);
++    if (ogImagem) {
++      const completoImagemUrl = ogImagem.startsWith('http')
++        ? ogImagem
++        : `${window.location.origin}${ogImagem}`;
++
++      definirMetaTag('name', 'twitter:image', completoImagemUrl);
++    }
++
++    let canonicalLigacao = document.querySelector('link[rel="canonical"]');
++    if (canonical) {
++      if (!canonicalLigacao) {
++        canonicalLigacao = document.createElement('link');
++        canonicalLigacao.setAttribute('rel', 'canonical');
++        document.head.appendChild(canonicalLigacao);
++      }
++
++      canonicalLigacao.setAttribute('href', atualUrl);
++    } else if (canonicalLigacao) {
++      canonicalLigacao.setAttribute('href', atualUrl);
++    }
++
++    if (structuredDados) {
++      let script = document.getElementById('nexo-structured-data');
++      if (!script) {
++        script = document.createElement('script');
++        script.id = 'nexo-structured-data';
++        script.type = 'application/ld+json';
++        document.head.appendChild(script);
++      }
++
++      script.textContent = JSON.stringify(structuredDados);
++    }
++  }, [titulo, descricao, canonical, ogType, ogImagem, keywords, structuredDados]);
++
++  return null;
++};
++
++export default SEO;
+diff --git a/frontend/src/components/SEO/index.js b/frontend/src/components/SEO/index.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..761abf969fe42be7f3d634a2514d939eabcbadf1
+--- /dev/null
++++ b/frontend/src/components/SEO/index.js
+@@ -0,0 +1,3 @@
++export * from './SEO';
++
++export { default } from './SEO';
+diff --git a/frontend/src/pages/NotFoundPage/NotFoundPage.css b/frontend/src/pages/NotFoundPage/NotFoundPage.css
+new file mode 100644
+index 0000000000000000000000000000000000000000..8611ef242794b983d2719f0e2ffc4e3923520815
+--- /dev/null
++++ b/frontend/src/pages/NotFoundPage/NotFoundPage.css
+@@ -0,0 +1,34 @@
++@layer overrides {
++  .not-found-page {
++    --public-line: var(--interface-linha);
++    --public-muted: var(--interface-secundario);
++    width: min(100%, 31rem);
++    margin-inline: auto;
++    padding-block: clamp(4rem, 15svh, 9rem) 1rem;
++    text-align: center;
++  }
++
++  :root .interface-interna .not-found-page h1 {
++    color: var(--interface-texto);
++    font-size: clamp(2rem, 4.4vw, 3.2rem);
++    line-height: 1.1;
++    letter-spacing: -0.045em;
++  }
++
++  .not-found-page p {
++    margin-top: 0.8rem;
++    color: var(--interface-secundario);
++  }
++
++  .not-found-page__actions {
++    display: flex;
++    flex-wrap: wrap;
++    justify-content: center;
++    gap: 0.6rem;
++    margin-top: 1.55rem;
++  }
++
++  .not-found-page .public-links {
++    justify-content: center;
++  }
++}
+diff --git a/frontend/src/pages/NotFoundPage/NotFoundPage.jsx b/frontend/src/pages/NotFoundPage/NotFoundPage.jsx
+new file mode 100644
+index 0000000000000000000000000000000000000000..f3596a7aec69703bd3006692e6f468ddf54cb1c1
+--- /dev/null
++++ b/frontend/src/pages/NotFoundPage/NotFoundPage.jsx
+@@ -0,0 +1,24 @@
++import { Link } from 'react-router-dom';
++import { SEO } from '../../components/SEO';
++import { Botao } from '../../components/Button';
++import { LigacoesPublicas } from '../../components/PublicPages/PublicPages';
++import './NotFoundPage.css';
++
++export function PaginaNaoEncontrada() {
++  return (
++    <>
++      <SEO title="Página não encontrada — NEXO" description="O endereço já não está disponível no NEXO." />
++      <div className="not-found-page">
++        <h1>Página não encontrada</h1>
++        <p>Confirma o endereço ou volta à página inicial.</p>
++        <div className="not-found-page__actions">
++          <Botao as={Link} to="/">Página inicial</Botao>
++          <Botao as={Link} variant="outline" to="/explorar">Explorar cursos</Botao>
++        </div>
++        <LigacoesPublicas />
++      </div>
++    </>
++  );
++}
++
++export default PaginaNaoEncontrada;
+diff --git a/frontend/src/pages/NotFoundPage/index.js b/frontend/src/pages/NotFoundPage/index.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..4461e6d7d499e0b15e453a5a910cd4ce77441131
+--- /dev/null
++++ b/frontend/src/pages/NotFoundPage/index.js
+@@ -0,0 +1,3 @@
++export { default } from './NotFoundPage.jsx';
++
++export * from './NotFoundPage.jsx';

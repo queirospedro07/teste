@@ -1,0 +1,14 @@
+backend/src/database/migrations/001_02_contas-e-perfis.sql
+backend/src/database/migrations/001_04_ligacoes-de-perfil.sql
+backend/src/database/migrations/001_08_cursos-e-inscricoes.sql
+backend/src/database/migrations/001_10_notificacoes.sql
+backend/src/database/migrations/001_11_avaliacoes-de-curso.sql
+backend/src/database/migrations/001_13_colaboradores.sql
+backend/src/database/migrations/001_15_candidaturas.sql
+backend/src/database/migrations/001_16_questionarios-projetos-e-notas.sql
+backend/src/database/migrations/001_19_certificados.sql
+backend/src/database/migrations/001_21_espacos-canais-e-mensagens.sql
+backend/src/database/migrations/001_25_perfis-sociais-e-mensagens-diretas.sql
+backend/src/database/migrations/001_28_pagamentos-simulados.sql
+backend/src/database/migrations/001_41_integridade-do-percurso.sql
+backend/src/database/migrations/001_41_registar-esquema.sql

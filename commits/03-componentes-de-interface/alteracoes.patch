@@ -1,0 +1,2802 @@
+From 51722c0c3f5d6565727300b8f21defa0ba612504 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Mariana=20Rocha=20=28Simula=C3=A7=C3=A3o=29?=
+ <mariana.rocha@example.invalid>
+Date: Sun, 8 Nov 2026 10:15:00 +0000
+Subject: [PATCH] Criar os componentes comuns da interface
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Preparar botões, campos, cartões, seletores e janelas usados nos vários ecrãs. Centralizar também alertas, avatares e estados de carregamento.
+---
+ frontend/src/components/Alerts/Alerts.css     | 129 +++++++++
+ frontend/src/components/Alerts/Alerts.jsx     | 111 ++++++++
+ frontend/src/components/Alerts/index.js       |   1 +
+ frontend/src/components/AppState/AppState.css |  40 +++
+ frontend/src/components/AppState/AppState.jsx |  61 +++++
+ frontend/src/components/AppState/index.js     |   1 +
+ frontend/src/components/Avatar/Avatar.css     | 240 ++++++++++++++++
+ frontend/src/components/Avatar/Avatar.jsx     | 129 +++++++++
+ frontend/src/components/Avatar/index.js       |   3 +
+ frontend/src/components/Badge/Badge.css       | 100 +++++++
+ frontend/src/components/Badge/Badge.jsx       |  33 +++
+ frontend/src/components/Badge/index.js        |   1 +
+ frontend/src/components/Button/Button.css     | 256 +++++++++++++++++
+ frontend/src/components/Button/Button.jsx     |  69 +++++
+ frontend/src/components/Button/index.js       |   1 +
+ frontend/src/components/Card/Card.css         |  37 +++
+ frontend/src/components/Card/Card.jsx         |  19 ++
+ frontend/src/components/Card/index.js         |   1 +
+ frontend/src/components/Dialog/Dialog.css     | 166 +++++++++++
+ frontend/src/components/Dialog/Dialog.jsx     | 127 +++++++++
+ frontend/src/components/Dialog/index.js       |   1 +
+ .../components/ProgressBar/ProgressBar.css    |  73 +++++
+ .../components/ProgressBar/ProgressBar.jsx    |  45 +++
+ frontend/src/components/ProgressBar/index.js  |   1 +
+ frontend/src/components/Select/Select.css     | 185 +++++++++++++
+ frontend/src/components/Select/Select.jsx     | 257 ++++++++++++++++++
+ frontend/src/components/Select/index.js       |   3 +
+ frontend/src/components/Skeleton/Skeleton.css | 246 +++++++++++++++++
+ frontend/src/components/Skeleton/Skeleton.jsx | 111 ++++++++
+ frontend/src/components/Skeleton/index.js     |   1 +
+ .../src/components/StatusPage/StatusPage.css  |  36 +++
+ .../src/components/StatusPage/StatusPage.jsx  |  40 +++
+ frontend/src/components/StatusPage/index.js   |   1 +
+ 33 files changed, 2525 insertions(+)
+ create mode 100644 frontend/src/components/Alerts/Alerts.css
+ create mode 100644 frontend/src/components/Alerts/Alerts.jsx
+ create mode 100644 frontend/src/components/Alerts/index.js
+ create mode 100644 frontend/src/components/AppState/AppState.css
+ create mode 100644 frontend/src/components/AppState/AppState.jsx
+ create mode 100644 frontend/src/components/AppState/index.js
+ create mode 100644 frontend/src/components/Avatar/Avatar.css
+ create mode 100644 frontend/src/components/Avatar/Avatar.jsx
+ create mode 100644 frontend/src/components/Avatar/index.js
+ create mode 100644 frontend/src/components/Badge/Badge.css
+ create mode 100644 frontend/src/components/Badge/Badge.jsx
+ create mode 100644 frontend/src/components/Badge/index.js
+ create mode 100644 frontend/src/components/Button/Button.css
+ create mode 100644 frontend/src/components/Button/Button.jsx
+ create mode 100644 frontend/src/components/Button/index.js
+ create mode 100644 frontend/src/components/Card/Card.css
+ create mode 100644 frontend/src/components/Card/Card.jsx
+ create mode 100644 frontend/src/components/Card/index.js
+ create mode 100644 frontend/src/components/Dialog/Dialog.css
+ create mode 100644 frontend/src/components/Dialog/Dialog.jsx
+ create mode 100644 frontend/src/components/Dialog/index.js
+ create mode 100644 frontend/src/components/ProgressBar/ProgressBar.css
+ create mode 100644 frontend/src/components/ProgressBar/ProgressBar.jsx
+ create mode 100644 frontend/src/components/ProgressBar/index.js
+ create mode 100644 frontend/src/components/Select/Select.css
+ create mode 100644 frontend/src/components/Select/Select.jsx
+ create mode 100644 frontend/src/components/Select/index.js
+ create mode 100644 frontend/src/components/Skeleton/Skeleton.css
+ create mode 100644 frontend/src/components/Skeleton/Skeleton.jsx
+ create mode 100644 frontend/src/components/Skeleton/index.js
+ create mode 100644 frontend/src/components/StatusPage/StatusPage.css
+ create mode 100644 frontend/src/components/StatusPage/StatusPage.jsx
+ create mode 100644 frontend/src/components/StatusPage/index.js
+
+diff --git a/frontend/src/components/Alerts/Alerts.css b/frontend/src/components/Alerts/Alerts.css
+new file mode 100644
+index 0000000000000000000000000000000000000000..2e3b71a0f291207049875281218dc22142aa1a3e
+--- /dev/null
++++ b/frontend/src/components/Alerts/Alerts.css
+@@ -0,0 +1,129 @@
++@layer ui {
++  .toast-panel {
++    position: fixed;
++    z-index: 10050;
++    right: max(20px, env(safe-area-inset-right, 0px));
++    bottom: calc(100dvh - var(--viewport-altura, 100dvh) - var(--viewport-topo, 0px) + 20px);
++    display: flex;
++    flex-direction: column;
++    gap: 8px;
++    width: min(360px, calc(100% - 40px));
++    pointer-events: none;
++    font-family: var(--interface-fonte, inherit);
++  }
++  .toast-panel-2 {
++    --aviso-sucesso: #15803d;
++    --aviso-erro: #dc2626;
++    --aviso-alerta: #b45309;
++    --aviso-info: #2563eb;
++    display: flex;
++    align-items: flex-start;
++    gap: 10px;
++    padding: 14px;
++    border: 1px solid var(--interface-linha, var(--border-color));
++    border-radius: 9px;
++    background: var(--interface-superficie, var(--bg-card));
++    color: var(--text-primary);
++    box-shadow: 0 4px 18px rgb(0 0 0 / 0.08);
++    pointer-events: auto;
++  }
++  .toast-icon {
++    display: flex;
++    flex-shrink: 0;
++    margin-top: 2px;
++    color: var(--aviso-info);
++  }
++  .toast-icon svg {
++    width: 17px;
++    height: 17px;
++  }
++  .toast-panel-2[data-type='success'] .toast-icon {
++    color: var(--aviso-sucesso);
++  }
++  .toast-panel-2[data-type='error'] .toast-icon {
++    color: var(--aviso-erro);
++  }
++  .toast-panel-2[data-type='warning'] .toast-icon {
++    color: var(--aviso-alerta);
++  }
++  .toast-panel-8 {
++    flex: 1;
++    min-width: 0;
++  }
++  .toast-caption {
++    margin: 0;
++    font-size: 13px;
++    line-height: 1.5;
++    font-weight: 500;
++    color: var(--text-primary);
++    overflow-wrap: anywhere;
++  }
++  .toast-description {
++    margin: 3px 0 0;
++    font-size: 12px;
++    line-height: 1.6;
++    color: var(--text-secondary);
++    overflow-wrap: anywhere;
++  }
++  .toast-description:first-child {
++    margin-top: 0;
++  }
++  .toast-button {
++    display: grid;
++    place-items: center;
++    flex-shrink: 0;
++    width: 28px;
++    height: 28px;
++    margin: -4px -4px 0 0;
++    border-radius: 5px;
++    color: var(--text-secondary);
++  }
++  .toast-button:hover {
++    background: var(--bg-secondary, var(--border-color));
++    color: var(--text-primary);
++  }
++  .toast-button:focus-visible {
++    outline: 2px solid var(--interface-azul, #2563eb);
++    outline-offset: 2px;
++  }
++  .toast-check-circle2 {
++    width: 15px;
++    height: 15px;
++  }
++  .toast-enter {
++    animation: toast-appear 140ms ease-out both;
++  }
++  @keyframes toast-appear {
++    from {
++      opacity: 0;
++      transform: translateY(6px);
++    }
++    to {
++      opacity: 1;
++      transform: translateY(0);
++    }
++  }
++  @media (max-width: 639px) {
++    .toast-panel {
++      left: max(12px, env(safe-area-inset-left, 0px));
++      right: max(12px, env(safe-area-inset-right, 0px));
++      bottom: calc(
++        100dvh - var(--viewport-altura, 100dvh) - var(--viewport-topo, 0px) + 84px +
++          env(safe-area-inset-bottom, 0px)
++      );
++      width: auto;
++    }
++  }
++  @media (pointer: coarse) {
++    .toast-button {
++      width: 44px;
++      height: 44px;
++      margin: -8px -8px -8px 0;
++    }
++  }
++  @media (prefers-reduced-motion: reduce) {
++    .toast-enter {
++      animation: none;
++    }
++  }
++}
+diff --git a/frontend/src/components/Alerts/Alerts.jsx b/frontend/src/components/Alerts/Alerts.jsx
+new file mode 100644
+index 0000000000000000000000000000000000000000..203f14b2f995adbcbb9429bc39dae023fce7d92d
+--- /dev/null
++++ b/frontend/src/components/Alerts/Alerts.jsx
+@@ -0,0 +1,111 @@
++import './Alerts.css';
++import { useContext, useState, useCallback, useRef, useEffect } from 'react';
++import { createPortal } from 'react-dom';
++import {
++  LuCircleCheck as CheckCircle2,
++  LuCircleAlert as AlertCircle,
++  LuInfo as Info,
++  LuX as X,
++  LuTriangleAlert as AlertTriangle,
++} from 'react-icons/lu';
++import { ContextoAvisos } from '../../contexts/contexts';
++
++export const FornecedorAvisos = ({ children: conteudoFilho }) => {
++  const [toasts, definirToasts] = useState([]);
++  const recentes = useRef(new Map());
++
++  useEffect(() => {
++    if (!toasts.length) return undefined;
++    const proximo = Math.min(...toasts.map((item) => item.expiraEm));
++    const timer = setTimeout(
++      () => definirToasts((atual) => atual.filter((item) => item.expiraEm > Date.now())),
++      Math.max(0, proximo - Date.now()),
++    );
++
++    return () => clearTimeout(timer);
++  }, [toasts]);
++
++  const aviso = useCallback(({ title: titulo, message: mensagem, type = 'success' }) => {
++    const chave = JSON.stringify([type, titulo || '', mensagem || '']);
++    const agora = Date.now();
++    if (agora - (recentes.current.get(chave) ?? -Infinity) < 4500) return;
++    recentes.current.set(chave, agora);
++    for (const [anterior, instante] of recentes.current)
++      if (agora - instante > 10000) recentes.current.delete(anterior);
++    const id = Math.random().toString(36).substring(2, 9);
++
++    definirToasts((anterior) => [
++      ...anterior.slice(-2),
++      {
++        id,
++        title: titulo,
++        message: mensagem,
++        type,
++        expiraEm: agora + 4500,
++      },
++    ]);
++  }, []);
++  const removerAviso = (id) => {
++    definirToasts((anterior) => anterior.filter((t) => t.id !== id));
++  };
++
++  return (
++    <ContextoAvisos.Provider
++      value={{
++        toast: aviso,
++      }}
++    >
++      {conteudoFilho}
++
++      {typeof document !== 'undefined' &&
++        createPortal(
++          <div
++            className="toast-panel"
++            role="status"
++            aria-live="polite"
++          >
++            {toasts.map((t) => (
++              <div
++                key={t.id}
++                className="toast-panel-2 toast-enter"
++                data-type={t.type}
++              >
++                <span
++                  className="toast-icon"
++                  aria-hidden="true"
++                >
++                  {t.type === 'success' && <CheckCircle2 />}
++                  {t.type === 'error' && <AlertCircle />}
++                  {t.type === 'warning' && <AlertTriangle />}
++                  {t.type === 'info' && <Info />}
++                </span>
++
++                <div className="toast-panel-8">
++                  {t.title && <h4 className="toast-caption">{t.title}</h4>}
++                  {t.message && <p className="toast-description">{t.message}</p>}
++                </div>
++
++                <button
++                  type="button"
++                  onClick={() => removerAviso(t.id)}
++                  className="toast-button"
++                  title="Fechar notificação"
++                  aria-label="Fechar notificação"
++                >
++                  <X className="toast-check-circle2" />
++                </button>
++              </div>
++            ))}
++          </div>,
++          document.body,
++        )}
++    </ContextoAvisos.Provider>
++  );
++};
++
++export const useAvisos = () => {
++  const contexto = useContext(ContextoAvisos);
++  if (!contexto) throw new Error('useAvisos must be used within FornecedorAvisos');
++
++  return contexto;
++};
+diff --git a/frontend/src/components/Alerts/index.js b/frontend/src/components/Alerts/index.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..2869c9afe9af42c759adfadda61b49f15c53aed7
+--- /dev/null
++++ b/frontend/src/components/Alerts/index.js
+@@ -0,0 +1 @@
++export * from './Alerts';
+diff --git a/frontend/src/components/AppState/AppState.css b/frontend/src/components/AppState/AppState.css
+new file mode 100644
+index 0000000000000000000000000000000000000000..2b60507db14219efc64e06d4b92fbee57c463492
+--- /dev/null
++++ b/frontend/src/components/AppState/AppState.css
+@@ -0,0 +1,40 @@
++@layer components {
++  .app-failure {
++    max-width: 36rem;
++    margin: 12vh auto;
++    padding: 2rem;
++    line-height: 1.7;
++    color: var(--text-primary, #17212f);
++  }
++  .app-failure > span {
++    letter-spacing: 0.16em;
++    font-weight: 700;
++  }
++  .app-failure h1 {
++    margin: 1.5rem 0 1rem;
++    font-size: 2rem;
++    line-height: 1.2;
++  }
++  .app-failure button {
++    background: #17212f;
++    color: white;
++    padding: 0.75rem 1.25rem;
++    border-radius: 0.5rem;
++    cursor: pointer;
++    margin: 1.5rem 1rem 0 0;
++  }
++  .app-failure a {
++    text-decoration: underline;
++  }
++  .connection-status {
++    position: fixed;
++    inset: 0 0 auto;
++    z-index: 20000;
++    background: #fff3cd;
++    color: #553d0b;
++    padding: 0.65rem 1rem;
++    text-align: center;
++    font-size: 0.85rem;
++    box-shadow: 0 1px 4px #0001;
++  }
++}
+diff --git a/frontend/src/components/AppState/AppState.jsx b/frontend/src/components/AppState/AppState.jsx
+new file mode 100644
+index 0000000000000000000000000000000000000000..8b26de430acb82123b5111f9b41d0acbca38f734
+--- /dev/null
++++ b/frontend/src/components/AppState/AppState.jsx
+@@ -0,0 +1,61 @@
++import { Component, useEffect, useState } from 'react';
++import './AppState.css';
++
++export class ProtecaoErrosAplicacao extends Component {
++  state = {
++    failed: false,
++  };
++  static getDerivedStateFromError() {
++    return {
++      failed: true,
++    };
++  }
++  componentDidCatch(erro, info) {
++    console.error('Application error', erro, info.componentStack);
++  }
++  render() {
++    if (this.state.failed)
++      return (
++        <main
++          className="app-failure"
++          role="alert"
++        >
++          <span>NEXO</span>
++          <h1>Não foi possível mostrar esta página.</h1>
++          <p>
++            Recarregue a aplicação para tentar novamente. Se o problema continuar, contacte o
++            suporte.
++          </p>
++          <button onClick={() => window.location.reload()}>Recarregar</button>
++          <a href="/">Ir para o início</a>
++        </main>
++      );
++
++    return this.props.children;
++  }
++}
++
++export function EstadoLigacao() {
++  const [offline, definirOffline] = useState(!navigator.onLine);
++
++  useEffect(() => {
++    const atualizar = () => definirOffline(!navigator.onLine);
++
++    window.addEventListener('online', atualizar);
++    window.addEventListener('offline', atualizar);
++
++    return () => {
++      window.removeEventListener('online', atualizar);
++      window.removeEventListener('offline', atualizar);
++    };
++  }, []);
++
++  return offline ? (
++    <div
++      className="connection-status"
++      role="status"
++    >
++      Está sem ligação à Internet. As alterações só podem ser guardadas quando a ligação voltar.
++    </div>
++  ) : null;
++}
+diff --git a/frontend/src/components/AppState/index.js b/frontend/src/components/AppState/index.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..47dd0b547ccce69918bf19de2d59c5145114e528
+--- /dev/null
++++ b/frontend/src/components/AppState/index.js
+@@ -0,0 +1 @@
++export * from './AppState';
+diff --git a/frontend/src/components/Avatar/Avatar.css b/frontend/src/components/Avatar/Avatar.css
+new file mode 100644
+index 0000000000000000000000000000000000000000..fce0012365d4805ea76f58b185a5233c7559c3d6
+--- /dev/null
++++ b/frontend/src/components/Avatar/Avatar.css
+@@ -0,0 +1,240 @@
++@layer ui {
++  .avatar-role-styles-bg {
++    background-image: linear-gradient(to bottom right, var(--nexo-gradient-stops));
++    --nexo-gradient-from: #f59e0b var(--nexo-gradient-from-position);
++    --nexo-gradient-to: rgb(245 158 11 / 0) var(--nexo-gradient-to-position);
++    --nexo-gradient-stops: var(--nexo-gradient-from), var(--nexo-gradient-to);
++    --nexo-gradient-to: #ea580c var(--nexo-gradient-to-position);
++  }
++
++  .avatar-role-styles-text {
++    --nexo-text-opacity: 1;
++    color: rgb(255 255 255 / var(--nexo-text-opacity, 1));
++  }
++
++  .avatar-role-styles-border {
++    border-color: rgb(217 119 6 / 0.4);
++  }
++
++  .avatar-role-styles-bg-2 {
++    background-image: linear-gradient(to bottom right, var(--nexo-gradient-stops));
++    --nexo-gradient-from: #6366f1 var(--nexo-gradient-from-position);
++    --nexo-gradient-to: rgb(99 102 241 / 0) var(--nexo-gradient-to-position);
++    --nexo-gradient-stops: var(--nexo-gradient-from), var(--nexo-gradient-to);
++    --nexo-gradient-to: #7c3aed var(--nexo-gradient-to-position);
++  }
++
++  .avatar-role-styles-border-2 {
++    border-color: rgb(79 70 229 / 0.4);
++  }
++
++  .avatar-role-styles-bg-3 {
++    background-image: linear-gradient(to bottom right, var(--nexo-gradient-stops));
++    --nexo-gradient-from: #3b82f6 var(--nexo-gradient-from-position);
++    --nexo-gradient-to: rgb(59 130 246 / 0) var(--nexo-gradient-to-position);
++    --nexo-gradient-stops: var(--nexo-gradient-from), var(--nexo-gradient-to);
++    --nexo-gradient-to: #0891b2 var(--nexo-gradient-to-position);
++  }
++
++  .avatar-role-styles-border-3 {
++    border-color: rgb(37 99 235 / 0.4);
++  }
++
++  .avatar-role-styles-bg-4 {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(24 24 27 / var(--nexo-bg-opacity, 1));
++  }
++
++  .avatar-role-styles-text-2 {
++    --nexo-text-opacity: 1;
++    color: rgb(228 228 231 / var(--nexo-text-opacity, 1));
++  }
++
++  .avatar-role-styles-border-4 {
++    --nexo-border-opacity: 1;
++    border-color: rgb(39 39 42 / var(--nexo-border-opacity, 1));
++  }
++
++  .avatar-default-icon-sizes-sm {
++    height: 0.875rem;
++    width: 0.875rem;
++  }
++
++  .avatar-default-icon-sizes-lg {
++    height: 1.5rem;
++    width: 1.5rem;
++  }
++
++  .avatar-sizes-xs {
++    height: 1.5rem;
++    width: 1.5rem;
++    font-size: 10px;
++  }
++
++  .avatar-sizes-sm {
++    height: 2rem;
++    width: 2rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++  }
++
++  .avatar-sizes-md {
++    height: 2.5rem;
++    width: 2.5rem;
++    font-size: 0.875rem;
++    line-height: 1.25rem;
++  }
++
++  .avatar-sizes-lg {
++    height: 3.5rem;
++    width: 3.5rem;
++    font-size: 1rem;
++    line-height: 1.5rem;
++    font-weight: 500;
++  }
++
++  .avatar-sizes-xl {
++    height: 5rem;
++    width: 5rem;
++    font-size: 1.25rem;
++    line-height: 1.75rem;
++    font-weight: 600;
++  }
++
++  .avatar-status-dot-sizes-xs {
++    height: 0.375rem;
++    width: 0.375rem;
++    --nexo-ring-offset-shadow: var(--nexo-ring-inset) 0 0 0 var(--nexo-ring-offset-width)
++      var(--nexo-ring-offset-color);
++    --nexo-ring-shadow: var(--nexo-ring-inset) 0 0 0 calc(1px + var(--nexo-ring-offset-width))
++      var(--nexo-ring-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow), var(--nexo-ring-shadow), var(--nexo-shadow, 0 0 #0000);
++  }
++
++  .avatar-status-dot-sizes-sm {
++    height: 0.5rem;
++    width: 0.5rem;
++    --nexo-ring-offset-shadow: var(--nexo-ring-inset) 0 0 0 var(--nexo-ring-offset-width)
++      var(--nexo-ring-offset-color);
++    --nexo-ring-shadow: var(--nexo-ring-inset) 0 0 0 calc(1px + var(--nexo-ring-offset-width))
++      var(--nexo-ring-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow), var(--nexo-ring-shadow), var(--nexo-shadow, 0 0 #0000);
++  }
++
++  .avatar-status-dot-sizes-md {
++    height: 0.625rem;
++    width: 0.625rem;
++    --nexo-ring-offset-shadow: var(--nexo-ring-inset) 0 0 0 var(--nexo-ring-offset-width)
++      var(--nexo-ring-offset-color);
++    --nexo-ring-shadow: var(--nexo-ring-inset) 0 0 0 calc(2px + var(--nexo-ring-offset-width))
++      var(--nexo-ring-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow), var(--nexo-ring-shadow), var(--nexo-shadow, 0 0 #0000);
++  }
++
++  .avatar-status-dot-sizes-lg {
++    height: 0.875rem;
++    width: 0.875rem;
++    --nexo-ring-offset-shadow: var(--nexo-ring-inset) 0 0 0 var(--nexo-ring-offset-width)
++      var(--nexo-ring-offset-color);
++    --nexo-ring-shadow: var(--nexo-ring-inset) 0 0 0 calc(2px + var(--nexo-ring-offset-width))
++      var(--nexo-ring-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow), var(--nexo-ring-shadow), var(--nexo-shadow, 0 0 #0000);
++  }
++
++  .avatar-status-dot-sizes-xl {
++    height: 1rem;
++    width: 1rem;
++    --nexo-ring-offset-shadow: var(--nexo-ring-inset) 0 0 0 var(--nexo-ring-offset-width)
++      var(--nexo-ring-offset-color);
++    --nexo-ring-shadow: var(--nexo-ring-inset) 0 0 0 calc(2px + var(--nexo-ring-offset-width))
++      var(--nexo-ring-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow), var(--nexo-ring-shadow), var(--nexo-shadow, 0 0 #0000);
++  }
++
++  .avatar-status-colors-online {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(16 185 129 / var(--nexo-bg-opacity, 1));
++  }
++
++  .avatar-status-colors-away {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(245 158 11 / var(--nexo-bg-opacity, 1));
++  }
++
++  .avatar-status-colors-dnd {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(239 68 68 / var(--nexo-bg-opacity, 1));
++  }
++
++  .avatar-status-colors-offline {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(113 113 122 / var(--nexo-bg-opacity, 1));
++  }
++
++  .avatar-is-square {
++    border-radius: 0.75rem;
++  }
++
++  .avatar-is-square-2 {
++    border-radius: 1rem;
++  }
++
++  .avatar-is-square-3 {
++    border-radius: 0.5rem;
++  }
++
++  .avatar-rounded-class {
++    border-radius: 9999px;
++  }
++
++  .avatar-panel {
++    position: relative;
++    display: inline-flex;
++    flex-shrink: 0;
++  }
++
++  .avatar-image {
++    border-width: 1px;
++    border-color: rgb(63 63 70 / 0.6);
++    --nexo-bg-opacity: 1;
++    background-color: rgb(39 39 42 / var(--nexo-bg-opacity, 1));
++    object-fit: cover;
++  }
++
++  .avatar-panel-2 {
++    display: flex;
++    user-select: none;
++    align-items: center;
++    justify-content: center;
++    border-width: 1px;
++  }
++
++  .avatar-label {
++    font-family: var(--font-sans);
++    font-weight: 450;
++    line-height: 1;
++  }
++
++  .avatar-label-2 {
++    position: absolute;
++    bottom: 0px;
++    right: 0px;
++    border-radius: 9999px;
++    --nexo-ring-opacity: 1;
++    --nexo-ring-color: rgb(255 255 255 / var(--nexo-ring-opacity, 1));
++  }
++}
++@layer overrides {
++  .avatar-panel-2 {
++    background-image: none;
++    background-color: #e7ebf0;
++    color: #536071;
++    border-color: #dce2e9;
++    box-shadow: none;
++  }
++}
+diff --git a/frontend/src/components/Avatar/Avatar.jsx b/frontend/src/components/Avatar/Avatar.jsx
+new file mode 100644
+index 0000000000000000000000000000000000000000..8b8d029a3a2733495ca42f9c70c6ab5ebe6b71d6
+--- /dev/null
++++ b/frontend/src/components/Avatar/Avatar.jsx
+@@ -0,0 +1,129 @@
++import { obterCorAvatar } from '../../utils/avatarColors';
++import { Link } from 'react-router-dom';
++import './Avatar.css';
++import { useState, useEffect } from 'react';
++import { classNames } from '../../utils/cssClasses';
++
++const ROLE_STYLES = {
++  ADMIN: {
++    bg: 'avatar-role-styles-bg',
++    text: 'avatar-role-styles-text',
++    border: 'avatar-role-styles-border',
++  },
++  CREATOR: {
++    bg: 'avatar-role-styles-bg-2',
++    text: 'avatar-role-styles-text',
++    border: 'avatar-role-styles-border-2',
++  },
++  STUDENT: {
++    bg: 'avatar-role-styles-bg-3',
++    text: 'avatar-role-styles-text',
++    border: 'avatar-role-styles-border-3',
++  },
++  default: {
++    bg: 'avatar-role-styles-bg-4',
++    text: 'avatar-role-styles-text-2',
++    border: 'avatar-role-styles-border-4',
++  },
++};
++
++export const Avatar = ({
++  src,
++  username,
++  name: nome = 'Utilizador',
++  size = 'md',
++  status: estado,
++  role: cargo,
++  shape = 'circle',
++  className: turmaNome,
++}) => {
++  const [imgErro, definirImgErro] = useState(false);
++
++  useEffect(() => {
++    definirImgErro(false);
++  }, [src]);
++
++  const sizes = {
++    xs: 'avatar-sizes-xs',
++    sm: 'avatar-sizes-sm',
++    md: 'avatar-sizes-md',
++    lg: 'avatar-sizes-lg',
++    xl: 'avatar-sizes-xl',
++  };
++  const estadoDotSizes = {
++    xs: 'avatar-status-dot-sizes-xs',
++    sm: 'avatar-status-dot-sizes-sm',
++    md: 'avatar-status-dot-sizes-md',
++    lg: 'avatar-status-dot-sizes-lg',
++    xl: 'avatar-status-dot-sizes-xl',
++  };
++  const estadoColors = {
++    online: 'avatar-status-colors-online',
++    away: 'avatar-status-colors-away',
++    dnd: 'avatar-status-colors-dnd',
++    offline: 'avatar-status-colors-offline',
++  };
++  const isSquare = shape === 'square';
++  const roundedTurma = isSquare
++    ? size === 'xl' || size === 'lg'
++      ? 'avatar-is-square-2'
++      : 'avatar-is-square'
++    : 'avatar-rounded-class';
++  const corInicial = obterCorAvatar(src);
++  const initials = Array.from((nome || 'Utilizador').trim())[0]?.toLocaleUpperCase('pt-PT') || 'U';
++
++  const normalizedCargo = cargo?.toUpperCase();
++  const cargoStyle = ROLE_STYLES[normalizedCargo] || ROLE_STYLES.default;
++
++  const conteudo = (
++    <div className={classNames('avatar-panel', roundedTurma, turmaNome)}>
++      {src && !corInicial && src !== '/avatar-default.svg' && !imgErro ? (
++        <img
++          src={src}
++          alt={nome}
++          className={classNames('avatar-image', roundedTurma, sizes[size])}
++          onError={() => definirImgErro(true)}
++        />
++      ) : (
++        <div
++          style={
++            corInicial
++              ? { backgroundColor: corInicial.cor, color: '#fff', borderColor: corInicial.cor }
++              : undefined
++          }
++          className={classNames(
++            'avatar-panel-2',
++            roundedTurma,
++            cargoStyle.bg,
++            cargoStyle.text,
++            cargoStyle.border,
++            sizes[size],
++          )}
++        >
++          <span className="avatar-label">{initials}</span>
++        </div>
++      )}
++
++      {estado && (
++        <span
++          className={classNames('avatar-label-2', estadoDotSizes[size], estadoColors[estado])}
++        />
++      )}
++    </div>
++  );
++
++  return username ? (
++    <Link
++      to={`/perfil/${encodeURIComponent(username)}`}
++      className="avatar-profile-link"
++      aria-label={`Ver perfil de ${nome}`}
++      onClick={(evento) => evento.stopPropagation()}
++    >
++      {conteudo}
++    </Link>
++  ) : (
++    conteudo
++  );
++};
++
++export default Avatar;
+diff --git a/frontend/src/components/Avatar/index.js b/frontend/src/components/Avatar/index.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..718ca1aa0b5552ce48a7814d9a7d7d4db6296372
+--- /dev/null
++++ b/frontend/src/components/Avatar/index.js
+@@ -0,0 +1,3 @@
++export * from './Avatar';
++
++export { default } from './Avatar';
+diff --git a/frontend/src/components/Badge/Badge.css b/frontend/src/components/Badge/Badge.css
+new file mode 100644
+index 0000000000000000000000000000000000000000..97c5923b40d8bd8968d6f802b17dd147e9cb80d3
+--- /dev/null
++++ b/frontend/src/components/Badge/Badge.css
+@@ -0,0 +1,100 @@
++@layer ui {
++  .badge-base {
++    display: inline-flex;
++    user-select: none;
++    align-items: center;
++    border-radius: 0.375rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 600;
++  }
++
++  .badge-sizes-sm {
++    gap: 0.25rem;
++    padding-left: 0.5rem;
++    padding-right: 0.5rem;
++    padding-top: 0.125rem;
++    padding-bottom: 0.125rem;
++    font-size: 11px;
++  }
++
++  .badge-sizes-md {
++    gap: 0.375rem;
++    padding-left: 0.625rem;
++    padding-right: 0.625rem;
++    padding-top: 0.25rem;
++    padding-bottom: 0.25rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++  }
++
++  .badge-variants-default {
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(243 243 243 / var(--nexo-bg-opacity, 1));
++    --nexo-text-opacity: 1;
++    color: rgb(41 41 41 / var(--nexo-text-opacity, 1));
++  }
++
++  .badge-variants-brand {
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(191 219 254 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(239 246 255 / var(--nexo-bg-opacity, 1));
++    --nexo-text-opacity: 1;
++    color: rgb(29 78 216 / var(--nexo-text-opacity, 1));
++  }
++
++  .badge-variants-accent {
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(199 210 254 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(238 242 255 / var(--nexo-bg-opacity, 1));
++    --nexo-text-opacity: 1;
++    color: rgb(67 56 202 / var(--nexo-text-opacity, 1));
++  }
++
++  .badge-variants-success {
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(167 243 208 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(236 253 245 / var(--nexo-bg-opacity, 1));
++    --nexo-text-opacity: 1;
++    color: rgb(4 120 87 / var(--nexo-text-opacity, 1));
++  }
++
++  .badge-variants-warning {
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(253 230 138 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(255 251 235 / var(--nexo-bg-opacity, 1));
++    --nexo-text-opacity: 1;
++    color: rgb(146 64 14 / var(--nexo-text-opacity, 1));
++  }
++
++  .badge-variants-danger {
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(254 202 202 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(254 242 242 / var(--nexo-bg-opacity, 1));
++    --nexo-text-opacity: 1;
++    color: rgb(185 28 28 / var(--nexo-text-opacity, 1));
++  }
++
++  .badge-variants-outline {
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(212 212 212 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(255 255 255 / var(--nexo-bg-opacity, 1));
++    --nexo-text-opacity: 1;
++    color: rgb(64 64 64 / var(--nexo-text-opacity, 1));
++  }
++}
+diff --git a/frontend/src/components/Badge/Badge.jsx b/frontend/src/components/Badge/Badge.jsx
+new file mode 100644
+index 0000000000000000000000000000000000000000..2c241451feb5022d269bc106729e61346ee39397
+--- /dev/null
++++ b/frontend/src/components/Badge/Badge.jsx
+@@ -0,0 +1,33 @@
++import './Badge.css';
++import { classNames } from '../../utils/cssClasses';
++
++export const Distintivo = ({
++  children: conteudoFilho,
++  variant = 'default',
++  size = 'md',
++  className: turmaNome,
++  icon: icone,
++}) => {
++  const base = 'badge-base';
++  const sizes = {
++    sm: 'badge-sizes-sm',
++    md: 'badge-sizes-md',
++  };
++  const variants = {
++    default: 'badge-variants-default',
++    brand: 'badge-variants-brand',
++    primary: 'badge-variants-brand',
++    accent: 'badge-variants-accent',
++    success: 'badge-variants-success',
++    warning: 'badge-variants-warning',
++    danger: 'badge-variants-danger',
++    outline: 'badge-variants-outline',
++  };
++
++  return (
++    <span className={classNames(base, sizes[size], variants[variant], turmaNome)}>
++      {icone}
++      {conteudoFilho}
++    </span>
++  );
++};
+diff --git a/frontend/src/components/Badge/index.js b/frontend/src/components/Badge/index.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..9c8edca28a41e392996fd9ac3ff577ba1dc72e86
+--- /dev/null
++++ b/frontend/src/components/Badge/index.js
+@@ -0,0 +1 @@
++export * from './Badge';
+diff --git a/frontend/src/components/Button/Button.css b/frontend/src/components/Button/Button.css
+new file mode 100644
+index 0000000000000000000000000000000000000000..e914b4a552df4f3f6e5410a6574ccf2f9687d59e
+--- /dev/null
++++ b/frontend/src/components/Button/Button.css
+@@ -0,0 +1,256 @@
++@layer ui {
++  .button-base-styles {
++    display: inline-flex;
++    cursor: pointer;
++    user-select: none;
++    align-items: center;
++    justify-content: center;
++    border-radius: 0.75rem;
++    font-weight: 450;
++    transition-property: all;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 150ms;
++  }
++
++  .button-base-styles:focus-visible {
++    outline: 2px solid transparent;
++    outline-offset: 2px;
++    --nexo-ring-offset-shadow: var(--nexo-ring-inset) 0 0 0 var(--nexo-ring-offset-width)
++      var(--nexo-ring-offset-color);
++    --nexo-ring-shadow: var(--nexo-ring-inset) 0 0 0 calc(2px + var(--nexo-ring-offset-width))
++      var(--nexo-ring-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow), var(--nexo-ring-shadow), var(--nexo-shadow, 0 0 #0000);
++    --nexo-ring-color: rgb(37 99 235 / 0.4);
++  }
++
++  .button-base-styles:disabled {
++    cursor: not-allowed;
++    opacity: 0.5;
++  }
++
++  .button-sizes-sm {
++    min-height: 2.25rem;
++    gap: 0.375rem;
++    padding-left: 0.75rem;
++    padding-right: 0.75rem;
++    padding-top: 0.375rem;
++    padding-bottom: 0.375rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++  }
++
++  .button-sizes-md {
++    min-height: 2.75rem;
++    gap: 0.5rem;
++    padding-left: 1rem;
++    padding-right: 1rem;
++    padding-top: 0.625rem;
++    padding-bottom: 0.625rem;
++    font-size: 0.875rem;
++    line-height: 1.25rem;
++  }
++
++  .button-sizes-lg {
++    min-height: 3rem;
++    gap: 0.625rem;
++    padding-left: 1.5rem;
++    padding-right: 1.5rem;
++    padding-top: 0.75rem;
++    padding-bottom: 0.75rem;
++    font-size: 0.875rem;
++    line-height: 1.25rem;
++  }
++
++  @media (min-width: 640px) {
++    .button-sizes-lg {
++      font-size: 1rem;
++      line-height: 1.5rem;
++    }
++  }
++
++  .button-variants-primary {
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(28 28 28 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(28 28 28 / var(--nexo-bg-opacity, 1));
++    --nexo-text-opacity: 1;
++    color: rgb(255 255 255 / var(--nexo-text-opacity, 1));
++    --nexo-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
++    --nexo-shadow-colored: 0 1px 2px var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++  }
++
++  .button-variants-primary:hover {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(0 0 0 / var(--nexo-bg-opacity, 1));
++  }
++
++  .button-variants-primary:active {
++    --nexo-translate-y: 1px;
++    transform: translate(var(--nexo-translate-x), var(--nexo-translate-y))
++      rotate(var(--nexo-rotate)) skewX(var(--nexo-skew-x)) skewY(var(--nexo-skew-y))
++      scaleX(var(--nexo-scale-x)) scaleY(var(--nexo-scale-y));
++  }
++
++  .button-variants-blue {
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(37 99 235 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(37 99 235 / var(--nexo-bg-opacity, 1));
++    --nexo-text-opacity: 1;
++    color: rgb(255 255 255 / var(--nexo-text-opacity, 1));
++    --nexo-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
++    --nexo-shadow-colored: 0 1px 2px var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++  }
++
++  .button-variants-blue:hover {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(29 78 216 / var(--nexo-bg-opacity, 1));
++  }
++
++  .button-variants-blue:active {
++    --nexo-translate-y: 1px;
++    transform: translate(var(--nexo-translate-x), var(--nexo-translate-y))
++      rotate(var(--nexo-rotate)) skewX(var(--nexo-skew-x)) skewY(var(--nexo-skew-y))
++      scaleX(var(--nexo-scale-x)) scaleY(var(--nexo-scale-y));
++  }
++
++  .button-variants-secondary {
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(243 243 243 / var(--nexo-bg-opacity, 1));
++    --nexo-text-opacity: 1;
++    color: rgb(41 41 41 / var(--nexo-text-opacity, 1));
++  }
++
++  .button-variants-secondary:hover {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(229 229 229 / var(--nexo-bg-opacity, 1));
++  }
++
++  .button-variants-secondary:active {
++    --nexo-translate-y: 1px;
++    transform: translate(var(--nexo-translate-x), var(--nexo-translate-y))
++      rotate(var(--nexo-rotate)) skewX(var(--nexo-skew-x)) skewY(var(--nexo-skew-y))
++      scaleX(var(--nexo-scale-x)) scaleY(var(--nexo-scale-y));
++  }
++
++  .button-variants-outline {
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(212 212 212 / var(--nexo-border-opacity, 1));
++    --nexo-text-opacity: 1;
++    color: rgb(41 41 41 / var(--nexo-text-opacity, 1));
++  }
++
++  .button-variants-outline:hover {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(250 250 250 / var(--nexo-bg-opacity, 1));
++  }
++
++  .button-variants-outline:active {
++    --nexo-translate-y: 1px;
++    transform: translate(var(--nexo-translate-x), var(--nexo-translate-y))
++      rotate(var(--nexo-rotate)) skewX(var(--nexo-skew-x)) skewY(var(--nexo-skew-y))
++      scaleX(var(--nexo-scale-x)) scaleY(var(--nexo-scale-y));
++  }
++
++  .button-variants-ghost {
++    --nexo-text-opacity: 1;
++    color: rgb(82 82 82 / var(--nexo-text-opacity, 1));
++  }
++
++  .button-variants-ghost:hover {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(243 243 243 / var(--nexo-bg-opacity, 1));
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++  }
++
++  .button-variants-danger {
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(220 38 38 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(220 38 38 / var(--nexo-bg-opacity, 1));
++    --nexo-text-opacity: 1;
++    color: rgb(255 255 255 / var(--nexo-text-opacity, 1));
++    --nexo-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
++    --nexo-shadow-colored: 0 1px 2px var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++  }
++
++  .button-variants-danger:hover {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(185 28 28 / var(--nexo-bg-opacity, 1));
++  }
++
++  .button-variants-danger:active {
++    --nexo-translate-y: 1px;
++    transform: translate(var(--nexo-translate-x), var(--nexo-translate-y))
++      rotate(var(--nexo-rotate)) skewX(var(--nexo-skew-x)) skewY(var(--nexo-skew-y))
++      scaleX(var(--nexo-scale-x)) scaleY(var(--nexo-scale-y));
++  }
++
++  .button-variants-glow {
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(28 28 28 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(28 28 28 / var(--nexo-bg-opacity, 1));
++    --nexo-text-opacity: 1;
++    color: rgb(255 255 255 / var(--nexo-text-opacity, 1));
++    --nexo-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
++    --nexo-shadow-colored: 0 1px 2px 0 var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++  }
++
++  .button-variants-glow:hover {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(0 0 0 / var(--nexo-bg-opacity, 1));
++  }
++
++  .button-variants-glow:active {
++    --nexo-translate-y: 1px;
++    transform: translate(var(--nexo-translate-x), var(--nexo-translate-y))
++      rotate(var(--nexo-rotate)) skewX(var(--nexo-skew-x)) skewY(var(--nexo-skew-y))
++      scaleX(var(--nexo-scale-x)) scaleY(var(--nexo-scale-y));
++  }
++
++  .button-icon {
++    margin-left: -0.25rem;
++    margin-right: 0.5rem;
++    height: 0.875rem;
++    width: 0.875rem;
++    animation: spin 1s linear infinite;
++    color: currentColor;
++  }
++
++  .button-icon-circle {
++    opacity: 0.25;
++  }
++
++  .button-icon-path {
++    opacity: 0.75;
++  }
++}
++@layer overrides {
++  .button-base-styles {
++    border-radius: 0.5rem;
++    transition-property: background-color, border-color, color, box-shadow;
++  }
++}
+diff --git a/frontend/src/components/Button/Button.jsx b/frontend/src/components/Button/Button.jsx
+new file mode 100644
+index 0000000000000000000000000000000000000000..3e569e486caed23078461bab7edd0006866376a3
+--- /dev/null
++++ b/frontend/src/components/Button/Button.jsx
+@@ -0,0 +1,69 @@
++import './Button.css';
++import { classNames } from '../../utils/cssClasses';
++
++export const Botao = ({
++  children: conteudoFilho,
++  as: Element = 'button',
++  variant = 'primary',
++  size = 'md',
++  isLoading: isCarregamento = false,
++  leftIcon: leftIcone,
++  rightIcon: rightIcone,
++  className: turmaNome,
++  disabled,
++  ...propriedades
++}) => {
++  const baseStyles = 'button-base-styles';
++  const sizes = {
++    sm: 'button-sizes-sm',
++    md: 'button-sizes-md',
++    lg: 'button-sizes-lg',
++  };
++  const variants = {
++    primary: 'button-variants-primary',
++    blue: 'button-variants-blue',
++    secondary: 'button-variants-secondary',
++    outline: 'button-variants-outline',
++    ghost: 'button-variants-ghost',
++    danger: 'button-variants-danger',
++    glow: 'button-variants-glow',
++  };
++
++  return (
++    <Element
++      className={classNames(baseStyles, sizes[size], variants[variant], turmaNome)}
++      {...(Element === 'button'
++        ? {
++            disabled: disabled || isCarregamento,
++          }
++        : {})}
++      {...propriedades}
++    >
++      {isCarregamento ? (
++        <svg
++          className="button-icon"
++          fill="none"
++          viewBox="0 0 24 24"
++        >
++          <circle
++            className="button-icon-circle"
++            cx="12"
++            cy="12"
++            r="10"
++            stroke="currentColor"
++            strokeWidth="4"
++          />
++          <path
++            className="button-icon-path"
++            fill="currentColor"
++            d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
++          />
++        </svg>
++      ) : (
++        leftIcone
++      )}
++      {conteudoFilho}
++      {!isCarregamento && rightIcone}
++    </Element>
++  );
++};
+diff --git a/frontend/src/components/Button/index.js b/frontend/src/components/Button/index.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..8b166a86e4df1fb59d7102ab602d9fb675ff1ec3
+--- /dev/null
++++ b/frontend/src/components/Button/index.js
+@@ -0,0 +1 @@
++export * from './Button';
+diff --git a/frontend/src/components/Card/Card.css b/frontend/src/components/Card/Card.css
+new file mode 100644
+index 0000000000000000000000000000000000000000..e1fd7715198317d856f59e1fb47730bb2fceee25
+--- /dev/null
++++ b/frontend/src/components/Card/Card.css
+@@ -0,0 +1,37 @@
++@layer ui {
++  .card-panel {
++    border-radius: 1rem;
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(255 255 255 / var(--nexo-bg-opacity, 1));
++    padding: 1.25rem;
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++    --nexo-shadow: 0 2px 8px rgb(0 0 0 / 0.025), 0 12px 32px rgb(0 0 0 / 0.025);
++    --nexo-shadow-colored: 0 2px 8px var(--nexo-shadow-color), 0 12px 32px var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++    transition-property: all;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 150ms;
++  }
++
++  @media (min-width: 640px) {
++    .card-panel {
++      padding: 1.5rem;
++    }
++  }
++
++  .card-panel-2:hover {
++    --nexo-border-opacity: 1;
++    border-color: rgb(212 212 212 / var(--nexo-border-opacity, 1));
++    --nexo-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
++    --nexo-shadow-colored: 0 1px 2px 0 var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++  }
++}
+diff --git a/frontend/src/components/Card/Card.jsx b/frontend/src/components/Card/Card.jsx
+new file mode 100644
+index 0000000000000000000000000000000000000000..eec09017d3dd4c185e86c39356ba98fdda8dbefb
+--- /dev/null
++++ b/frontend/src/components/Card/Card.jsx
+@@ -0,0 +1,19 @@
++import './Card.css';
++import { classNames } from '../../utils/cssClasses';
++
++export const Cartao = ({
++  children: conteudoFilho,
++  className: turmaNome,
++  hover = false,
++  glow: _glow = false,
++  ...propriedades
++}) => {
++  return (
++    <div
++      className={classNames('card-panel', hover && 'card-panel-2', turmaNome)}
++      {...propriedades}
++    >
++      {conteudoFilho}
++    </div>
++  );
++};
+diff --git a/frontend/src/components/Card/index.js b/frontend/src/components/Card/index.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..ca0b060473a2e2c824c87011e23d39651bb3849f
+--- /dev/null
++++ b/frontend/src/components/Card/index.js
+@@ -0,0 +1 @@
++export * from './Card';
+diff --git a/frontend/src/components/Dialog/Dialog.css b/frontend/src/components/Dialog/Dialog.css
+new file mode 100644
+index 0000000000000000000000000000000000000000..2480f8940866b08cfeaeb095df0c1604f0103d39
+--- /dev/null
++++ b/frontend/src/components/Dialog/Dialog.css
+@@ -0,0 +1,166 @@
++@layer ui {
++  .modal-modal-body-class-name {
++    min-height: 0px;
++    flex: 1 1 0%;
++    overflow-y: auto;
++    padding: 1.5rem;
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++  }
++
++  @media (min-width: 640px) {
++    .modal-modal-body-class-name {
++      padding: 2rem;
++    }
++  }
++
++  .modal-max-widths-sm {
++    max-width: 24rem;
++  }
++
++  .modal-max-widths-md {
++    max-width: 28rem;
++  }
++
++  .modal-max-widths-lg {
++    max-width: 32rem;
++  }
++
++  .modal-max-widths-xl {
++    max-width: 36rem;
++  }
++
++  .modal-max-widths-2xl {
++    max-width: 42rem;
++  }
++
++  .modal-max-widths-4xl {
++    max-width: 56rem;
++  }
++
++  .modal-panel {
++    position: fixed;
++    inset: 0px;
++    z-index: 9999;
++    display: flex;
++    align-items: center;
++    justify-content: center;
++    overflow-y: auto;
++    padding: 1rem;
++  }
++
++  @media (min-width: 640px) {
++    .modal-panel {
++      padding: 1.5rem;
++    }
++  }
++
++  .modal-panel-2 {
++    position: fixed;
++    inset: 0px;
++    background-color: rgb(0 0 0 / 0.35);
++    transition-property: opacity;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 150ms;
++  }
++
++  .modal-panel-3 {
++    position: relative;
++    width: 100%;
++  }
++
++  .modal-panel-4 {
++    z-index: 10;
++    display: flex;
++    max-height: calc(100dvh - 2rem);
++    animation: fadeIn 0.15s ease-out forwards;
++    flex-direction: column;
++    overflow: hidden;
++    border-radius: 1rem;
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(255 255 255 / var(--nexo-bg-opacity, 1));
++    text-align: left;
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++    --nexo-shadow: 0 25px 50px -12px rgb(0 0 0 / 0.25);
++    --nexo-shadow-colored: 0 25px 50px -12px var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++  }
++
++  @media (min-width: 640px) {
++    .modal-panel-4 {
++      max-height: calc(100dvh - 3rem);
++    }
++  }
++
++  .modal-panel-5 {
++    display: flex;
++    flex-shrink: 0;
++    align-items: center;
++    justify-content: space-between;
++    border-bottom-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(243 243 243 / var(--nexo-border-opacity, 1));
++    background-color: transparent;
++    padding-left: 1.5rem;
++    padding-right: 1.5rem;
++  }
++
++  .modal-subheading {
++    font-size: 1rem;
++    line-height: 1.5rem;
++    font-weight: 650;
++    letter-spacing: -0.025em;
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++  }
++
++  .modal-button {
++    display: flex;
++    min-height: 2.5rem;
++    min-width: 2.5rem;
++    cursor: pointer;
++    align-items: center;
++    justify-content: center;
++    border-radius: 0.5rem;
++    --nexo-text-opacity: 1;
++    color: rgb(150 150 150 / var(--nexo-text-opacity, 1));
++    transition-property: color, background-color, border-color, text-decoration-color, fill, stroke;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 150ms;
++  }
++
++  .modal-button:hover {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(243 243 243 / var(--nexo-bg-opacity, 1));
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++  }
++
++  .modal-x {
++    height: 1.25rem;
++    width: 1.25rem;
++  }
++}
++
++@layer ui {
++
++  div.modal-panel.inset-0[class~='bg-black/80'],
++  div.modal-panel-2.inset-0[class~='bg-black/80'] {
++    background-color: rgb(15 23 42 / 0.56);
++    backdrop-filter: blur(5px);
++    -webkit-backdrop-filter: blur(5px);
++    animation: modal-backdrop-in 180ms ease-out both;
++  }
++}
++
++@layer ui {
++  .modal-header-spacing {
++    padding-block: 1.125rem;
++  }
++}
+diff --git a/frontend/src/components/Dialog/Dialog.jsx b/frontend/src/components/Dialog/Dialog.jsx
+new file mode 100644
+index 0000000000000000000000000000000000000000..671bbcead0ab904ca83465b270972731db3384cd
+--- /dev/null
++++ b/frontend/src/components/Dialog/Dialog.jsx
+@@ -0,0 +1,127 @@
++import './Dialog.css';
++import { bloquearJanelaDeslocar } from '../../utils/windowPositioning';
++import { useEffect, useState, useRef } from 'react';
++import { createPortal } from 'react-dom';
++import { LuX as X } from 'react-icons/lu';
++
++export const Janela = ({
++  isOpen: isAbrir,
++  onClose: onFechar,
++  title: titulo,
++  children: conteudoFilho,
++  maxWidth = 'lg',
++  bodyClassName: bodyTurmaNome = 'modal-modal-body-class-name custom-scrollbar',
++}) => {
++  const [mounted, definirMounted] = useState(false);
++  const dialogRef = useRef(null);
++  const fecharRef = useRef(onFechar);
++
++  useEffect(() => {
++    fecharRef.current = onFechar;
++  }, [onFechar]);
++  useEffect(() => {
++    definirMounted(true);
++  }, []);
++  useEffect(() => {
++    if (!isAbrir || !mounted) return;
++    const previouslyFocused = document.activeElement;
++    const releaseDeslocar = bloquearJanelaDeslocar();
++    const dialog = dialogRef.current;
++    const focusable = () =>
++      [
++        ...dialog.querySelectorAll(
++          'a[href], button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex="0"]',
++        ),
++      ].filter((el) => el.getClientRects().length > 0);
++    const tratarChaveDown = (evento) => {
++      const dialogs = document.querySelectorAll('[role="dialog"][aria-modal="true"]');
++      if (dialogs[dialogs.length - 1] !== dialog) return;
++      if (evento.key === 'Escape') {
++        evento.preventDefault();
++        fecharRef.current();
++      }
++
++      if (evento.key !== 'Tab') return;
++      const elements = focusable();
++      const first = elements[0];
++      const ultima = elements.at(-1);
++      if (!first) {
++        evento.preventDefault();
++        dialog.focus();
++
++        return;
++      }
++
++      if (
++        evento.shiftKey &&
++        (document.activeElement === first || !dialog.contains(document.activeElement))
++      ) {
++        evento.preventDefault();
++        ultima.focus();
++      } else if (
++        !evento.shiftKey &&
++        (document.activeElement === ultima || !dialog.contains(document.activeElement))
++      ) {
++        evento.preventDefault();
++        first.focus();
++      }
++    };
++
++    window.addEventListener('keydown', tratarChaveDown);
++    (focusable()[0] || dialog)?.focus();
++
++    return () => {
++      releaseDeslocar();
++      window.removeEventListener('keydown', tratarChaveDown);
++      if (previouslyFocused?.isConnected) previouslyFocused.focus();
++    };
++  }, [isAbrir, mounted]);
++  if (!isAbrir || !mounted) return null;
++  const maxWidths = {
++    sm: 'modal-max-widths-sm',
++    md: 'modal-max-widths-md',
++    lg: 'modal-max-widths-lg',
++    xl: 'modal-max-widths-xl',
++    '2xl': 'modal-max-widths-2xl',
++    '4xl': 'modal-max-widths-4xl',
++  };
++  const janelaConteudo = (
++    <div className="modal-panel dialog-layer">
++
++      <div
++        className="modal-panel-2"
++        onClick={onFechar}
++        aria-hidden="true"
++      />
++
++      <div
++        className={`modal-panel-3 ${maxWidths[maxWidth]} modal-panel-4`}
++        onClick={(evento) => evento.stopPropagation()}
++        ref={dialogRef}
++        tabIndex={-1}
++        role="dialog"
++        aria-modal="true"
++        aria-label={titulo || 'Janela de diálogo'}
++      >
++        {titulo && (
++          <div className="modal-panel-5 modal-header-spacing">
++            <h3 className="modal-subheading">{titulo}</h3>
++            <button
++              type="button"
++              onClick={onFechar}
++              className="modal-button"
++              aria-label="Fechar diálogo"
++              title="Fechar"
++            >
++              <X className="modal-x" />
++            </button>
++          </div>
++        )}
++
++        <div className={bodyTurmaNome}>{conteudoFilho}</div>
++      </div>
++    </div>
++  );
++
++  return createPortal(janelaConteudo, document.body);
++};
+diff --git a/frontend/src/components/Dialog/index.js b/frontend/src/components/Dialog/index.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..a5d315972615635641b461a8dd41ba4a04a4b65b
+--- /dev/null
++++ b/frontend/src/components/Dialog/index.js
+@@ -0,0 +1 @@
++export * from './Dialog';
+diff --git a/frontend/src/components/ProgressBar/ProgressBar.css b/frontend/src/components/ProgressBar/ProgressBar.css
+new file mode 100644
+index 0000000000000000000000000000000000000000..31f7874ca093c45730be8762c4ee39acec1e725f
+--- /dev/null
++++ b/frontend/src/components/ProgressBar/ProgressBar.css
+@@ -0,0 +1,73 @@
++@layer ui {
++  .progress-bar-heights-sm {
++    height: 0.5rem;
++  }
++
++  .progress-bar-heights-md {
++    height: 0.75rem;
++  }
++
++  .progress-bar-heights-lg {
++    height: 1rem;
++  }
++
++  .progress-bar-colors-brand {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(37 99 235 / var(--nexo-bg-opacity, 1));
++  }
++
++  .progress-bar-colors-success {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(16 185 129 / var(--nexo-bg-opacity, 1));
++  }
++
++  .progress-bar-colors-amber {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(245 158 11 / var(--nexo-bg-opacity, 1));
++  }
++
++  .progress-bar-panel {
++    width: 100%;
++  }
++
++  .progress-bar-panel-2 {
++    margin-bottom: 0.375rem;
++    display: flex;
++    align-items: center;
++    justify-content: space-between;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 500;
++    --nexo-text-opacity: 1;
++    color: rgb(115 115 115 / var(--nexo-text-opacity, 1));
++  }
++
++  .progress-bar-label {
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++  }
++
++  .progress-bar-panel-3 {
++    width: 100%;
++    overflow: hidden;
++    border-radius: 9999px;
++    --nexo-bg-opacity: 1;
++    background-color: rgb(229 229 229 / var(--nexo-bg-opacity, 1));
++  }
++
++  .progress-bar-panel-4 {
++    height: 100%;
++    border-radius: 9999px;
++    transition-property: all;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 300ms;
++    transition-timing-function: cubic-bezier(0, 0, 0.2, 1);
++  }
++}
++
++@layer ui {
++  .progress-bar-dynamic-1 {
++    width: var(--progress-bar-width);
++  }
++}
+diff --git a/frontend/src/components/ProgressBar/ProgressBar.jsx b/frontend/src/components/ProgressBar/ProgressBar.jsx
+new file mode 100644
+index 0000000000000000000000000000000000000000..c7da26d2b02d9951726d2ab43c1292b2bee971d8
+--- /dev/null
++++ b/frontend/src/components/ProgressBar/ProgressBar.jsx
+@@ -0,0 +1,45 @@
++import './ProgressBar.css';
++import { classNames } from '../../utils/cssClasses';
++
++export const BarraProgresso = ({
++  value: valor,
++  max = 100,
++  showLabel: mostrarLabel = false,
++  label,
++  size = 'md',
++  variant = 'brand',
++  className: turmaNome,
++}) => {
++  const percentage = Math.min(100, Math.max(0, Math.round((valor / max) * 100)));
++  const heights = {
++    sm: 'progress-bar-heights-sm',
++    md: 'progress-bar-heights-md',
++    lg: 'progress-bar-heights-lg',
++  };
++  const colors = {
++    brand: 'progress-bar-colors-brand',
++    success: 'progress-bar-colors-success',
++    amber: 'progress-bar-colors-amber',
++  };
++
++  return (
++    <div className={classNames('progress-bar-panel', turmaNome)}>
++      {mostrarLabel && (
++        <div className="progress-bar-panel-2">
++          <span>{label || 'Progresso'}</span>
++          <span className="progress-bar-label">{percentage}%</span>
++        </div>
++      )}
++      <div className={classNames('progress-bar-panel-3', heights[size])}>
++        <div
++          className={[classNames('progress-bar-panel-4', colors[variant]), 'progress-bar-dynamic-1']
++            .filter(Boolean)
++            .join(' ')}
++          style={{
++            '--progress-bar-width': `${percentage}%`,
++          }}
++        />
++      </div>
++    </div>
++  );
++};
+diff --git a/frontend/src/components/ProgressBar/index.js b/frontend/src/components/ProgressBar/index.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..51a1fa968a3011e46519fa9adfa2ec228d39dabc
+--- /dev/null
++++ b/frontend/src/components/ProgressBar/index.js
+@@ -0,0 +1 @@
++export * from './ProgressBar';
+diff --git a/frontend/src/components/Select/Select.css b/frontend/src/components/Select/Select.css
+new file mode 100644
+index 0000000000000000000000000000000000000000..2f5dcff04aaea3c46cc6c177e0a040e2bffbef03
+--- /dev/null
++++ b/frontend/src/components/Select/Select.css
+@@ -0,0 +1,185 @@
++@layer components {
++
++  .custom-select-trigger {
++    display: flex;
++    align-items: center;
++    justify-content: space-between;
++    gap: 0.75rem;
++    min-width: 10rem;
++    max-width: 100%;
++    min-height: 2.75rem;
++    padding: 0.625rem 0.875rem;
++    border: 1px solid #e2e8f0;
++    border-radius: 0.75rem;
++    background: #ffffff;
++    color: #0f172a;
++    font-family: var(--font-sans);
++    font-size: 0.875rem;
++    font-weight: 500;
++    line-height: 1.25rem;
++    text-align: left;
++    cursor: pointer;
++    box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
++    transition:
++      border-color 150ms ease,
++      box-shadow 150ms ease,
++      background-color 150ms ease,
++      transform 150ms ease;
++  }
++
++  .custom-select-trigger:hover:not(:disabled) {
++    border-color: #cbd5e1;
++    background-color: #f8fafc;
++  }
++
++  .custom-select-trigger:focus-visible,
++  .custom-select-trigger[aria-expanded='true'] {
++    outline: none;
++    border-color: #2563eb;
++    box-shadow:
++      0 0 0 3px rgb(37 99 235 / 0.15),
++      0 1px 2px 0 rgb(0 0 0 / 0.05);
++  }
++
++  .custom-select-trigger:active:not(:disabled) {
++    transform: translateY(1px);
++  }
++
++  .custom-select-trigger:disabled {
++    opacity: 0.55;
++    cursor: not-allowed;
++  }
++
++  .custom-select-label {
++    min-width: 0;
++    overflow: hidden;
++    text-overflow: ellipsis;
++    white-space: nowrap;
++    font-family: inherit;
++    font-size: inherit;
++    font-weight: inherit;
++  }
++
++  .custom-select-chevron {
++    width: 1.125rem;
++    height: 1.125rem;
++    flex: none;
++    color: #64748b;
++    transition:
++      transform 180ms cubic-bezier(0.4, 0, 0.2, 1),
++      color 180ms ease;
++  }
++
++  .custom-select-chevron.is-open {
++    transform: rotate(180deg);
++    color: #2563eb;
++  }
++
++  .custom-select-menu {
++    position: fixed;
++    z-index: 10000;
++    display: flex;
++    flex-direction: column;
++    gap: 0.25rem;
++    padding: 0.375rem;
++    overflow-y: auto;
++    border: 1px solid #e2e8f0;
++    border-radius: 0.875rem;
++    background: #ffffff;
++    font-family: var(--font-sans);
++    box-shadow:
++      0 10px 25px -5px rgb(15 23 42 / 0.12),
++      0 8px 10px -6px rgb(15 23 42 / 0.08);
++    animation: select-menu-in 130ms cubic-bezier(0.16, 1, 0.3, 1) both;
++    transform-origin: top center;
++    backdrop-filter: blur(8px);
++  }
++
++  .custom-select-option {
++    display: flex;
++    align-items: center;
++    justify-content: space-between;
++    gap: 0.75rem;
++    width: 100%;
++    min-height: 2.375rem;
++    padding: 0.5rem 0.75rem;
++    border: 1px solid transparent;
++    border-radius: 0.5rem;
++    background: transparent;
++    color: #334155;
++    font-family: var(--font-sans);
++    font-size: 0.875rem;
++    font-weight: 500;
++    line-height: 1.25rem;
++    text-align: left;
++    cursor: pointer;
++    transition:
++      background-color 120ms ease,
++      color 120ms ease,
++      border-color 120ms ease;
++  }
++
++  .custom-select-option:hover,
++  .custom-select-option.is-active {
++    background: #f1f5f9;
++    color: #0f172a;
++  }
++
++  .custom-select-option.is-selected {
++    background: #eff6ff;
++    color: #2563eb;
++    font-weight: 600;
++  }
++
++  .custom-select-option:disabled {
++    opacity: 0.45;
++    cursor: not-allowed;
++  }
++
++  .custom-select-option-label {
++    min-width: 0;
++    font-family: inherit;
++    font-size: inherit;
++    overflow: hidden;
++    text-overflow: ellipsis;
++    white-space: nowrap;
++  }
++
++  .custom-select-option-check {
++    width: 1rem;
++    height: 1rem;
++    flex: none;
++    color: #2563eb;
++  }
++
++  @media (prefers-reduced-motion: reduce) {
++    .custom-select-trigger,
++    .custom-select-chevron,
++    .custom-select-option {
++      transition: none;
++    }
++
++    .custom-select-menu {
++      animation: none;
++    }
++  }
++
++  @keyframes select-menu-in {
++    from {
++      opacity: 0;
++      transform: translateY(-4px) scale(0.99);
++    }
++
++    to {
++      opacity: 1;
++      transform: translateY(0) scale(1);
++    }
++  }
++
++  .custom-select-menu {
++    left: var(--menu-left);
++    top: var(--menu-top);
++    width: var(--menu-width);
++    max-height: var(--menu-max-height);
++  }
++}
+diff --git a/frontend/src/components/Select/Select.jsx b/frontend/src/components/Select/Select.jsx
+new file mode 100644
+index 0000000000000000000000000000000000000000..a60a9a9d9d28a75ca11fb82e13478c64f131d0b4
+--- /dev/null
++++ b/frontend/src/components/Select/Select.jsx
+@@ -0,0 +1,257 @@
++import './Select.css';
++import { Children, isValidElement, useEffect, useId, useRef, useState } from 'react';
++import { createPortal } from 'react-dom';
++import { LuCheck as Check, LuChevronDown as ChevronDown } from 'react-icons/lu';
++
++export const Seletor = ({
++  value: valor,
++  defaultValue: defaultValor,
++  placeholder = 'Selecionar...',
++  onChange: onAlterar,
++  children: conteudoFilho,
++  className: turmaNome = '',
++  disabled = false,
++  id,
++  name: nome,
++  title: titulo,
++  'aria-label': ariaLabel,
++  'aria-labelledby': ariaLabelledPor,
++  ...botaoPropriedades
++}) => {
++  const triggerRef = useRef(null);
++  const menuRef = useRef(null);
++  const listboxId = useId();
++  const [isAbrir, definirIsAbrir] = useState(false);
++  const [ativoIndice, definirAtivoIndice] = useState(0);
++  const [menuPosicao, definirMenuPosicao] = useState(null);
++  const opcoes = Children.toArray(conteudoFilho)
++    .filter((opcao) => isValidElement(opcao) && opcao.type === 'option')
++    .map((opcao, indice) => ({
++      value: opcao.props.value ?? String(indice),
++      label: opcao.props.children,
++      disabled: opcao.props.disabled,
++    }));
++  const selecionadoValor = valor ?? defaultValor ?? opcoes[0]?.value ?? '';
++  const selecionadoIndice = opcoes.findIndex(
++    (opcao) => String(opcao.value) === String(selecionadoValor),
++  );
++  const selecionadoOpcao = opcoes[selecionadoIndice];
++
++  useEffect(() => {
++    if (!isAbrir) return undefined;
++    const atualizarPosicao = () => {
++      const trigger = triggerRef.current;
++      if (!trigger) return;
++      const bounds = trigger.getBoundingClientRect();
++      const viewportPadding = 12;
++      const viewport = window.visualViewport;
++      const largura = viewport?.width ?? window.innerWidth;
++      const altura = viewport?.height ?? window.innerHeight;
++      const topo = viewport?.offsetTop ?? 0;
++      const esquerda = viewport?.offsetLeft ?? 0;
++      const menuWidth = Math.min(Math.max(bounds.width, 200), largura - viewportPadding * 2);
++      const left = Math.min(
++        Math.max(esquerda + viewportPadding, bounds.left),
++        esquerda + largura - menuWidth - viewportPadding,
++      );
++      const espacoBelow = topo + altura - bounds.bottom - viewportPadding;
++      const espacoAbove = bounds.top - topo - viewportPadding;
++      const placement = espacoBelow < 220 && espacoAbove > espacoBelow ? 'above' : 'below';
++      const availableEspaco = placement === 'above' ? espacoAbove : espacoBelow;
++      const maxHeight = Math.max(0, Math.min(280, availableEspaco - 8));
++
++      definirMenuPosicao({
++        '--menu-left': `${left}px`,
++        '--menu-width': `${menuWidth}px`,
++        '--menu-top': `${placement === 'above' ? Math.max(topo + viewportPadding, bounds.top - maxHeight - 8) : bounds.bottom + 8}px`,
++        '--menu-max-height': `${maxHeight}px`,
++      });
++    };
++
++    const tratarPonteiroDown = (evento) => {
++      if (
++        !triggerRef.current?.contains(evento.target) &&
++        !menuRef.current?.contains(evento.target)
++      ) {
++        definirIsAbrir(false);
++      }
++    };
++
++    atualizarPosicao();
++    document.addEventListener('pointerdown', tratarPonteiroDown);
++    window.addEventListener('resize', atualizarPosicao);
++    window.visualViewport?.addEventListener('resize', atualizarPosicao);
++    window.visualViewport?.addEventListener('scroll', atualizarPosicao);
++    window.addEventListener('scroll', atualizarPosicao, true);
++
++    return () => {
++      document.removeEventListener('pointerdown', tratarPonteiroDown);
++      window.removeEventListener('resize', atualizarPosicao);
++      window.visualViewport?.removeEventListener('resize', atualizarPosicao);
++      window.visualViewport?.removeEventListener('scroll', atualizarPosicao);
++      window.removeEventListener('scroll', atualizarPosicao, true);
++    };
++  }, [isAbrir]);
++  useEffect(() => {
++    if (isAbrir) {
++      menuRef.current?.children[ativoIndice]?.scrollIntoView?.({
++        block: 'nearest',
++      });
++    }
++  }, [ativoIndice, isAbrir]);
++
++  const selecionarOpcao = (opcao) => {
++    if (!opcao || opcao.disabled) return;
++    onAlterar?.({
++      target: {
++        name: nome,
++        value: String(opcao.value),
++      },
++    });
++    definirIsAbrir(false);
++    triggerRef.current?.focus();
++  };
++
++  const tratarChaveDown = (evento) => {
++    if (evento.key === 'Escape' && isAbrir) {
++      evento.preventDefault();
++      evento.stopPropagation();
++      definirIsAbrir(false);
++
++      return;
++    }
++
++    if (evento.key === 'Tab' && isAbrir) definirIsAbrir(false);
++    if (evento.key === 'ArrowDown' || evento.key === 'ArrowUp') {
++      evento.preventDefault();
++
++      const direction = evento.key === 'ArrowDown' ? 1 : -1;
++      if (!isAbrir) {
++        const startingIndice = selecionadoIndice >= 0 ? selecionadoIndice : 0;
++
++        definirAtivoIndice(Math.max(0, startingIndice));
++        definirIsAbrir(true);
++
++        return;
++      }
++
++      if (opcoes.length)
++        definirAtivoIndice((atual) => (atual + direction + opcoes.length) % opcoes.length);
++
++      return;
++    }
++
++    if ((evento.key === 'Enter' || evento.key === ' ') && !isAbrir) {
++      evento.preventDefault();
++      definirAtivoIndice(Math.max(0, selecionadoIndice));
++      definirIsAbrir(true);
++
++      return;
++    }
++
++    if (evento.key === 'Home' && isAbrir) {
++      evento.preventDefault();
++      definirAtivoIndice(0);
++    }
++
++    if (evento.key === 'End' && isAbrir) {
++      evento.preventDefault();
++      definirAtivoIndice(Math.max(0, opcoes.length - 1));
++    }
++
++    if (evento.key === 'Enter' && isAbrir) {
++      evento.preventDefault();
++
++      const opcao = opcoes[ativoIndice];
++      if (opcao) selecionarOpcao(opcao);
++    }
++  };
++
++  return (
++    <>
++      <button
++        {...botaoPropriedades}
++        ref={triggerRef}
++        id={id}
++        type="button"
++        role="combobox"
++        name={nome}
++        title={titulo}
++        disabled={disabled}
++        aria-label={ariaLabel}
++        aria-labelledby={ariaLabelledPor}
++        aria-haspopup="listbox"
++        aria-expanded={isAbrir}
++        aria-controls={listboxId}
++        aria-activedescendant={isAbrir && opcoes.length ? `${listboxId}-${ativoIndice}` : undefined}
++        onKeyDown={tratarChaveDown}
++        onClick={() => {
++          if (disabled) return;
++          definirAtivoIndice(Math.max(0, selecionadoIndice));
++          definirIsAbrir((abrir) => !abrir);
++        }}
++        className={`custom-select-trigger ${turmaNome}`}
++      >
++        <span className="custom-select-label">
++          {selecionadoOpcao?.label ?? (opcoes.length ? placeholder : 'Sem opções disponíveis')}
++        </span>
++        <ChevronDown
++          className={`custom-select-chevron ${isAbrir ? 'is-open' : ''}`}
++          aria-hidden="true"
++        />
++      </button>
++
++      {isAbrir &&
++        menuPosicao &&
++        createPortal(
++          <div
++            ref={menuRef}
++            id={listboxId}
++            role="listbox"
++            className="custom-select-menu custom-scrollbar"
++            style={menuPosicao}
++          >
++            {!opcoes.length && (
++              <div
++                className="custom-select-empty"
++                role="option"
++                aria-disabled="true"
++                aria-selected="false"
++              >
++                Sem opções disponíveis
++              </div>
++            )}
++            {opcoes.map((opcao, indice) => {
++              const isSelecionado = indice === selecionadoIndice;
++              const isAtivo = indice === ativoIndice;
++
++              return (
++                <button
++                  key={`${opcao.value}-${indice}`}
++                  id={`${listboxId}-${indice}`}
++                  type="button"
++                  role="option"
++                  aria-selected={isSelecionado}
++                  disabled={opcao.disabled}
++                  className={`custom-select-option ${isAtivo ? 'is-active' : ''} ${isSelecionado ? 'is-selected' : ''}`}
++                  onMouseEnter={() => definirAtivoIndice(indice)}
++                  onClick={() => selecionarOpcao(opcao)}
++                >
++                  <span className="custom-select-option-label">{opcao.label}</span>
++                  {isSelecionado && (
++                    <Check
++                      className="custom-select-option-check"
++                      aria-hidden="true"
++                    />
++                  )}
++                </button>
++              );
++            })}
++          </div>,
++          document.body,
++        )}
++    </>
++  );
++};
++
++export default Seletor;
+diff --git a/frontend/src/components/Select/index.js b/frontend/src/components/Select/index.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..e352226fef2558dbca5b58830a96d784573b77c3
+--- /dev/null
++++ b/frontend/src/components/Select/index.js
+@@ -0,0 +1,3 @@
++export * from './Select';
++
++export { default } from './Select';
+diff --git a/frontend/src/components/Skeleton/Skeleton.css b/frontend/src/components/Skeleton/Skeleton.css
+new file mode 100644
+index 0000000000000000000000000000000000000000..868ab0ef20f19b6be1eb4d4e7607eec51929ef10
+--- /dev/null
++++ b/frontend/src/components/Skeleton/Skeleton.css
+@@ -0,0 +1,246 @@
++@layer components {
++  .skeleton {
++    display: block;
++    min-width: 0;
++    border-radius: 0.6rem;
++    background: linear-gradient(90deg, #e9edf2 25%, #f5f7f9 50%, #e9edf2 75%);
++    background-size: 200% 100%;
++    animation: skeleton-shimmer 1.5s ease-in-out infinite;
++  }
++
++  .skeleton--line {
++    width: 100%;
++    height: 0.85rem;
++  }
++
++  .skeleton--image {
++    width: 100%;
++    aspect-ratio: 16 / 9;
++    border-radius: 0.85rem;
++  }
++
++  .skeleton--circle {
++    width: 3rem;
++    height: 3rem;
++    border-radius: 50%;
++  }
++
++  .skeleton-cards {
++    display: grid;
++    grid-template-columns: repeat(3, minmax(0, 1fr));
++    gap: 1.25rem;
++  }
++
++  .skeleton-card {
++    display: grid;
++    align-content: start;
++    gap: 0.8rem;
++    min-width: 0;
++    padding: 1rem;
++    border: 1px solid var(--border-color, #e5e5e5);
++    border-radius: 1rem;
++    background: var(--bg-card, #fff);
++  }
++
++  .skeleton-card__title {
++    width: 72%;
++    height: 1.1rem;
++  }
++
++  .skeleton-card__line {
++    width: 92%;
++  }
++
++  .skeleton-card__short {
++    width: 48%;
++  }
++
++  .skeleton-rows {
++    display: grid;
++    gap: 0.75rem;
++  }
++
++  .skeleton-row {
++    display: flex;
++    align-items: center;
++    gap: 0.9rem;
++    min-height: 4rem;
++    padding: 0.75rem;
++    border: 1px solid var(--border-color, #e5e5e5);
++    border-radius: 0.85rem;
++    background: var(--bg-card, #fff);
++  }
++
++  .skeleton-row__avatar {
++    flex: none;
++  }
++
++  .skeleton-row__content {
++    display: grid;
++    flex: 1;
++    gap: 0.55rem;
++  }
++
++  .skeleton-row__primary {
++    width: 42%;
++  }
++
++  .skeleton-row__secondary {
++    width: 74%;
++    height: 0.7rem;
++  }
++
++  .skeleton-page {
++    display: grid;
++    align-content: start;
++    gap: 1.5rem;
++    width: min(100%, 80rem);
++    min-height: 45vh;
++    margin: 0 auto;
++    padding: 1.5rem 0 3rem;
++  }
++
++  .skeleton-page__header {
++    display: grid;
++    gap: 0.75rem;
++  }
++
++  .skeleton-page__title {
++    width: min(24rem, 70%);
++    height: 1.75rem;
++  }
++
++  .skeleton-page__subtitle {
++    width: min(34rem, 90%);
++    height: 0.95rem;
++  }
++
++  .skeleton-player {
++    display: grid;
++    grid-template-columns: minmax(0, 1fr) minmax(15rem, 0.35fr);
++    gap: 1.5rem;
++  }
++
++  .skeleton-player__main,
++  .skeleton-player__sidebar {
++    display: grid;
++    align-content: start;
++    gap: 1rem;
++  }
++
++  .skeleton-player__video {
++    aspect-ratio: 16 / 9;
++  }
++
++  .skeleton-player__row {
++    height: 3.5rem;
++  }
++
++  .skeleton-profile,
++  .skeleton-course {
++    display: grid;
++    gap: 1.25rem;
++  }
++
++  .skeleton-profile__cover {
++    aspect-ratio: 4 / 1;
++  }
++
++  .skeleton-profile__identity {
++    display: flex;
++    align-items: center;
++    gap: 1rem;
++    margin-top: -2.5rem;
++    padding: 0 1.5rem;
++  }
++
++  .skeleton-profile__avatar {
++    width: 5rem;
++    height: 5rem;
++    flex: none;
++    border: 4px solid var(--bg-card, #fff);
++  }
++
++  .skeleton-profile__details {
++    display: grid;
++    flex: 1;
++    gap: 0.6rem;
++  }
++
++  .skeleton-profile__name {
++    width: min(15rem, 65%);
++    height: 1.3rem;
++  }
++
++  .skeleton-course {
++    grid-template-columns: minmax(0, 1.1fr) minmax(15rem, 0.9fr);
++    align-items: start;
++  }
++
++  .skeleton-course__hero {
++    grid-row: span 2;
++    height: 100%;
++    min-height: 15rem;
++  }
++
++  .skeleton-course__details {
++    display: grid;
++    gap: 1rem;
++    padding: 0.5rem;
++  }
++
++  .skeleton-course__line {
++    width: 88%;
++    height: 0.85rem;
++  }
++
++  .skeleton-course > .skeleton-cards {
++    grid-column: 1 / -1;
++  }
++
++  @keyframes skeleton-shimmer {
++    to {
++      background-position: -200% 0;
++    }
++  }
++
++  @media (max-width: 768px) {
++    .skeleton-page {
++      padding: 1rem 0 2rem;
++    }
++
++    .skeleton-cards {
++      grid-template-columns: repeat(2, minmax(0, 1fr));
++      gap: 0.75rem;
++    }
++
++    .skeleton-player {
++      grid-template-columns: 1fr;
++    }
++
++    .skeleton-player__sidebar {
++      grid-template-columns: repeat(2, minmax(0, 1fr));
++    }
++
++    .skeleton-course {
++      grid-template-columns: 1fr;
++    }
++
++    .skeleton-course__hero {
++      grid-row: auto;
++      min-height: 0;
++    }
++  }
++
++  @media (max-width: 420px) {
++    .skeleton-cards {
++      grid-template-columns: 1fr;
++    }
++  }
++
++  @media (prefers-reduced-motion: reduce) {
++    .skeleton {
++      animation: none;
++    }
++  }
++}
+diff --git a/frontend/src/components/Skeleton/Skeleton.jsx b/frontend/src/components/Skeleton/Skeleton.jsx
+new file mode 100644
+index 0000000000000000000000000000000000000000..0e495e1ce5107d674a13a86a5695e8bff73d12d4
+--- /dev/null
++++ b/frontend/src/components/Skeleton/Skeleton.jsx
+@@ -0,0 +1,111 @@
++import './Skeleton.css';
++
++export function Esqueleto({ className = '', shape = 'line' }) {
++  return <span aria-hidden="true" className={`skeleton skeleton--${shape} ${className}`} />;
++}
++
++export function EsqueletoCartoes({
++  count = 3,
++  className = '',
++  label = 'A carregar itens',
++  announce = true,
++}) {
++  return (
++    <div
++      className={`skeleton-cards ${className}`}
++      {...(announce
++        ? { role: 'status', 'aria-label': label, 'aria-busy': 'true' }
++        : { 'aria-hidden': 'true' })}
++    >
++      {Array.from({ length: count }, (_, index) => (
++        <div className="skeleton-card" key={index} aria-hidden="true">
++          <Esqueleto shape="image" />
++          <Esqueleto className="skeleton-card__title" />
++          <Esqueleto className="skeleton-card__line" />
++          <Esqueleto className="skeleton-card__short" />
++        </div>
++      ))}
++    </div>
++  );
++}
++
++export function EsqueletoLinhas({
++  count = 4,
++  className = '',
++  withAvatar = false,
++  label = 'A carregar lista',
++}) {
++  return (
++    <div
++      className={`skeleton-rows ${className}`}
++      role="status"
++      aria-label={label}
++      aria-busy="true"
++    >
++      {Array.from({ length: count }, (_, index) => (
++        <div className="skeleton-row" key={index} aria-hidden="true">
++          {withAvatar && <Esqueleto shape="circle" className="skeleton-row__avatar" />}
++          <div className="skeleton-row__content">
++            <Esqueleto className="skeleton-row__primary" />
++            <Esqueleto className="skeleton-row__secondary" />
++          </div>
++        </div>
++      ))}
++    </div>
++  );
++}
++
++export function EsqueletoPagina({ variant = 'default', label = 'A carregar conteúdo' }) {
++  return (
++    <section
++      className={`skeleton-page skeleton-page--${variant}`}
++      role="status"
++      aria-label={label}
++      aria-busy="true"
++    >
++      <div className="skeleton-page__header" aria-hidden="true">
++        <Esqueleto className="skeleton-page__title" />
++        <Esqueleto className="skeleton-page__subtitle" />
++      </div>
++      {variant === 'player' ? (
++        <div className="skeleton-player" aria-hidden="true">
++          <div className="skeleton-player__main">
++            <Esqueleto shape="image" className="skeleton-player__video" />
++            <Esqueleto className="skeleton-page__title" />
++            <Esqueleto className="skeleton-page__subtitle" />
++          </div>
++          <div className="skeleton-player__sidebar">
++            {Array.from({ length: 5 }, (_, index) => (
++              <Esqueleto key={index} className="skeleton-player__row" />
++            ))}
++          </div>
++        </div>
++      ) : variant === 'profile' ? (
++        <div className="skeleton-profile" aria-hidden="true">
++          <Esqueleto shape="image" className="skeleton-profile__cover" />
++          <div className="skeleton-profile__identity">
++            <Esqueleto shape="circle" className="skeleton-profile__avatar" />
++            <div className="skeleton-profile__details">
++              <Esqueleto className="skeleton-profile__name" />
++              <Esqueleto className="skeleton-page__subtitle" />
++            </div>
++          </div>
++          <EsqueletoCartoes count={3} announce={false} />
++        </div>
++      ) : variant === 'course' ? (
++        <div className="skeleton-course" aria-hidden="true">
++          <Esqueleto shape="image" className="skeleton-course__hero" />
++          <div className="skeleton-course__details">
++            <Esqueleto className="skeleton-page__title" />
++            <Esqueleto className="skeleton-page__subtitle" />
++            <Esqueleto className="skeleton-course__line" />
++            <Esqueleto className="skeleton-course__line" />
++          </div>
++          <EsqueletoCartoes count={3} announce={false} />
++        </div>
++      ) : (
++        <EsqueletoCartoes count={variant === 'catalog' ? 6 : 3} announce={false} />
++      )}
++    </section>
++  );
++}
+diff --git a/frontend/src/components/Skeleton/index.js b/frontend/src/components/Skeleton/index.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..2b91e237f20ebe64bc5a2b6e80a592d937a1d8de
+--- /dev/null
++++ b/frontend/src/components/Skeleton/index.js
+@@ -0,0 +1 @@
++export { Esqueleto, EsqueletoCartoes, EsqueletoLinhas, EsqueletoPagina } from './Skeleton';
+diff --git a/frontend/src/components/StatusPage/StatusPage.css b/frontend/src/components/StatusPage/StatusPage.css
+new file mode 100644
+index 0000000000000000000000000000000000000000..8ce2ed6afbd77af4c9a16ce96fcf84117346684f
+--- /dev/null
++++ b/frontend/src/components/StatusPage/StatusPage.css
+@@ -0,0 +1,36 @@
++@layer ui {
++  .page-state {
++    display: grid;
++    justify-items: center;
++    align-content: center;
++    gap: 1rem;
++    min-height: 45vh;
++    margin: 2rem auto;
++    padding: 2rem;
++    max-width: 40rem;
++    text-align: center;
++    color: var(--text-primary);
++  }
++  .page-state > svg {
++    width: 2rem;
++    height: 2rem;
++    color: var(--text-secondary);
++  }
++  .page-state h1 {
++    font-size: 1.1rem;
++    font-weight: 700;
++  }
++  .page-state p {
++    font-size: 0.9rem;
++    line-height: 1.7;
++    color: var(--text-secondary);
++  }
++  .page-state__spinner {
++    animation: spin 1s linear infinite;
++  }
++  @media (prefers-reduced-motion: reduce) {
++    .page-state__spinner {
++      animation: none;
++    }
++  }
++}
+diff --git a/frontend/src/components/StatusPage/StatusPage.jsx b/frontend/src/components/StatusPage/StatusPage.jsx
+new file mode 100644
+index 0000000000000000000000000000000000000000..4fd002704862b048c8375225f01f3e3e61452771
+--- /dev/null
++++ b/frontend/src/components/StatusPage/StatusPage.jsx
+@@ -0,0 +1,40 @@
++import { LuCircleAlert as AlertCircle } from 'react-icons/lu';
++import { Botao } from '../Button';
++import { EsqueletoPagina } from '../Skeleton';
++import './StatusPage.css';
++
++export function PaginaEstado({
++  loading: carregamento = false,
++  title: titulo,
++  message: mensagem,
++  onRetry,
++  loadingVariant: varianteCarregamento = 'default',
++}) {
++  if (carregamento) {
++    return (
++      <EsqueletoPagina
++        variant={varianteCarregamento}
++        label={titulo || 'A carregar conteúdo'}
++      />
++    );
++  }
++
++  return (
++    <section
++      className="page-state"
++      role="alert"
++    >
++      <AlertCircle aria-hidden="true" />
++      <h1>{titulo}</h1>
++      {mensagem && <p>{mensagem}</p>}
++      {onRetry && (
++        <Botao
++          onClick={onRetry}
++          variant="outline"
++        >
++          Tentar novamente
++        </Botao>
++      )}
++    </section>
++  );
++}
+diff --git a/frontend/src/components/StatusPage/index.js b/frontend/src/components/StatusPage/index.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..86b2bc8d89ec26a7faaad80d9e8c3fc05ea4ff2a
+--- /dev/null
++++ b/frontend/src/components/StatusPage/index.js
+@@ -0,0 +1 @@
++export * from './StatusPage';

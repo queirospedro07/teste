@@ -1,0 +1,701 @@
+From 144cdc2e345effa6eebe9d4814e9fd79d1b8dff9 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Mariana=20Rocha=20=28Simula=C3=A7=C3=A3o=29?=
+ <mariana.rocha@example.invalid>
+Date: Sun, 22 Nov 2026 10:15:00 +0000
+Subject: [PATCH] Organizar as ferramentas administrativas e os comandos de
+ conta
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Disponibilizar aprovação e rejeição de cursos e candidaturas, gestão de papéis e suspensão. Os comandos locais apoiam a criação ou promoção de uma conta administrativa.
+---
+ backend/check-production.js                   |  27 ++
+ backend/create-admin.js                       |  56 ++++
+ backend/promote-admin.js                      |  47 +++
+ .../controllers/administration.controller.js  | 314 ++++++++++++++++++
+ backend/src/models/administration.js          | 142 ++++++++
+ backend/src/routes/administration.routes.js   |  53 +++
+ 6 files changed, 639 insertions(+)
+ create mode 100644 backend/check-production.js
+ create mode 100644 backend/create-admin.js
+ create mode 100644 backend/promote-admin.js
+ create mode 100644 backend/src/controllers/administration.controller.js
+ create mode 100644 backend/src/models/administration.js
+ create mode 100644 backend/src/routes/administration.routes.js
+
+diff --git a/backend/check-production.js b/backend/check-production.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..2c6c4597ffca898754f70186ab927808be12b646
+--- /dev/null
++++ b/backend/check-production.js
+@@ -0,0 +1,27 @@
++require('./src/config/environment.js');
++
++const { validarAmbienteProducao } = require('./src/config/production.js');
++const { obterConjuntoLigacoes, fecharBaseDados } = require('./src/database/connection.js');
++
++async function principal() {
++  const erros = validarAmbienteProducao(process.env);
++  if (erros.length) throw new Error(erros.join('\n'));
++
++  const { rows: registos } = await obterConjuntoLigacoes().query(
++    "SELECT COUNT(*)::int AS count FROM utilizadores WHERE id LIKE 'demo-%'",
++  );
++  if (registos[0].count) {
++    throw new Error(
++      'Existem contas de demonstração. Use uma base de produção limpa ou reveja essas contas antes da publicação.',
++    );
++  }
++
++  console.log('Configuração de produção e PostgreSQL verificados.');
++}
++
++principal()
++  .catch((erro) => {
++    console.error(erro.message);
++    process.exitCode = 1;
++  })
++  .finally(fecharBaseDados);
+diff --git a/backend/create-admin.js b/backend/create-admin.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..300eff0e904ed05be65f3419b9b179896f37cc3b
+--- /dev/null
++++ b/backend/create-admin.js
+@@ -0,0 +1,56 @@
++const {
++  ligarBaseDados,
++  executar,
++  transacao,
++  fecharBaseDados,
++} = require('./src/database/connection.js');
++const Utilizador = require('./src/models/user.js');
++const { erroPalavraPasse } = require('./src/validation/password.js');
++
++async function principal() {
++  const email = process.env.ADMIN_EMAIL;
++  const nomeUtilizador = process.env.ADMIN_USERNAME;
++  const palavraPasse = process.env.ADMIN_PASSWORD;
++  const nome = process.env.ADMIN_NAME || 'Administração';
++  try {
++    if (
++      !email ||
++      !/^\S+@\S+\.\S+$/.test(email) ||
++      !nomeUtilizador ||
++      !/^\w{3,30}$/.test(nomeUtilizador)
++    )
++      throw new Error(
++        'Configura ADMIN_EMAIL e ADMIN_USERNAME no ambiente.',
++      );
++    const erroPassword = erroPalavraPasse(palavraPasse);
++    if (erroPassword) throw new Error(`ADMIN_PASSWORD: ${erroPassword}`);
++    await ligarBaseDados();
++    if (
++      (await Utilizador.procurarPorEmail(email)) ||
++      (await Utilizador.procurarPorNomeUtilizador(nomeUtilizador))
++    )
++      throw new Error('A conta já existe. Nenhuma conta foi promovida ou alterada.');
++    const utilizador = await Utilizador.criar({
++      name: nome,
++      username: nomeUtilizador,
++      email,
++      password: palavraPasse,
++    });
++
++    await transacao(
++      async () =>
++        await executar("UPDATE utilizadores SET papel = 'ADMIN' WHERE id = $1", [utilizador.id]),
++    );
++    console.log('Conta de administração criada.');
++  } catch (erro) {
++    console.error(erro.message);
++    process.exitCode = 1;
++  } finally {
++    await fecharBaseDados();
++  }
++}
++
++principal().catch((erro) => {
++  console.error(erro.message);
++  process.exitCode = 1;
++});
+diff --git a/backend/promote-admin.js b/backend/promote-admin.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..9fcb3a9bd2eae1da5f24b1f7c111ae24abab949a
+--- /dev/null
++++ b/backend/promote-admin.js
+@@ -0,0 +1,47 @@
++const {
++  ligarBaseDados,
++  fecharBaseDados,
++  consultarUm,
++  executar,
++  transacao,
++} = require('./src/database/connection.js');
++
++async function principal() {
++  try {
++    const nomeUtilizador = process.argv[2];
++    if (!nomeUtilizador || !/^[a-zA-Z0-9_.]{3,30}$/.test(nomeUtilizador)) {
++      throw new Error('Utilização: npm run account:promote -- nome_utilizador');
++    }
++
++    await ligarBaseDados();
++
++    const utilizador = await consultarUm(
++      'SELECT id, papel, admin_formador FROM utilizadores WHERE lower(nome_utilizador) = lower($1)',
++      [nomeUtilizador],
++    );
++    if (!utilizador) throw new Error('Conta não encontrada. Nenhuma conta foi criada ou alterada.');
++    if (utilizador.papel !== 'ADMIN' || !utilizador.admin_formador) {
++      await transacao(
++        async () =>
++          await executar(
++            "UPDATE utilizadores SET papel = 'ADMIN', admin_formador = true, versao_sessao = versao_sessao + 1, atualizado_em = $1 WHERE id = $2",
++            [new Date().toISOString(), utilizador.id],
++          ),
++      );
++    }
++
++    console.log(
++      `${nomeUtilizador}: administrador e formador. A palavra-passe foi conservada. Inicie sessão novamente.`,
++    );
++  } catch (erro) {
++    console.error(erro.message);
++    process.exitCode = 1;
++  } finally {
++    await fecharBaseDados();
++  }
++}
++
++principal().catch((erro) => {
++  console.error(erro.message);
++  process.exitCode = 1;
++});
+diff --git a/backend/src/controllers/administration.controller.js b/backend/src/controllers/administration.controller.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..80def0bbb292cfb2146bfa0aad0872e6c84e317a
+--- /dev/null
++++ b/backend/src/controllers/administration.controller.js
+@@ -0,0 +1,314 @@
++const { reverCurso } = require('../services/coursePublishing');
++const Administracao = require('../models/administration.js');
++const { alterarUtilizadorCargo } = require('../services/userRoles');
++const { transacao, bloquearTransacao } = require('../database/connection.js');
++const obterAdministracaoEstatisticas = async (pedido, resposta) => {
++  try {
++    const totalUtilizadores = ((await Administracao.contarUtilizadores()) || {}).c || 0;
++    const ativoUtilizadores = (await Administracao.contarAtivoUtilizadores()).c;
++    const totalCursos = ((await Administracao.contarCursos()) || {}).c || 0;
++    const totalEspacos = ((await Administracao.contarEspacos()) || {}).c || 0;
++    const totalInscricoes = ((await Administracao.contarInscricoes()) || {}).c || 0;
++    const pendenteCandidaturas = ((await Administracao.contarFormadorCandidaturas()) || {}).c || 0;
++    const pendenteCursos =
++      ((await Administracao.contarCursosParaObterAdministracaoEstatisticas()) || {}).c || 0;
++
++    return resposta.json({
++      totalUsers: totalUtilizadores,
++      activeUsers: ativoUtilizadores,
++      totalCourses: totalCursos,
++      totalSpaces: totalEspacos,
++      totalEnrollments: totalInscricoes,
++      pendingApplications: pendenteCandidaturas,
++      pendingCourses: pendenteCursos,
++    });
++  } catch {
++    return resposta.status(500).json({
++      error: 'Falha ao carregar estatísticas de administração',
++    });
++  }
++};
++
++const obterAdministracaoUtilizadores = async (pedido, resposta) => {
++  try {
++    const utilizadores = await Administracao.contarUtilizadoresParaObterAdministracaoUtilizadores();
++
++    return resposta.json(
++      utilizadores.map((u) => ({
++        ...u,
++        estaSuspenso: u.role !== 'ADMIN' && Number(u.estaSuspenso) === 1,
++        _count: {
++          enrollments: u.enrollmentsCount,
++          createdCourses: u.createdCoursesCount,
++        },
++      })),
++    );
++  } catch (erro) {
++    console.error('Error fetching admin users:', erro);
++
++    return resposta.status(500).json({
++      error: 'Falha ao carregar lista de utilizadores',
++    });
++  }
++};
++
++const atualizarAdministracaoUtilizadorCargo = async (pedido, resposta) => {
++  const utilizador = await alterarUtilizadorCargo(pedido.user.id, pedido.params.id, pedido.body);
++
++  pedido.app
++    .get('io')
++    ?.in('user_' + utilizador.id)
++    .disconnectSockets(true);
++  resposta.json({
++    user: utilizador,
++    message: 'Cargo atualizado. O utilizador deve iniciar sessão novamente.',
++  });
++};
++
++exports.atualizarAdministracaoUtilizadorCargo = atualizarAdministracaoUtilizadorCargo;
++
++const atualizarAdministracaoUtilizadoresPorIdSuspender = async (pedido, resposta) => {
++  try {
++    const { id } = pedido.params;
++    if (id === pedido.user.id) {
++      return resposta.status(400).json({
++        error: 'Não pode suspender a sua própria conta.',
++      });
++    }
++
++    const destinoUtilizador = await Administracao.procurarDestinoUtilizadorPorId([id]);
++    if (!destinoUtilizador)
++      return resposta.status(404).json({
++        error: 'Utilizador não encontrado',
++      });
++    if (destinoUtilizador.role === 'ADMIN') {
++      return resposta.status(403).json({
++        error: 'Não é permitido suspender contas de administrador.',
++      });
++    }
++
++    const novoSuspended = Number(destinoUtilizador.estaSuspenso) === 1 ? 0 : 1;
++
++    await Administracao.atualizarUtilizadoresPorEstaSuspensoAndId([novoSuspended, id]);
++    pedido.app
++      .get('io')
++      ?.in('user_' + id)
++      .disconnectSockets(true);
++
++    return resposta.json({
++      estaSuspenso: novoSuspended === 1,
++    });
++  } catch {
++    return resposta.status(500).json({
++      error: 'Falha ao alterar estado de suspensão',
++    });
++  }
++};
++
++const obterAdministracaoFormadorCandidaturas = async (pedido, resposta) => {
++  try {
++    const candidaturas = await Administracao.listarCandidaturas();
++
++    return resposta.json(
++      candidaturas.map((aplicacao) => ({
++        id: aplicacao.id,
++        idUtilizador: aplicacao.idUtilizador,
++        nomeCompleto: aplicacao.nomeCompleto,
++        bio: aplicacao.bio,
++        expertise: aplicacao.expertise,
++        anosExperiencia: aplicacao.anosExperiencia,
++        urlPortefolio: aplicacao.urlPortefolio,
++        motivation: aplicacao.motivation,
++        cursosPropostos: aplicacao.cursosPropostos,
++        urlVideoExemplo: aplicacao.urlVideoExemplo,
++        status: aplicacao.status,
++        parecerAdministracao: aplicacao.parecerAdministracao,
++        revistoEm: aplicacao.revistoEm,
++        criadoEm: aplicacao.criadoEm,
++        user: {
++          id: aplicacao.idUtilizador,
++          name: aplicacao.user_name,
++          email: aplicacao.user_email,
++          username: aplicacao.user_username,
++          urlAvatar: aplicacao.user_avatarUrl,
++          role: aplicacao.user_role,
++        },
++      })),
++    );
++  } catch {
++    return resposta.status(500).json({
++      error: 'Falha ao listar candidaturas a criador',
++    });
++  }
++};
++
++const atualizarAdministracaoFormadorCandidaturasPorIdAprovar = async (pedido, resposta) => {
++  try {
++    const { id } = pedido.params;
++    const candidatura = await Administracao.procurarCandidaturaPorId([id]);
++    if (!candidatura)
++      return resposta.status(404).json({
++        error: 'Candidatura não encontrada',
++      });
++    const agora = new Date().toISOString();
++
++    await transacao(async () => {
++      await bloquearTransacao(`creator-application:${id}`);
++
++      const atual = await Administracao.procurarCandidaturaPorId([id]);
++      if (!atual || atual.status !== 'PENDING')
++        throw Object.assign(new Error('Esta candidatura já foi revista. Atualize a lista.'), {
++          status: 409,
++        });
++      await Administracao.atualizarFormadorCandidaturasPorRevistoPorAndRevistoAtAndAtualizadoAtAndId(
++        [pedido.user.id, agora, agora, id],
++      );
++      await Administracao.atualizarUtilizadoresPorAtualizadoAtAndId([
++        agora,
++        candidatura.idUtilizador,
++      ]);
++      await Administracao.inserirNotificacoes([
++        `notif-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`,
++        candidatura.idUtilizador,
++        agora,
++      ]);
++    });
++
++    return resposta.json({
++      success: true,
++      message: 'Candidatura aprovada com sucesso!',
++      status: 'APPROVED',
++    });
++  } catch (erro) {
++    return resposta.status(erro.status || 500).json({
++      error: erro.status ? erro.message : 'Falha ao aprovar candidatura',
++    });
++  }
++};
++
++const atualizarAdministracaoFormadorCandidaturasPorIdRejeitar = async (pedido, resposta) => {
++  try {
++    const { id } = pedido.params;
++    const { feedback: parecer } = pedido.body;
++    if (typeof parecer !== 'string' || !parecer.trim() || parecer.length > 2000)
++      return resposta.status(400).json({
++        error: 'Escreva um feedback entre 1 e 2000 caracteres.',
++      });
++    const candidatura = await Administracao.procurarCandidaturaPorId([id]);
++    if (!candidatura)
++      return resposta.status(404).json({
++        error: 'Candidatura não encontrada',
++      });
++    const agora = new Date().toISOString();
++    const administracaoParecer =
++      parecer || 'A sua candidatura não cumpre todos os critérios necessários neste momento.';
++
++    await transacao(async () => {
++      await bloquearTransacao(`creator-application:${id}`);
++
++      const atual = await Administracao.procurarCandidaturaPorId([id]);
++      if (!atual || atual.status !== 'PENDING')
++        throw Object.assign(new Error('Esta candidatura já foi revista. Atualize a lista.'), {
++          status: 409,
++        });
++      await Administracao.rejeitarFormadorCandidatura([
++        administracaoParecer,
++        pedido.user.id,
++        agora,
++        agora,
++        id,
++      ]);
++      await Administracao.inserirNotificacoesParaLookup([
++        `notif-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`,
++        candidatura.idUtilizador,
++        `A sua candidatura foi revista: ${administracaoParecer}`,
++        agora,
++      ]);
++    });
++
++    return resposta.json({
++      success: true,
++      message: 'Candidatura rejeitada.',
++      status: 'REJECTED',
++    });
++  } catch (erro) {
++    return resposta.status(erro.status || 500).json({
++      error: erro.status ? erro.message : 'Falha ao rejeitar candidatura',
++    });
++  }
++};
++
++const obterAdministracaoCursos = async (pedido, resposta) => {
++  try {
++    const cursos = await Administracao.pesquisar(pedido.query);
++
++    return resposta.json(
++      cursos.map((c) => ({
++        id: c.id,
++        title: c.title,
++        slug: c.slug,
++        description: c.description,
++        category: c.category,
++        difficulty: c.difficulty,
++        urlMiniatura: c.urlMiniatura,
++        urlCapa: c.urlCapa,
++        price: c.price,
++        eGratuito: c.eGratuito === 1,
++        estaPublicado: c.estaPublicado === 1,
++        estadoAprovacao: c.estadoAprovacao || 'APPROVED',
++        notasAdministracao: c.notasAdministracao,
++        submetidoParaRevisaoEm: c.submetidoParaRevisaoEm,
++        revistoEm: c.revistoEm,
++        duracaoHoras: c.duracaoHoras,
++        language: c.language,
++        criadoEm: c.criadoEm,
++        atualizadoEm: c.atualizadoEm,
++        modulesCount: c.modulesCount || 0,
++        studentsCount: c.studentsCount || 0,
++        creator: {
++          id: c.creator_id,
++          name: c.creator_name,
++          email: c.creator_email,
++          urlAvatar: c.creator_avatarUrl,
++        },
++      })),
++    );
++  } catch {
++    return resposta.status(500).json({
++      error: 'Falha ao listar cursos para moderação',
++    });
++  }
++};
++
++const atualizarAdministracaoCursosPorIdAprovar = async (pedido, resposta) => {
++  try {
++    resposta.json(await reverCurso(pedido.params.id, 'APPROVED', pedido.body));
++  } catch (erro) {
++    resposta.status(erro.status || 500).json({
++      error: erro.status ? erro.message : 'Falha ao aprovar curso.',
++    });
++  }
++};
++
++const atualizarAdministracaoCursosPorIdRejeitar = async (pedido, resposta) => {
++  try {
++    resposta.json(await reverCurso(pedido.params.id, 'REJECTED', pedido.body));
++  } catch (erro) {
++    resposta.status(erro.status || 500).json({
++      error: erro.status ? erro.message : 'Falha ao pedir alterações.',
++    });
++  }
++};
++
++exports.obterAdministracaoEstatisticas = obterAdministracaoEstatisticas;
++exports.obterAdministracaoUtilizadores = obterAdministracaoUtilizadores;
++exports.atualizarAdministracaoUtilizadoresPorIdSuspender =
++  atualizarAdministracaoUtilizadoresPorIdSuspender;
++exports.obterAdministracaoFormadorCandidaturas = obterAdministracaoFormadorCandidaturas;
++exports.atualizarAdministracaoFormadorCandidaturasPorIdAprovar =
++  atualizarAdministracaoFormadorCandidaturasPorIdAprovar;
++exports.atualizarAdministracaoFormadorCandidaturasPorIdRejeitar =
++  atualizarAdministracaoFormadorCandidaturasPorIdRejeitar;
++exports.obterAdministracaoCursos = obterAdministracaoCursos;
++exports.atualizarAdministracaoCursosPorIdAprovar = atualizarAdministracaoCursosPorIdAprovar;
++exports.atualizarAdministracaoCursosPorIdRejeitar = atualizarAdministracaoCursosPorIdRejeitar;
+diff --git a/backend/src/models/administration.js b/backend/src/models/administration.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..559003357700d9e51bd637c8385e3ffbd89ac3f6
+--- /dev/null
++++ b/backend/src/models/administration.js
+@@ -0,0 +1,142 @@
++const { consultarUm, consultarTodos, executar } = require('../database/connection.js');
++const Administracao = {
++  contarAtivoUtilizadores() {
++    return consultarUm('SELECT COUNT(*) AS c FROM utilizadores WHERE esta_suspenso = false');
++  },
++  contarUtilizadores(parametros = []) {
++    return consultarUm('SELECT COUNT(*) as c FROM consulta_utilizadores', parametros);
++  },
++  contarCursos(parametros = []) {
++    return consultarUm('SELECT COUNT(*) as c FROM consulta_cursos', parametros);
++  },
++  contarEspacos(parametros = []) {
++    return consultarUm('SELECT COUNT(*) as c FROM consulta_espacos', parametros);
++  },
++  contarInscricoes(parametros = []) {
++    return consultarUm('SELECT COUNT(*) as c FROM consulta_inscricoes', parametros);
++  },
++  contarFormadorCandidaturas(parametros = []) {
++    return consultarUm(
++      "SELECT COUNT(*) as c FROM consulta_candidaturas_formador WHERE status = 'PENDING'",
++      parametros,
++    );
++  },
++  contarCursosParaObterAdministracaoEstatisticas(parametros = []) {
++    return consultarUm(
++      'SELECT COUNT(*) as c FROM consulta_cursos WHERE "estadoAprovacao" = \'PENDING\'',
++      parametros,
++    );
++  },
++  contarUtilizadoresParaObterAdministracaoUtilizadores(parametros = []) {
++    return consultarTodos(
++      `SELECT id, name, username, email, role, "eFormador", "urlAvatar", "estaSuspenso", "criadoEm",
++             (SELECT COUNT(*) FROM consulta_inscricoes WHERE "idUtilizador" = consulta_utilizadores.id) as "enrollmentsCount",
++             (SELECT COUNT(*) FROM consulta_cursos WHERE "idFormador" = consulta_utilizadores.id) as "createdCoursesCount"
++      FROM consulta_utilizadores
++      ORDER BY "criadoEm" DESC`,
++      parametros,
++    );
++  },
++  procurarDestinoUtilizadorPorId(parametros = []) {
++    return consultarUm(
++      'SELECT role, "estaSuspenso" FROM consulta_utilizadores WHERE id = $1',
++      parametros,
++    );
++  },
++  atualizarUtilizadoresPorEstaSuspensoAndId(parametros = []) {
++    return executar(
++      'UPDATE utilizadores SET esta_suspenso = $1, versao_sessao = versao_sessao + 1 WHERE id = $2',
++      parametros,
++    );
++  },
++  listarCandidaturas(parametros = []) {
++    return consultarTodos(
++      `SELECT ca.*,
++             u.name as user_name, u.email as user_email, u.username as user_username, u."urlAvatar" as "user_avatarUrl", u.role as user_role
++      FROM consulta_candidaturas_formador ca
++      JOIN consulta_utilizadores u ON ca."idUtilizador" = u.id
++      ORDER BY CASE WHEN ca.status = 'PENDING' THEN 0 ELSE 1 END, ca."criadoEm" DESC`,
++      parametros,
++    );
++  },
++  procurarCandidaturaPorId(parametros = []) {
++    return consultarUm('SELECT * FROM consulta_candidaturas_formador WHERE id = $1', parametros);
++  },
++  atualizarFormadorCandidaturasPorRevistoPorAndRevistoAtAndAtualizadoAtAndId(parametros = []) {
++    return executar(
++      "UPDATE candidaturas_criador SET estado = 'APPROVED', revisto_por = $1, revisto_em = $2, atualizado_em = $3 WHERE id = $4",
++      parametros,
++    );
++  },
++  atualizarUtilizadoresPorAtualizadoAtAndId(parametros = []) {
++    return executar(
++      "UPDATE utilizadores SET papel = CASE WHEN papel = 'ADMIN' THEN papel ELSE 'CREATOR' END, atualizado_em = $1 WHERE id = $2",
++      parametros,
++    );
++  },
++  inserirNotificacoes(parametros = []) {
++    return executar(
++      "INSERT INTO notificacoes (id, id_utilizador, tipo, titulo, conteudo, ligacao, esta_lida, criado_em) VALUES ($1, $2, 'achievement', 'Candidatura a Criador Aprovada!', 'Parabéns! A sua candidatura foi aprovada. Já tem acesso ao Estúdio do Criador.', '/formador', false, $3)",
++      parametros,
++    );
++  },
++  rejeitarFormadorCandidatura(parametros = []) {
++    return executar(
++      "UPDATE candidaturas_criador SET estado = 'REJECTED', parecer_admin = $1, revisto_por = $2, revisto_em = $3, atualizado_em = $4 WHERE id = $5",
++      parametros,
++    );
++  },
++  inserirNotificacoesParaLookup(parametros = []) {
++    return executar(
++      "INSERT INTO notificacoes (id, id_utilizador, tipo, titulo, conteudo, ligacao, esta_lida, criado_em) VALUES ($1, $2, 'system', 'Atualização da Candidatura a Criador', $3, '/formador/apply', false, $4)",
++      parametros,
++    );
++  },
++  pesquisar(filtros = {}) {
++    const { status: estado } = filtros;
++    let sql = `SELECT c.*,
++             u.id as creator_id, u.name as creator_name, u.email as creator_email, u."urlAvatar" as "creator_avatarUrl",
++             (SELECT COUNT(*) FROM consulta_modulos_curso WHERE "idCurso" = c.id) as "modulesCount",
++             (SELECT COUNT(*) FROM consulta_inscricoes WHERE "idCurso" = c.id) as "studentsCount"
++      FROM consulta_cursos c
++      JOIN consulta_utilizadores u ON c."idFormador" = u.id`;
++    const parametros = [];
++    if (estado && estado !== 'all') {
++      sql += ` WHERE c."estadoAprovacao" = $1`;
++      parametros.push(estado);
++    }
++
++    sql += ` ORDER BY CASE WHEN c."estadoAprovacao" = 'PENDING' THEN 0 ELSE 1 END, c."criadoEm" DESC`;
++
++    return consultarTodos(sql, parametros);
++  },
++  procurarCursoPorId(parametros = []) {
++    return consultarUm('SELECT * FROM consulta_cursos WHERE id = $1', parametros);
++  },
++  atualizarCursosPorRevistoAtAndAtualizadoAtAndId(parametros = []) {
++    return executar(
++      "UPDATE cursos SET estado_aprovacao = 'APPROVED', e_publicado = true, notas_admin = 'Aprovado pelo Administrador', revisto_em = $1, atualizado_em = $2 WHERE id = $3",
++      parametros,
++    );
++  },
++  criarCursoAprovacaoNotificacao(parametros = []) {
++    return executar(
++      "INSERT INTO notificacoes (id, id_utilizador, tipo, titulo, conteudo, ligacao, esta_lida, criado_em) VALUES ($1, $2, 'achievement', 'Curso Aprovado e Publicado!', $3, $4, false, $5)",
++      parametros,
++    );
++  },
++  atualizarCursosPorAdministracaoNotasAndRevistoAtAndAtualizadoAtAndId(parametros = []) {
++    return executar(
++      "UPDATE cursos SET estado_aprovacao = 'REJECTED', e_publicado = false, notas_admin = $1, revisto_em = $2, atualizado_em = $3 WHERE id = $4",
++      parametros,
++    );
++  },
++  criarCursoRejeicaoNotificacao(parametros = []) {
++    return executar(
++      "INSERT INTO notificacoes (id, id_utilizador, tipo, titulo, conteudo, ligacao, esta_lida, criado_em) VALUES ($1, $2, 'system', 'Curso Requer Revisão', $3, '/formador', false, $4)",
++      parametros,
++    );
++  },
++};
++
++module.exports = Administracao;
+diff --git a/backend/src/routes/administration.routes.js b/backend/src/routes/administration.routes.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..afa82fbd16f8696ccb970002a19e5a8be59dc70d
+--- /dev/null
++++ b/backend/src/routes/administration.routes.js
+@@ -0,0 +1,53 @@
++const { Router } = require('express');
++const {
++  autenticar: autenticar,
++  exigirCargo: exigirCargo,
++} = require('../middleware/authentication.js');
++const {
++  obterAdministracaoEstatisticas,
++  obterAdministracaoUtilizadores,
++  atualizarAdministracaoUtilizadorCargo,
++  atualizarAdministracaoUtilizadoresPorIdSuspender,
++  obterAdministracaoFormadorCandidaturas,
++  atualizarAdministracaoFormadorCandidaturasPorIdAprovar,
++  atualizarAdministracaoFormadorCandidaturasPorIdRejeitar,
++  obterAdministracaoCursos,
++  atualizarAdministracaoCursosPorIdAprovar,
++  atualizarAdministracaoCursosPorIdRejeitar,
++} = require('../controllers/administration.controller.js');
++const { assincronoTratador } = require('../middleware/asyncHandler.js');
++const router = Router();
++
++
++router.use(autenticar, exigirCargo('ADMIN'));
++router.get(['/estatisticas', '/stats'], assincronoTratador(obterAdministracaoEstatisticas));
++router.get(['/utilizadores', '/users'], assincronoTratador(obterAdministracaoUtilizadores));
++router.put(
++  ['/utilizadores/:id/cargo', '/users/:id/role'],
++  assincronoTratador(atualizarAdministracaoUtilizadorCargo),
++);
++router.put(
++  ['/utilizadores/:id/suspender', '/users/:id/suspend'],
++  assincronoTratador(atualizarAdministracaoUtilizadoresPorIdSuspender),
++);
++
++router.get('/creator-applications', assincronoTratador(obterAdministracaoFormadorCandidaturas));
++router.put(
++  '/creator-applications/:id/aprovar',
++  assincronoTratador(atualizarAdministracaoFormadorCandidaturasPorIdAprovar),
++);
++router.put(
++  ['/creator-applications/:id/rejeitar', '/creator-applications/:id/reject'],
++  assincronoTratador(atualizarAdministracaoFormadorCandidaturasPorIdRejeitar),
++);
++
++router.get(['/cursos', '/courses'], assincronoTratador(obterAdministracaoCursos));
++router.put(
++  ['/cursos/:id/aprovar', '/courses/:id/aprovar'],
++  assincronoTratador(atualizarAdministracaoCursosPorIdAprovar),
++);
++router.put(
++  ['/cursos/:id/rejeitar', '/courses/:id/reject'],
++  assincronoTratador(atualizarAdministracaoCursosPorIdRejeitar),
++);
++module.exports = router;

@@ -1,0 +1,106 @@
+@layer pages {
+  .certificate-page {
+    width: min(56rem, calc(100% - 2rem));
+    margin: 0 auto;
+    padding: clamp(1.25rem, 4vw, 3rem) 0 4rem;
+  }
+
+  .certificate-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 1.25rem;
+  }
+
+  .certificate-toolbar svg {
+    width: 1rem;
+    height: 1rem;
+  }
+
+  .certificate-document,
+  .certificate-unavailable {
+    position: relative;
+    padding: clamp(1.5rem, 6vw, 4rem);
+    border: 1px solid #cbd8ec;
+    border-radius: 1rem;
+    background: #fff;
+    color: #172338;
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+
+  .certificate-document::before {
+    position: absolute;
+    inset: 0 0 auto;
+    width: 3rem;
+    height: 3px;
+    margin-inline: auto;
+    border-radius: 2px;
+    background: #0063ee;
+    content: '';
+  }
+
+  .certificate-document img {
+    display: block;
+    margin: 0 auto 1.75rem;
+  }
+
+  .certificate-document h1,
+  .certificate-unavailable h1 {
+    margin: 0 0 1.75rem;
+    font-weight: 700;
+    font-size: clamp(1.65rem, 4.5vw, 2.5rem);
+    letter-spacing: -0.035em;
+    line-height: 1.15;
+  }
+
+  .certificate-document p,
+  .certificate-unavailable p {
+    margin: 0;
+    color: #43526b;
+  }
+
+  .certificate-document .certificate-name {
+    margin: 0.35rem 0 1.25rem;
+    font-weight: 700;
+    font-size: clamp(2rem, 5vw, 3.25rem);
+    line-height: 1.1;
+    color: #172338;
+  }
+
+  .certificate-document h2 {
+    margin: 0.5rem 0 2.5rem;
+    font-weight: 700;
+    font-size: clamp(1.25rem, 3vw, 1.85rem);
+    line-height: 1.2;
+  }
+
+  .certificate-document dl {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 1rem;
+    margin: 0;
+    padding-top: 1.25rem;
+    border-top: 1px solid #d9e2ef;
+    text-align: start;
+  }
+
+  .certificate-document dt {
+    margin-bottom: 0.25rem;
+    color: #43526b;
+    font-size: 0.82rem;
+    font-weight: 600;
+  }
+
+  .certificate-document dd {
+    margin: 0;
+    font-size: 0.95rem;
+  }
+
+  .certificate-error {
+    color: #a91a1a;
+  }
+}

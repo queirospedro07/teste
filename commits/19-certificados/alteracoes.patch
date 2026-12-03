@@ -1,0 +1,276 @@
+From 639984931da0716d6096459c24072997d73a74da Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Mariana=20Rocha=20=28Simula=C3=A7=C3=A3o=29?=
+ <mariana.rocha@example.invalid>
+Date: Wed, 18 Nov 2026 10:15:00 +0000
+Subject: [PATCH] Emitir e descarregar certificados em PDF
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Verificar os requisitos de conclusão no servidor, emitir a credencial e gerar o PDF. A consulta e a descarga são limitadas ao titular da conta.
+
+Acrescenta certificados ligados a utilizadores e cursos.
+---
+ .../src/controllers/certificate.controller.js | 68 +++++++++++++++++++
+ .../migrations/001_19_certificados.sql        | 39 +++++++++++
+ backend/src/models/certificate.js             | 23 +++++++
+ backend/src/routes/certificate.routes.js      | 29 ++++++++
+ backend/src/services/certificatePdf.js        | 62 +++++++++++++++++
+ 5 files changed, 221 insertions(+)
+ create mode 100644 backend/src/controllers/certificate.controller.js
+ create mode 100644 backend/src/database/migrations/001_19_certificados.sql
+ create mode 100644 backend/src/models/certificate.js
+ create mode 100644 backend/src/routes/certificate.routes.js
+ create mode 100644 backend/src/services/certificatePdf.js
+
+diff --git a/backend/src/controllers/certificate.controller.js b/backend/src/controllers/certificate.controller.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..b4ba76e7db168a8a7b01461e308ad9c60d1f4094
+--- /dev/null
++++ b/backend/src/controllers/certificate.controller.js
+@@ -0,0 +1,68 @@
++const Certificado = require('../models/certificate.js');
++const { emitirCertificado } = require('../services/progress.js');
++const { gerarCertificadoPdf } = require('../services/certificatePdf.js');
++
++const consultarCertificado = (enviarPdf) => async (pedido, resposta) => {
++  try {
++    const certificado = await Certificado.procurarCertificadoDoTitular([
++      pedido.params.certificateId,
++      pedido.user.id,
++    ]);
++    if (!certificado) {
++      return resposta.status(404).json({
++        error: 'Certificado não encontrado ou identificador inválido',
++      });
++    }
++
++    resposta.set('Cache-Control', 'private, no-store');
++    if (enviarPdf) {
++      const ficheiro = await gerarCertificadoPdf(certificado);
++      return resposta.attachment('certificado-nexo.pdf').send(ficheiro);
++    }
++
++    return resposta.json(certificado);
++  } catch {
++    return resposta.status(500).json({
++      error: 'Falha ao verificar credencial de certificado',
++    });
++  }
++};
++
++const obterCertificadoMeus = async (pedido, resposta) => {
++  try {
++    const utilizadorId = pedido.user.id;
++    const certificados = await Certificado.listarCertificadosPorUtilizadorId([utilizadorId]);
++
++    return resposta.json(
++      certificados.map((c) => ({
++        ...c,
++        course: {
++          title: c.course_title,
++          urlMiniatura: c.urlMiniatura,
++        },
++      })),
++    );
++  } catch {
++    return resposta.status(500).json({
++      error: 'Falha ao carregar certificados',
++    });
++  }
++};
++
++const enviarCertificadoGerarPorCursoId = async (pedido, resposta) => {
++  try {
++    return resposta.json({
++      message: 'Certificado disponível.',
++      certificate: await emitirCertificado(pedido.user.id, pedido.params.idCurso),
++    });
++  } catch (erro) {
++    return resposta.status(erro.status || 500).json({
++      error: erro.status ? erro.message : 'Não foi possível emitir o certificado.',
++    });
++  }
++};
++
++exports.obterCertificadoVerificarPorCertificadoId = consultarCertificado(false);
++exports.descarregarCertificado = consultarCertificado(true);
++exports.obterCertificadoMeus = obterCertificadoMeus;
++exports.enviarCertificadoGerarPorCursoId = enviarCertificadoGerarPorCursoId;
+diff --git a/backend/src/database/migrations/001_19_certificados.sql b/backend/src/database/migrations/001_19_certificados.sql
+new file mode 100644
+index 0000000000000000000000000000000000000000..8a4ff433291133cf84fe415f28b031c3ac6810f2
+--- /dev/null
++++ b/backend/src/database/migrations/001_19_certificados.sql
+@@ -0,0 +1,39 @@
++CREATE TABLE certificados (
++  id text CONSTRAINT certificados_id_not_null NOT NULL,
++  id_utilizador text CONSTRAINT certificados_id_utilizador_not_null NOT NULL,
++  id_curso text CONSTRAINT certificados_id_curso_not_null NOT NULL,
++  nome_destinatario text CONSTRAINT certificados_nome_destinatario_not_null NOT NULL,
++  titulo_curso text CONSTRAINT certificados_titulo_curso_not_null NOT NULL,
++  id_credencial text CONSTRAINT certificados_id_credencial_not_null NOT NULL,
++  emitido_em timestamp with time zone CONSTRAINT certificados_emitido_em_not_null NOT NULL
++);
++
++ALTER TABLE certificados ADD CONSTRAINT certificados_id_credencial_key UNIQUE (id_credencial);
++
++ALTER TABLE certificados ADD CONSTRAINT certificados_pkey PRIMARY KEY (id);
++
++ALTER TABLE certificados ADD CONSTRAINT certificados_id_curso_fkey FOREIGN KEY (id_curso) REFERENCES cursos(id) ON DELETE CASCADE;
++
++ALTER TABLE certificados ADD CONSTRAINT certificados_id_utilizador_fkey FOREIGN KEY (id_utilizador) REFERENCES utilizadores(id) ON DELETE CASCADE;
++
++CREATE UNIQUE INDEX idx_certificados_utilizador_curso ON certificados USING btree (id_utilizador, id_curso);
++
++CREATE VIEW certificates AS
++ SELECT id,
++    id_utilizador AS "userId",
++    id_curso AS "courseId",
++    nome_destinatario AS "recipientName",
++    titulo_curso AS "courseTitle",
++    id_credencial AS "credentialId",
++    emitido_em AS "issuedAt"
++   FROM certificados;
++
++CREATE VIEW consulta_certificados AS
++ SELECT id,
++    "userId" AS "idUtilizador",
++    "courseId" AS "idCurso",
++    "recipientName" AS "nomeDestinatario",
++    "courseTitle" AS "tituloCurso",
++    "credentialId" AS "idCredencial",
++    "issuedAt" AS "emitidoEm"
++   FROM certificates;
+diff --git a/backend/src/models/certificate.js b/backend/src/models/certificate.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..0d7567f8535adac8140e6d87d262d709d3bae599
+--- /dev/null
++++ b/backend/src/models/certificate.js
+@@ -0,0 +1,23 @@
++const { consultarUm, consultarTodos } = require('../database/connection.js');
++const Certificado = {
++  procurarCertificadoDoTitular(parametros = []) {
++    return consultarUm(
++      `SELECT id, "nomeDestinatario", "tituloCurso", "idCredencial", "emitidoEm"
++       FROM consulta_certificados
++       WHERE (id = $1 OR "idCredencial" = $1) AND "idUtilizador" = $2`,
++      parametros,
++    );
++  },
++  listarCertificadosPorUtilizadorId(parametros = []) {
++    return consultarTodos(
++      `SELECT c.*, co.title as course_title, co."urlMiniatura"
++       FROM consulta_certificados c
++       JOIN consulta_cursos co ON c."idCurso" = co.id
++       WHERE c."idUtilizador" = $1
++       ORDER BY c."emitidoEm" DESC`,
++      parametros,
++    );
++  },
++};
++
++module.exports = Certificado;
+diff --git a/backend/src/routes/certificate.routes.js b/backend/src/routes/certificate.routes.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..206b154765355e689279c1db0d603e55cb132033
+--- /dev/null
++++ b/backend/src/routes/certificate.routes.js
+@@ -0,0 +1,29 @@
++const { Router } = require('express');
++const { autenticar } = require('../middleware/authentication.js');
++const {
++  obterCertificadoVerificarPorCertificadoId,
++  descarregarCertificado,
++  obterCertificadoMeus,
++  enviarCertificadoGerarPorCursoId,
++} = require('../controllers/certificate.controller.js');
++const { assincronoTratador } = require('../middleware/asyncHandler.js');
++const router = Router();
++
++router.get(
++  ['/verificar/:certificateId', '/verify/:certificateId'],
++  autenticar,
++  assincronoTratador(obterCertificadoVerificarPorCertificadoId),
++);
++router.get(
++  '/pdf/:certificateId',
++  autenticar,
++  assincronoTratador(descarregarCertificado),
++);
++router.get(['/meus', '/my'], autenticar, assincronoTratador(obterCertificadoMeus));
++
++router.post(
++  ['/gerar/:idCurso', '/generate/:idCurso'],
++  autenticar,
++  assincronoTratador(enviarCertificadoGerarPorCursoId),
++);
++module.exports = router;
+diff --git a/backend/src/services/certificatePdf.js b/backend/src/services/certificatePdf.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..37e5f0897b9156cb6201b7685033afea55bf123c
+--- /dev/null
++++ b/backend/src/services/certificatePdf.js
+@@ -0,0 +1,62 @@
++const PDFDocument = require('pdfkit');
++
++const azul = '#0063EE';
++const tinta = '#172338';
++const cinzento = '#43526B';
++
++function textoCentral(doc, texto, y, { tamanho, largura = 660, altura, cor = tinta, negrito = false }) {
++  const estilo = { width: largura, align: 'center', lineGap: 3 };
++  const conteudo = String(texto).replace(/\s+/gu, ' ').trim();
++  doc.font(negrito ? 'Helvetica-Bold' : 'Helvetica').fontSize(tamanho).fillColor(cor);
++  while (altura && doc.heightOfString(conteudo, estilo) > altura && tamanho > 13) {
++    doc.fontSize(--tamanho);
++  }
++  doc.text(conteudo, (doc.page.width - largura) / 2, y, estilo);
++}
++
++function gerarCertificadoPdf(certificado) {
++  return new Promise((resolver, rejeitar) => {
++    const doc = new PDFDocument({
++      size: 'A4',
++      layout: 'landscape',
++      margin: 0,
++      info: { Title: 'Certificado de conclusão | NEXO', Author: 'NEXO' },
++    });
++    const partes = [];
++    doc.on('data', (parte) => partes.push(parte));
++    doc.on('end', () => resolver(Buffer.concat(partes)));
++    doc.on('error', rejeitar);
++
++    const { width, height } = doc.page;
++    const centro = width / 2;
++    const data = new Intl.DateTimeFormat('pt-PT', {
++      dateStyle: 'long',
++      timeZone: 'Europe/Lisbon',
++    }).format(new Date(certificado.emitidoEm));
++
++    doc.lineWidth(1).roundedRect(29, 29, width - 58, height - 58, 12).stroke('#CBD8EC');
++    doc.roundedRect(centro - 23, 29, 46, 3, 1.5).fill(azul);
++    textoCentral(doc, 'NEXO', 64, { tamanho: 24, cor: azul, negrito: true });
++    textoCentral(doc, 'Certificado de conclusão', 110, { tamanho: 35, negrito: true });
++    textoCentral(doc, 'A NEXO certifica que', 178, { tamanho: 15, cor: cinzento });
++    textoCentral(doc, certificado.nomeDestinatario, 212, {
++      tamanho: 42, altura: 77, largura: 700, negrito: true,
++    });
++    textoCentral(doc, 'concluiu com aproveitamento o curso', 300, { tamanho: 15, cor: cinzento });
++    textoCentral(doc, certificado.tituloCurso, 334, {
++      tamanho: 28, altura: 103, largura: 690, negrito: true,
++    });
++    doc.moveTo(98, 458).lineTo(width - 98, 458).stroke('#D9E2EF');
++
++    const largura = (width - 196) / 2;
++    doc.font('Helvetica-Bold').fontSize(10).fillColor(cinzento);
++    doc.text('DATA DE EMISSÃO', 98, 480, { width: largura });
++    doc.text('CÓDIGO DA CREDENCIAL', 98 + largura, 480, { width: largura, align: 'right' });
++    doc.font('Helvetica').fontSize(12).fillColor(tinta);
++    doc.text(data, 98, 498, { width: largura });
++    doc.text(certificado.idCredencial, 98 + largura, 498, { width: largura, align: 'right' });
++    doc.end();
++  });
++}
++
++exports.gerarCertificadoPdf = gerarCertificadoPdf;

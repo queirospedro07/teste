@@ -1,0 +1,72 @@
+From 7db22016415041f47e35772f21cc52e520e09f3a Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Mariana=20Rocha=20=28Simula=C3=A7=C3=A3o=29?=
+ <mariana.rocha@example.invalid>
+Date: Tue, 1 Dec 2026 23:26:02 +0000
+Subject: [PATCH] Generalizar a entrega por link
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+O campo de entrega aceita endereços de documentos, pastas partilhadas, sites e repositórios.
+---
+ .../ProjectSubmission/ProjectSubmission.jsx     | 17 +++++++++++------
+ 1 file changed, 11 insertions(+), 6 deletions(-)
+
+diff --git a/frontend/src/components/ProjectSubmission/ProjectSubmission.jsx b/frontend/src/components/ProjectSubmission/ProjectSubmission.jsx
+index 223c9f9c68905978c420ed12f83ddcdd28f68085..9f994b6e965373b2d57371531ff8cf11e7992c9a 100644
+--- a/frontend/src/components/ProjectSubmission/ProjectSubmission.jsx
++++ b/frontend/src/components/ProjectSubmission/ProjectSubmission.jsx
+@@ -2,7 +2,7 @@ import { useEffect, useEffectEvent, useState } from 'react';
+ import {
+   LuExternalLink as ExternalLink,
+   LuCircleCheck as CheckCircle2,
+-  LuFolderGit2 as FolderGit2,
++  LuFolderOpen as FolderOpen,
+   LuLoaderCircle as Loader2,
+ } from 'react-icons/lu';
+ import { api } from '../../services/api';
+@@ -59,7 +59,7 @@ export function ProjetoSubmissao({
+ 
+     const seguro = seguroExternoUrl(url);
+     if (!seguro || seguro.startsWith('/'))
+-      return definirErro('Introduza um link completo http ou https.');
++      return definirErro('Introduz um link completo que comece por https:// ou http://.');
+     definirBusy(true);
+     try {
+       definirSubmissao(
+@@ -78,12 +78,12 @@ export function ProjetoSubmissao({
+ 
+   return (
+     <section className="project-submission">
+-      <FolderGit2 />
++      <FolderOpen aria-hidden="true" />
+       <span>PROJETO DA AULA</span>
+       <h2>{titulo}</h2>
+       <p>
+         {descricao ||
+-          'Partilhe o link para o seu projeto. O formador vai avaliar o trabalho e enviar-lhe um parecer.'}
++          'Partilha o teu trabalho para o formador o avaliar.'}
+       </p>
+       {erro && (
+         <p
+@@ -138,13 +138,18 @@ export function ProjetoSubmissao({
+         </Botao>
+       ) : (
+         <form onSubmit={submeter}>
+-          <label htmlFor="project-url">Link do repositório ou da aplicação</label>
++          <label htmlFor="project-url">Link do projeto</label>
++          <p id="project-url-help">
++            Pode ser um documento Word, um PDF, uma pasta partilhada, um site ou um repositório.
++            Confirma que o formador tem permissão para abrir o link.
++          </p>
+           <input
+             id="project-url"
+             type="url"
+             required
+             maxLength={2000}
+-            placeholder="https://github.com/utilizador/projeto"
++            placeholder="https://"
++            aria-describedby="project-url-help"
+             value={url}
+             onChange={(evento) => definirUrl(evento.target.value)}
+             disabled={busy}

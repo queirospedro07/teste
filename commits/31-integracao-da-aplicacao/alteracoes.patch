@@ -1,0 +1,4947 @@
+From 8687d441fcfa71725d98da812c4df5c9d442c653 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Mariana=20Rocha=20=28Simula=C3=A7=C3=A3o=29?=
+ <mariana.rocha@example.invalid>
+Date: Tue, 24 Nov 2026 16:40:00 +0000
+Subject: [PATCH] =?UTF-8?q?Integrar=20sess=C3=A3o,=20servi=C3=A7os,=20rota?=
+ =?UTF-8?q?s=20e=20administra=C3=A7=C3=A3o?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Reunir contextos, cliente da API, Socket.IO e rotas em produção, incluindo navegabilidade entre áreas públicas e reservadas. Montar o painel administrativo sobre as permissões e os serviços anteriores.
+---
+ frontend/src/App.jsx                          |  341 +++++
+ .../PaymentHistory/PaymentHistory.css         |   32 +
+ .../PaymentHistory/PaymentHistory.jsx         |   89 ++
+ .../src/components/PaymentHistory/index.js    |    1 +
+ .../PaymentSimulationDialog.css               |   50 +
+ .../PaymentSimulationDialog.jsx               |  140 ++
+ .../PaymentSimulationDialog/index.js          |    1 +
+ .../src/components/PreviousRouteRedirect.jsx  |   56 +
+ .../UserRoleEditor/UserRoleEditor.css         |   48 +
+ .../UserRoleEditor/UserRoleEditor.jsx         |  116 ++
+ frontend/src/constants/coursePublishing.js    |    8 +
+ frontend/src/contexts/ActiveCallContext.jsx   |  193 +++
+ frontend/src/contexts/AuthContext.jsx         |  141 ++
+ frontend/src/contexts/SocketContext.jsx       |  133 ++
+ frontend/src/contexts/contexts.js             |    9 +
+ frontend/src/main.jsx                         |   17 +
+ .../AdminDashboardPage/AdminDashboardPage.css | 1356 +++++++++++++++++
+ .../AdminDashboardPage/AdminDashboardPage.jsx | 1139 ++++++++++++++
+ .../src/pages/AdminDashboardPage/index.js     |    3 +
+ frontend/src/services/api.js                  |   93 ++
+ frontend/src/services/soundEffects.js         |  117 ++
+ frontend/src/utils/avatarColors.js            |   12 +
+ frontend/src/utils/courseProgression.js       |    9 +
+ frontend/src/utils/cssClasses.js              |    3 +
+ frontend/src/utils/fieldCompatibility.js      |  104 ++
+ frontend/src/utils/formatting.js              |  161 ++
+ frontend/src/utils/helpSearch.js              |   22 +
+ frontend/src/utils/permissions.js             |   19 +
+ frontend/src/utils/profileSocialLinks.js      |  116 ++
+ frontend/src/utils/safeUrl.js                 |   26 +
+ frontend/src/utils/usageAnalytics.js          |   72 +
+ frontend/src/utils/visualViewport.js          |   25 +
+ frontend/src/utils/windowPositioning.js       |   17 +
+ 33 files changed, 4669 insertions(+)
+ create mode 100644 frontend/src/App.jsx
+ create mode 100644 frontend/src/components/PaymentHistory/PaymentHistory.css
+ create mode 100644 frontend/src/components/PaymentHistory/PaymentHistory.jsx
+ create mode 100644 frontend/src/components/PaymentHistory/index.js
+ create mode 100644 frontend/src/components/PaymentSimulationDialog/PaymentSimulationDialog.css
+ create mode 100644 frontend/src/components/PaymentSimulationDialog/PaymentSimulationDialog.jsx
+ create mode 100644 frontend/src/components/PaymentSimulationDialog/index.js
+ create mode 100644 frontend/src/components/PreviousRouteRedirect.jsx
+ create mode 100644 frontend/src/components/UserRoleEditor/UserRoleEditor.css
+ create mode 100644 frontend/src/components/UserRoleEditor/UserRoleEditor.jsx
+ create mode 100644 frontend/src/constants/coursePublishing.js
+ create mode 100644 frontend/src/contexts/ActiveCallContext.jsx
+ create mode 100644 frontend/src/contexts/AuthContext.jsx
+ create mode 100644 frontend/src/contexts/SocketContext.jsx
+ create mode 100644 frontend/src/contexts/contexts.js
+ create mode 100644 frontend/src/main.jsx
+ create mode 100644 frontend/src/pages/AdminDashboardPage/AdminDashboardPage.css
+ create mode 100644 frontend/src/pages/AdminDashboardPage/AdminDashboardPage.jsx
+ create mode 100644 frontend/src/pages/AdminDashboardPage/index.js
+ create mode 100644 frontend/src/services/api.js
+ create mode 100644 frontend/src/services/soundEffects.js
+ create mode 100644 frontend/src/utils/avatarColors.js
+ create mode 100644 frontend/src/utils/courseProgression.js
+ create mode 100644 frontend/src/utils/cssClasses.js
+ create mode 100644 frontend/src/utils/fieldCompatibility.js
+ create mode 100644 frontend/src/utils/formatting.js
+ create mode 100644 frontend/src/utils/helpSearch.js
+ create mode 100644 frontend/src/utils/permissions.js
+ create mode 100644 frontend/src/utils/profileSocialLinks.js
+ create mode 100644 frontend/src/utils/safeUrl.js
+ create mode 100644 frontend/src/utils/usageAnalytics.js
+ create mode 100644 frontend/src/utils/visualViewport.js
+ create mode 100644 frontend/src/utils/windowPositioning.js
+
+diff --git a/frontend/src/App.jsx b/frontend/src/App.jsx
+new file mode 100644
+index 0000000000000000000000000000000000000000..f09e0511c380e9389ecd415c5d7e98b1253ef4ae
+--- /dev/null
++++ b/frontend/src/App.jsx
+@@ -0,0 +1,341 @@
++import './App.css';
++import React from 'react';
++import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
++import { FornecedorAutenticacao } from './contexts/AuthContext';
++import { FornecedorSocket } from './contexts/SocketContext';
++import { FornecedorAvisos } from './components/Alerts';
++import { FornecedorChamadaAtiva } from './contexts/ActiveCallContext';
++import { Estrutura } from './components/Layout';
++import { ConsentimentoCookies } from './components/CookieConsent';
++import { registarPaginaVista } from './utils/usageAnalytics';
++import { RotaProtegida } from './components/ProtectedRoute';
++import { RecebidaChamadaJanela } from './components/IncomingCallDialog';
++import { ChamadaSalaJanela } from './components/CallRoomDialog';
++import { useLocation } from 'react-router-dom';
++import { RedirecionarRotaAnterior, ROTAS_ANTERIORES } from './components/PreviousRouteRedirect';
++import { PaginaInicial } from './pages/HomePage';
++import { EsqueletoPagina } from './components/Skeleton';
++
++const PaginaIniciarSessao = React.lazy(() => import('./pages/LoginPage'));
++const PaginaRegisto = React.lazy(() => import('./pages/RegisterPage'));
++const PainelPagina = React.lazy(() => import('./pages/DashboardPage'));
++const CursoDetalhesPagina = React.lazy(() => import('./pages/CourseDetailsPage'));
++const CursoLeitorPagina = React.lazy(() => import('./pages/CoursePlayerPage'));
++const DescobrirEspacosPagina = React.lazy(() => import('./pages/DiscoverSpacesPage'));
++const EspacoConversaPagina = React.lazy(() => import('./pages/SpaceConversationPage'));
++const BibliotecaPagina = React.lazy(() => import('./pages/LibraryPage'));
++const FormadorPainelPagina = React.lazy(() => import('./pages/InstructorDashboardPage'));
++const FormadorAvaliacoesPagina = React.lazy(() => import('./pages/InstructorReviewsPage'));
++const CursoEditorPagina = React.lazy(() => import('./pages/CourseEditorPage'));
++const FormadorMembrosPagina = React.lazy(() => import('./pages/InstructorMembersPage'));
++const CandidatarFormadorPagina = React.lazy(() => import('./pages/InstructorApplicationPage'));
++const AdministracaoPainelPagina = React.lazy(() => import('./pages/AdminDashboardPage'));
++const CertificadoVistaPagina = React.lazy(() => import('./pages/CertificateViewPage'));
++const DefinicoesPagina = React.lazy(() => import('./pages/SettingsPage'));
++const MensagensPagina = React.lazy(() => import('./pages/MessagesPage'));
++const PerfilPagina = React.lazy(() => import('./pages/ProfilePage'));
++const PerguntasFrequentesPagina = React.lazy(() => import('./pages/FAQPage'));
++const PaginaPoliticaPrivacidade = React.lazy(() => import('./pages/PrivacyPolicyPage'));
++const TermosPagina = React.lazy(() => import('./pages/TermsPage'));
++const PesquisarResultadosPagina = React.lazy(() => import('./pages/SearchResultsPage'));
++const PaginaNaoEncontrada = React.lazy(() => import('./pages/NotFoundPage'));
++const PaginaVistaTracker = () => {
++  const localizacao = useLocation();
++
++  React.useEffect(() => {
++    registarPaginaVista(localizacao.pathname + localizacao.search);
++  }, [localizacao.pathname, localizacao.search]);
++
++  return null;
++};
++
++export const Aplicacao = () => {
++  const [ativoDiretaChamada, definirAtivoDiretaChamada] = React.useState(null);
++
++  return (
++    <FornecedorAutenticacao>
++      <FornecedorSocket>
++        <FornecedorChamadaAtiva>
++          <FornecedorAvisos>
++            <BrowserRouter
++              future={{
++                v7_startTransition: true,
++                v7_relativeSplatPath: true,
++              }}
++            >
++              <PaginaVistaTracker />
++              <ConsentimentoCookies />
++              <RecebidaChamadaJanela
++                onAcceptCall={(chamada) => definirAtivoDiretaChamada(chamada)}
++              />
++              {ativoDiretaChamada && (
++                <ChamadaSalaJanela
++                  isOpen={!!ativoDiretaChamada}
++                  roomName={`Chamada com ${ativoDiretaChamada.caller?.name || 'Utilizador'}`}
++                  roomId={ativoDiretaChamada.roomId}
++                  onClose={() => definirAtivoDiretaChamada(null)}
++                />
++              )}
++              <React.Suspense
++                fallback={
++                  <EsqueletoPagina label="A carregar página" />
++                }
++              >
++                <Routes>
++                  <Route
++                    path="/"
++                    element={<Estrutura />}
++                  >
++                    <Route
++                      index
++                      element={<PaginaInicial />}
++                    />
++                    <Route
++                      path="entrar"
++                      element={<PaginaIniciarSessao />}
++                    />
++                    <Route
++                      path="registar"
++                      element={<PaginaRegisto />}
++                    />
++                    <Route
++                      path="recuperar-palavra-passe"
++                      element={<Navigate to="/entrar" replace />}
++                    />
++                    <Route
++                      path="repor-palavra-passe"
++                      element={<Navigate to="/entrar" replace />}
++                    />
++                    <Route
++                      path="explorar"
++                      element={<DescobrirEspacosPagina />}
++                    />
++                    <Route
++                      path="cursos/:id"
++                      element={<CursoDetalhesPagina />}
++                    />
++                    <Route
++                      path="certificados/verificar/:id"
++                      element={
++                        <RotaProtegida>
++                          <CertificadoVistaPagina />
++                        </RotaProtegida>
++                      }
++                    />
++                    <Route
++                      path="ajuda"
++                      element={<PerguntasFrequentesPagina />}
++                    />
++                    <Route
++                      path="apoio"
++                      element={<PerguntasFrequentesPagina />}
++                    />
++                    <Route
++                      path="privacidade"
++                      element={<PaginaPoliticaPrivacidade />}
++                    />
++                    <Route
++                      path="termos"
++                      element={<TermosPagina />}
++                    />
++                    <Route
++                      path="pesquisar"
++                      element={
++                        <RotaProtegida>
++                          <PesquisarResultadosPagina />
++                        </RotaProtegida>
++                      }
++                    />
++
++                    <Route
++                      path="painel"
++                      element={
++                        <RotaProtegida>
++                          <PainelPagina />
++                        </RotaProtegida>
++                      }
++                    />
++                    <Route
++                      path="aprender/:idCurso"
++                      element={
++                        <RotaProtegida>
++                          <CursoLeitorPagina />
++                        </RotaProtegida>
++                      }
++                    />
++                    <Route
++                      path="biblioteca"
++                      element={
++                        <RotaProtegida>
++                          <BibliotecaPagina />
++                        </RotaProtegida>
++                      }
++                    />
++                    <Route
++                      path="mensagens"
++                      element={
++                        <RotaProtegida>
++                          <MensagensPagina />
++                        </RotaProtegida>
++                      }
++                    />
++                    <Route
++                      path="perfil"
++                      element={
++                        <RotaProtegida>
++                          <PerfilPagina />
++                        </RotaProtegida>
++                      }
++                    />
++                    <Route
++                      path="perfil/:username"
++                      element={
++                        <RotaProtegida>
++                          <PerfilPagina />
++                        </RotaProtegida>
++                      }
++                    />
++                    <Route
++                      path="comunidade/:id"
++                      element={
++                        <RotaProtegida>
++                          <EspacoConversaPagina />
++                        </RotaProtegida>
++                      }
++                    />
++
++                    <Route
++                      path="formador/candidatar"
++                      element={
++                        <RotaProtegida>
++                          <CandidatarFormadorPagina />
++                        </RotaProtegida>
++                      }
++                    />
++                    <Route
++                      path="formador"
++                      element={
++                        <RotaProtegida requiredRole="CREATOR">
++                          <FormadorPainelPagina />
++                        </RotaProtegida>
++                      }
++                    />
++                    <Route
++                      path="formador/painel"
++                      element={
++                        <Navigate
++                          to="/formador"
++                          replace
++                        />
++                      }
++                    />
++                    <Route
++                      path="formador/cursos/novo"
++                      element={
++                        <RotaProtegida requiredRole="CREATOR">
++                          <CursoEditorPagina />
++                        </RotaProtegida>
++                      }
++                    />
++                    <Route
++                      path="formador/cursos/:idCurso/editar"
++                      element={
++                        <RotaProtegida requiredRole="CREATOR">
++                          <CursoEditorPagina />
++                        </RotaProtegida>
++                      }
++                    />
++                    <Route
++                      path="formador/membros"
++                      element={
++                        <RotaProtegida requiredRole="CREATOR">
++                          <FormadorMembrosPagina />
++                        </RotaProtegida>
++                      }
++                    />
++
++                    <Route
++                      path="definicoes"
++                      element={
++                        <RotaProtegida>
++                          <DefinicoesPagina />
++                        </RotaProtegida>
++                      }
++                    />
++                    <Route
++                      path="administracao"
++                      element={
++                        <RotaProtegida requiredRole="ADMIN">
++                          <AdministracaoPainelPagina />
++                        </RotaProtegida>
++                      }
++                    />
++
++                    <Route
++                      path="formador/avaliacoes"
++                      element={
++                        <RotaProtegida requiredRole="CREATOR">
++                          <FormadorAvaliacoesPagina />
++                        </RotaProtegida>
++                      }
++                    />
++                    <Route
++                      path="comunidade"
++                      element={
++                        <Navigate
++                          to="/explorar"
++                          replace
++                        />
++                      }
++                    />
++                    <Route
++                      path="progresso"
++                      element={
++                        <Navigate
++                          to="/biblioteca"
++                          replace
++                        />
++                      }
++                    />
++                    <Route
++                      path="conquistas"
++                      element={
++                        <Navigate
++                          to="/perfil"
++                          replace
++                        />
++                      }
++                    />
++                    <Route
++                      path="classificacao"
++                      element={
++                        <Navigate
++                          to="/explorar"
++                          replace
++                        />
++                      }
++                    />
++
++                    {ROTAS_ANTERIORES.map(([anterior]) => (
++                      <Route
++                        key={anterior}
++                        path={anterior}
++                        element={<RedirecionarRotaAnterior />}
++                      />
++                    ))}
++                    <Route
++                      path="*"
++                      element={<PaginaNaoEncontrada />}
++                    />
++                  </Route>
++                </Routes>
++              </React.Suspense>
++            </BrowserRouter>
++          </FornecedorAvisos>
++        </FornecedorChamadaAtiva>
++      </FornecedorSocket>
++    </FornecedorAutenticacao>
++  );
++};
++
++export default Aplicacao;
+diff --git a/frontend/src/components/PaymentHistory/PaymentHistory.css b/frontend/src/components/PaymentHistory/PaymentHistory.css
+new file mode 100644
+index 0000000000000000000000000000000000000000..f80b8e7bb8f67610330b2593abbdad9ff527c4c1
+--- /dev/null
++++ b/frontend/src/components/PaymentHistory/PaymentHistory.css
+@@ -0,0 +1,32 @@
++@layer components {
++  .payment-history {
++    padding: 1.5rem;
++    border: 1px solid var(--border-color);
++    background: var(--bg-card);
++    border-radius: 1rem;
++    color: var(--text-primary);
++  }
++  .payment-history h3 {
++    font-size: 1.1rem;
++    font-weight: 700;
++  }
++  .payment-history p {
++    margin-top: 0.4rem;
++    color: var(--text-secondary);
++    font-size: 0.85rem;
++  }
++  .payment-history ul {
++    list-style: none;
++    margin-top: 1rem;
++    padding: 0;
++  }
++  .payment-history li {
++    display: flex;
++    justify-content: space-between;
++    flex-wrap: wrap;
++    gap: 1rem;
++    padding: 1rem 0;
++    border-top: 1px solid var(--border-color);
++    overflow-wrap: anywhere;
++  }
++}
+diff --git a/frontend/src/components/PaymentHistory/PaymentHistory.jsx b/frontend/src/components/PaymentHistory/PaymentHistory.jsx
+new file mode 100644
+index 0000000000000000000000000000000000000000..d712b86b30dac756dee111f10c23694270a3e5a3
+--- /dev/null
++++ b/frontend/src/components/PaymentHistory/PaymentHistory.jsx
+@@ -0,0 +1,89 @@
++import { useEffect, useState } from 'react';
++import { api } from '../../services/api';
++import { Botao } from '../Button';
++import { EsqueletoLinhas } from '../Skeleton';
++import './PaymentHistory.css';
++
++const methods = {
++  card: 'Cartão',
++  mbway: 'MB WAY',
++  multibanco: 'Multibanco',
++};
++
++export function PagamentoHistorico() {
++  const [pagamentos, definirPagamentos] = useState([]);
++  const [estado, definirEstado] = useState('loading');
++  const [revision, definirRevision] = useState(0);
++
++  useEffect(() => {
++    let ativo = true;
++
++    api
++      .get('/pagamentos')
++      .then(({ data: dados }) => dados)
++      .then((registos) => {
++        if (ativo) {
++          definirPagamentos(registos);
++          definirEstado('ready');
++        }
++      })
++      .catch(() => {
++        if (ativo) definirEstado('error');
++      });
++
++    return () => {
++      ativo = false;
++    };
++  }, [revision]);
++
++  return (
++    <section
++      className="payment-history"
++      aria-label="Histórico de pagamentos"
++    >
++      <h3>Pagamentos</h3>
++      <p>Consulte os pagamentos associados à sua conta.</p>
++      {estado === 'loading' && <EsqueletoLinhas count={3} label="A carregar pagamentos" />}
++      {estado === 'error' && (
++        <>
++          <p role="alert">Não foi possível carregar o histórico.</p>
++          <Botao
++            onClick={() => {
++              definirEstado('loading');
++              definirRevision((n) => n + 1);
++            }}
++          >
++            Tentar novamente
++          </Botao>
++        </>
++      )}
++      {estado === 'ready' &&
++        (pagamentos.length ? (
++          <ul>
++            {pagamentos.map((pagamento) => (
++              <li key={pagamento.id}>
++                <div>
++                  <strong>{pagamento.tituloCurso}</strong>
++                  <p>
++                    {methods[pagamento.method]} ·{' '}
++                    {new Date(pagamento.criadoEm).toLocaleString('pt-PT')}
++                  </p>
++                </div>
++                <div>
++                  <strong>
++                    {new Intl.NumberFormat('pt-PT', {
++                      style: 'currency',
++                      currency: pagamento.currency,
++                    }).format(pagamento.amountCents / 100)}
++                  </strong>
++                  <p>{pagamento.status === 'approved' ? 'Aprovado' : 'Recusado'}</p>
++                </div>
++              </li>
++            ))}
++          </ul>
++        ) : (
++          <p>Ainda não existem pagamentos.</p>
++        ))}
++    </section>
++  );
++}
+diff --git a/frontend/src/components/PaymentHistory/index.js b/frontend/src/components/PaymentHistory/index.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..ff711ca682743d9c317673b0e95b5d7a8d5df9d5
+--- /dev/null
++++ b/frontend/src/components/PaymentHistory/index.js
+@@ -0,0 +1 @@
++export * from './PaymentHistory';
+diff --git a/frontend/src/components/PaymentSimulationDialog/PaymentSimulationDialog.css b/frontend/src/components/PaymentSimulationDialog/PaymentSimulationDialog.css
+new file mode 100644
+index 0000000000000000000000000000000000000000..b323e3a555256de91023063e86b4c3cde1ef4c9a
+--- /dev/null
++++ b/frontend/src/components/PaymentSimulationDialog/PaymentSimulationDialog.css
+@@ -0,0 +1,50 @@
++@layer components {
++  .payment-simulation {
++    display: grid;
++    gap: 1.5rem;
++    color: var(--text-primary);
++  }
++  .payment-simulation__summary {
++    display: flex;
++    align-items: center;
++    gap: 1rem;
++    padding-bottom: 1.5rem;
++    border-bottom: 1px solid var(--border-color);
++  }
++  .payment-simulation__summary div {
++    flex: 1;
++    min-width: 0;
++  }
++  .payment-simulation__summary h4 {
++    overflow-wrap: anywhere;
++  }
++  .payment-simulation__summary p,
++  .payment-simulation__form > p {
++    color: var(--text-secondary);
++    font-size: 0.85rem;
++  }
++  .payment-simulation__form {
++    display: grid;
++    gap: 0.75rem;
++  }
++  .payment-simulation__form .payment-simulation__error {
++    color: #dc2626;
++  }
++  .payment-simulation__result {
++    display: grid;
++    gap: 1rem;
++    text-align: center;
++    justify-items: center;
++  }
++  .payment-simulation__result > svg {
++    color: #16a34a;
++    width: 40px;
++    height: 40px;
++  }
++  .payment-simulation__actions {
++    display: flex;
++    justify-content: flex-end;
++    flex-wrap: wrap;
++    gap: 0.75rem;
++  }
++}
+diff --git a/frontend/src/components/PaymentSimulationDialog/PaymentSimulationDialog.jsx b/frontend/src/components/PaymentSimulationDialog/PaymentSimulationDialog.jsx
+new file mode 100644
+index 0000000000000000000000000000000000000000..20a986ce1197f6bdc4a4082a4b5c5bf1908b24be
+--- /dev/null
++++ b/frontend/src/components/PaymentSimulationDialog/PaymentSimulationDialog.jsx
+@@ -0,0 +1,140 @@
++import { useRef, useState } from 'react';
++import { LuCircleCheck as CheckCircle2, LuCreditCard as CreditCard } from 'react-icons/lu';
++import { Janela } from '../Dialog';
++import { Botao } from '../Button';
++import { api } from '../../services/api';
++import { formatarCursoPreco } from '../../utils/formatting';
++import './PaymentSimulationDialog.css';
++
++export function PagamentoSimulacaoJanela({
++  course: curso,
++  onClose: onFechar,
++  onSuccess: onSucesso,
++}) {
++  const [busy, definirBusy] = useState(false);
++  const [erro, definirErro] = useState('');
++  const [resultado, definirResultado] = useState(null);
++  const submitting = useRef(false);
++  if (import.meta.env.PROD) {
++    return (
++      <Janela
++        isOpen
++        title="Inscrição no curso"
++        onClose={onFechar}
++        maxWidth="md"
++      >
++        <div className="payment-simulation">
++          <h4>{curso.title || curso.name}</h4>
++          <p>
++            Os pagamentos online ainda não estão disponíveis. Contacte o formador para obter acesso
++            a este curso.
++          </p>
++          <Botao
++            variant="secondary"
++            onClick={onFechar}
++          >
++            Fechar
++          </Botao>
++        </div>
++      </Janela>
++    );
++  }
++
++  async function confirmarPurchase(evento) {
++    evento.preventDefault();
++    if (submitting.current || resultado) return;
++    submitting.current = true;
++    definirBusy(true);
++    definirErro('');
++    try {
++      const { data: dados } = await api.post(
++        `/pagamentos/simular/${encodeURIComponent(curso.id)}`,
++        {
++          method: 'card',
++          outcome: 'approved',
++          expectedAmountCents: Math.round(Number(curso.price) * 100),
++        },
++      );
++      if (dados.status !== 'approved' && !dados.alreadyEnrolled) {
++        throw new Error('Não foi possível confirmar o pagamento. Tente novamente.');
++      }
++
++      definirResultado(dados);
++      window.dispatchEvent(new Event('nexo_courses_visibility_changed'));
++    } catch (erro2) {
++      definirErro(erro2.message || 'Não foi possível confirmar a compra. Tente novamente.');
++    } finally {
++      submitting.current = false;
++      definirBusy(false);
++    }
++  }
++
++  return (
++    <Janela
++      isOpen
++      title={resultado ? 'Pagamento concluído' : 'Pagamento'}
++      onClose={() => !submitting.current && (resultado ? onSucesso() : onFechar())}
++      maxWidth="md"
++    >
++      <div className="payment-simulation">
++        <div className="payment-simulation__summary">
++          <CreditCard aria-hidden="true" />
++          <div>
++            <h4>{curso.title || curso.name}</h4>
++            <p>Acesso ao curso</p>
++          </div>
++          <strong>{formatarCursoPreco(curso)}</strong>
++        </div>
++        {resultado ? (
++          <div
++            className="payment-simulation__result"
++            role="status"
++          >
++            <CheckCircle2 aria-hidden="true" />
++            <p>
++              {resultado.alreadyEnrolled
++                ? 'Já está inscrito neste curso.'
++                : 'Pagamento confirmado. Já pode aceder às aulas.'}
++            </p>
++            <Botao onClick={onSucesso}>Continuar para o curso</Botao>
++          </div>
++        ) : (
++          <form
++            onSubmit={confirmarPurchase}
++            className="payment-simulation__form"
++            aria-busy={busy}
++          >
++            <p>
++              Simulação de demonstração, sem cobrança real. Ao confirmar, a inscrição fica guardada
++              na sua conta.
++            </p>
++            {erro && (
++              <p
++                className="payment-simulation__error"
++                role="alert"
++              >
++                {erro}
++              </p>
++            )}
++            <div className="payment-simulation__actions">
++              <Botao
++                type="button"
++                variant="secondary"
++                disabled={busy}
++                onClick={onFechar}
++              >
++                Cancelar
++              </Botao>
++              <Botao
++                type="submit"
++                isLoading={busy}
++              >
++                Pagar
++              </Botao>
++            </div>
++          </form>
++        )}
++      </div>
++    </Janela>
++  );
++}
+diff --git a/frontend/src/components/PaymentSimulationDialog/index.js b/frontend/src/components/PaymentSimulationDialog/index.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..01e1ac36998b1256dd7fc43804deb3d48981db42
+--- /dev/null
++++ b/frontend/src/components/PaymentSimulationDialog/index.js
+@@ -0,0 +1 @@
++export * from './PaymentSimulationDialog';
+diff --git a/frontend/src/components/PreviousRouteRedirect.jsx b/frontend/src/components/PreviousRouteRedirect.jsx
+new file mode 100644
+index 0000000000000000000000000000000000000000..664b65ff178d569c8736499969c03541eb24f70d
+--- /dev/null
++++ b/frontend/src/components/PreviousRouteRedirect.jsx
+@@ -0,0 +1,56 @@
++import { Navigate, generatePath, matchPath, useLocation } from 'react-router-dom';
++
++export const ROTAS_ANTERIORES = [
++  ['login', 'entrar'],
++  ['register', 'registar'],
++  ['forgot-password', 'entrar'],
++  ['reset-password', 'entrar'],
++  ['recuperar-palavra-passe', 'entrar'],
++  ['repor-palavra-passe', 'entrar'],
++  ['explore', 'explorar'],
++  ['courses/:id', 'cursos/:id'],
++  ['certificates/verify/:id', 'certificados/verificar/:id'],
++  ['help', 'ajuda'],
++  ['support', 'apoio'],
++  ['privacy', 'privacidade'],
++  ['terms', 'termos'],
++  ['search', 'pesquisar'],
++  ['dashboard', 'painel'],
++  ['learn/:idCurso', 'aprender/:idCurso'],
++  ['library', 'biblioteca'],
++  ['messages', 'mensagens'],
++  ['profile', 'perfil'],
++  ['profile/:username', 'perfil/:username'],
++  ['community/:id', 'comunidade/:id'],
++  ['creator/apply', 'formador/candidatar'],
++  ['creator', 'formador'],
++  ['creator/dashboard', 'formador/painel'],
++  ['creator/courses/new', 'formador/cursos/novo'],
++  ['creator/courses/:idCurso/edit', 'formador/cursos/:idCurso/editar'],
++  ['creator/members', 'formador/membros'],
++  ['settings', 'definicoes'],
++  ['admin', 'administracao'],
++  ['creator/reviews', 'formador/avaliacoes'],
++  ['community', 'comunidade'],
++  ['progress', 'progresso'],
++  ['achievements', 'conquistas'],
++  ['leaderboard', 'classificacao'],
++];
++
++export function RedirecionarRotaAnterior() {
++  const local = useLocation();
++  for (const [anterior, atual] of ROTAS_ANTERIORES) {
++    const correspondencia = matchPath('/' + anterior, local.pathname);
++    if (!correspondencia) continue;
++
++    return (
++      <Navigate
++        to={generatePath('/' + atual, correspondencia.params) + local.search + local.hash}
++        state={local.state}
++        replace
++      />
++    );
++  }
++
++  return null;
++}
+diff --git a/frontend/src/components/UserRoleEditor/UserRoleEditor.css b/frontend/src/components/UserRoleEditor/UserRoleEditor.css
+new file mode 100644
+index 0000000000000000000000000000000000000000..b0703fb27682406ec70590faf0061f8fd5529b38
+--- /dev/null
++++ b/frontend/src/components/UserRoleEditor/UserRoleEditor.css
+@@ -0,0 +1,48 @@
++@layer components {
++  .user-role-editor {
++    display: grid;
++    gap: 1.25rem;
++  }
++
++  .user-role-editor-account,
++  .user-role-editor label {
++    display: grid;
++    gap: 0.5rem;
++    min-width: 0;
++  }
++
++  .user-role-editor-account span,
++  .user-role-editor p {
++    font-size: 0.875rem;
++    color: var(--text-secondary);
++    line-height: 1.6;
++  }
++
++  .user-role-editor .custom-select-trigger {
++    width: 100%;
++    min-width: 0;
++  }
++
++  .user-role-editor-actions {
++    display: flex;
++    justify-content: flex-end;
++    flex-wrap: wrap;
++    gap: 0.75rem;
++    padding-top: 0.5rem;
++  }
++
++  .user-role-editor [role='alert'] {
++    color: #dc2626;
++  }
++
++  @media (max-width: 479px) {
++    .user-role-editor-actions {
++      display: grid;
++      grid-template-columns: minmax(0, 1fr);
++    }
++
++    .user-role-editor-actions > button {
++      min-height: 44px;
++    }
++  }
++}
+diff --git a/frontend/src/components/UserRoleEditor/UserRoleEditor.jsx b/frontend/src/components/UserRoleEditor/UserRoleEditor.jsx
+new file mode 100644
+index 0000000000000000000000000000000000000000..e6b2012fe0071c1a38ae71550e171f846d699314
+--- /dev/null
++++ b/frontend/src/components/UserRoleEditor/UserRoleEditor.jsx
+@@ -0,0 +1,116 @@
++import { useState } from 'react';
++import { useAutenticacao } from '../../contexts/AuthContext';
++import { api } from '../../services/api';
++import { Janela } from '../Dialog';
++import { Botao } from '../Button';
++import { Seletor } from '../Select';
++import './UserRoleEditor.css';
++
++const labels = {
++  STUDENT: 'Aluno',
++  CREATOR: 'Formador',
++  ADMIN: 'Administrador',
++  ADMIN_CREATOR: 'Administrador e formador',
++};
++
++export default function UtilizadorCargoEditor({ user: utilizador, onChanged }) {
++  const { user: actor } = useAutenticacao();
++  const atual =
++    utilizador.role === 'ADMIN' && utilizador.eFormador === true
++      ? 'ADMIN_CREATOR'
++      : utilizador.role;
++  const [choice, definirChoice] = useState(atual);
++  const [confirmar, definirConfirmar] = useState(false);
++  const [busy, definirBusy] = useState(false);
++  const [erro, definirErro] = useState('');
++
++  async function save() {
++    if (busy) return;
++    definirBusy(true);
++    definirErro('');
++    try {
++      await api.put(`/administracao/utilizadores/${utilizador.id}/cargo`, {
++        role: choice === 'ADMIN_CREATOR' ? 'ADMIN' : choice,
++        eFormador: choice === 'CREATOR' || choice === 'ADMIN_CREATOR',
++      });
++      definirConfirmar(false);
++      await onChanged();
++    } catch (erro2) {
++      definirErro(erro2.message || 'Não foi possível alterar o cargo.');
++    } finally {
++      definirBusy(false);
++    }
++  }
++
++  if (actor?.id === utilizador.id) return <small>A sua conta</small>;
++
++  return (
++    <>
++      <Botao
++        size="sm"
++        variant="secondary"
++        disabled={busy}
++        aria-label={`Alterar cargo de ${utilizador.name}`}
++        onClick={() => {
++          definirChoice(atual);
++          definirErro('');
++          definirConfirmar(true);
++        }}
++      >
++        Alterar cargo
++      </Botao>
++      <Janela
++        isOpen={confirmar}
++        title="Alterar cargo"
++        maxWidth="md"
++        onClose={() => !busy && definirConfirmar(false)}
++      >
++        <div className="user-role-editor">
++          <div className="user-role-editor-account">
++            <strong>{utilizador.name}</strong>
++            <span>Cargo atual: {labels[atual]}</span>
++          </div>
++          <label>
++            Novo cargo
++            <Seletor
++              aria-label={`Cargo de ${utilizador.name}`}
++              value={choice}
++              onChange={(evento) => definirChoice(evento.target.value)}
++              disabled={busy}
++            >
++              {Object.entries(labels).map(([valor, label]) => (
++                <option
++                  key={valor}
++                  value={valor}
++                >
++                  {label}
++                </option>
++              ))}
++            </Seletor>
++          </label>
++          <p>
++            Ao confirmar, as sessões deste utilizador serão encerradas para aplicar as novas
++            permissões.
++          </p>
++          {erro && <p role="alert">{erro}</p>}
++          <div className="user-role-editor-actions">
++            <Botao
++              variant="secondary"
++              disabled={busy}
++              onClick={() => definirConfirmar(false)}
++            >
++              Cancelar
++            </Botao>
++            <Botao
++              isLoading={busy}
++              disabled={busy || choice === atual}
++              onClick={save}
++            >
++              Confirmar cargo
++            </Botao>
++          </div>
++        </div>
++      </Janela>
++    </>
++  );
++}
+diff --git a/frontend/src/constants/coursePublishing.js b/frontend/src/constants/coursePublishing.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..5de47f996275f9fab01533951eb18f9326d64369
+--- /dev/null
++++ b/frontend/src/constants/coursePublishing.js
+@@ -0,0 +1,8 @@
++const publicacaoLabels = {
++  DRAFT: 'Rascunho',
++  PENDING: 'A aguardar revisão',
++  REJECTED: 'Alterações solicitadas',
++  APPROVED: 'Aprovado',
++};
++
++export { publicacaoLabels as publicationLabels };
+diff --git a/frontend/src/contexts/ActiveCallContext.jsx b/frontend/src/contexts/ActiveCallContext.jsx
+new file mode 100644
+index 0000000000000000000000000000000000000000..2f8e3072327e05a1d94e753d02045f07fe203414
+--- /dev/null
++++ b/frontend/src/contexts/ActiveCallContext.jsx
+@@ -0,0 +1,193 @@
++import { lerJsonCompativel } from '../utils/fieldCompatibility.js';
++import { useContext, useState, useEffect, useCallback } from 'react';
++import { soundEffects } from '../services/soundEffects';
++import { ContextoChamadaAtiva } from './contexts';
++
++export const FornecedorChamadaAtiva = ({ children: conteudoFilho }) => {
++  const [ativoChamada, definirAtivoChamada] = useState(() => {
++    try {
++      const guardado = sessionStorage.getItem('nexo_active_call');
++
++      return guardado ? lerJsonCompativel(guardado) : null;
++    } catch {
++      return null;
++    }
++  });
++  const [isMicMuted, definirIsMicMuted] = useState(() => {
++    try {
++      return localStorage.getItem('nexo_mic_muted') === 'true';
++    } catch {
++      return false;
++    }
++  });
++  const [isDeafened, definirIsDeafened] = useState(() => {
++    try {
++      return localStorage.getItem('nexo_deafened') === 'true';
++    } catch {
++      return false;
++    }
++  });
++  const iniciarChamada = ({
++    roomId: salaId,
++    roomName: salaNome,
++    contextTitle: contextoTitulo = 'Conferência NEXO',
++    idCurso: cursoId = null,
++    idEspaco: espacoId = null,
++    returnUrl = '',
++  }) => {
++    const chamadaDados = {
++      roomId: salaId,
++      roomName: salaNome,
++      contextTitle: contextoTitulo,
++      idCurso: cursoId,
++      idEspaco: espacoId,
++      returnUrl,
++      startedAt: Date.now(),
++    };
++
++    definirAtivoChamada(chamadaDados);
++    try {
++      sessionStorage.setItem('nexo_active_call', JSON.stringify(chamadaDados));
++    } catch {}
++  };
++
++  const terminarChamada = () => {
++    definirAtivoChamada(null);
++    try {
++      sessionStorage.removeItem('nexo_active_call');
++    } catch {}
++
++    window.dispatchEvent(new Event('nexo_call_ended'));
++  };
++
++  const sairChamada = useCallback(() => {
++    soundEffects.reproduzirSairChamada();
++    window.dispatchEvent(new CustomEvent('nexo_call_leave'));
++    terminarChamada();
++  }, []);
++  const alternarMic = useCallback(() => {
++    if (ativoChamada) {
++      window.dispatchEvent(new CustomEvent('nexo_call_toggle_mic'));
++    } else {
++      definirIsMicMuted((anterior) => {
++        const seguinte = !anterior;
++        try {
++          localStorage.setItem('nexo_mic_muted', String(seguinte));
++        } catch {}
++
++        if (seguinte) {
++          soundEffects.reproduzirMute();
++        } else {
++          soundEffects.reproduzirAtivarMicrofone();
++          definirIsDeafened(false);
++          try {
++            localStorage.setItem('nexo_deafened', 'false');
++          } catch {}
++        }
++
++        return seguinte;
++      });
++    }
++  }, [ativoChamada]);
++  const alternarSilenciarAudio = useCallback(() => {
++    if (ativoChamada) {
++      window.dispatchEvent(new CustomEvent('nexo_call_toggle_deafen'));
++    } else {
++      definirIsDeafened((anterior) => {
++        const seguinte = !anterior;
++        try {
++          localStorage.setItem('nexo_deafened', String(seguinte));
++        } catch {}
++
++        if (seguinte) {
++          soundEffects.reproduzirSilenciarAudio();
++          definirIsMicMuted(true);
++          try {
++            localStorage.setItem('nexo_mic_muted', 'true');
++          } catch {}
++        } else {
++          soundEffects.reproduzirAtivarAudio();
++        }
++
++        return seguinte;
++      });
++    }
++  }, [ativoChamada]);
++  const atualizarChamadaAudioEstado = useCallback(({ isMuted, isDeafened: deafened }) => {
++    if (isMuted !== undefined) {
++      const val = Boolean(isMuted);
++
++      definirIsMicMuted(val);
++      try {
++        localStorage.setItem('nexo_mic_muted', String(val));
++      } catch {}
++    }
++
++    if (deafened !== undefined) {
++      const val = Boolean(deafened);
++
++      definirIsDeafened(val);
++      try {
++        localStorage.setItem('nexo_deafened', String(val));
++      } catch {}
++    }
++  }, []);
++
++  useEffect(() => {
++    const tratarArmazenamento = (evento) => {
++      if (evento.key === 'nexo_active_call') {
++        try {
++          definirAtivoChamada(evento.newValue ? lerJsonCompativel(evento.newValue) : null);
++        } catch {}
++      }
++    };
++
++    window.addEventListener('storage', tratarArmazenamento);
++
++    return () => window.removeEventListener('storage', tratarArmazenamento);
++  }, []);
++
++  return (
++    <ContextoChamadaAtiva.Provider
++      value={{
++        activeCall: ativoChamada,
++        iniciarChamada,
++        terminarChamada,
++        leaveCall: sairChamada,
++        setActiveCall: definirAtivoChamada,
++        isMicMuted,
++        setIsMicMuted: definirIsMicMuted,
++        isDeafened,
++        setIsDeafened: definirIsDeafened,
++        toggleMic: alternarMic,
++        toggleDeafen: alternarSilenciarAudio,
++        updateCallAudioState: atualizarChamadaAudioEstado,
++      }}
++    >
++      {conteudoFilho}
++    </ContextoChamadaAtiva.Provider>
++  );
++};
++
++export const useChamadaAtiva = () => {
++  const contexto = useContext(ContextoChamadaAtiva);
++
++  return (
++    contexto || {
++      activeCall: null,
++      iniciarChamada: () => {},
++      terminarChamada: () => {},
++      leaveCall: () => {},
++      setActiveCall: () => {},
++      isMicMuted: false,
++      setIsMicMuted: () => {},
++      isDeafened: false,
++      setIsDeafened: () => {},
++      toggleMic: () => {},
++      toggleDeafen: () => {},
++      updateCallAudioState: () => {},
++    }
++  );
++};
++
++export default ContextoChamadaAtiva;
+diff --git a/frontend/src/contexts/AuthContext.jsx b/frontend/src/contexts/AuthContext.jsx
+new file mode 100644
+index 0000000000000000000000000000000000000000..8fad729b0bda36f972dd1596d4d1ceec2447c681
+--- /dev/null
++++ b/frontend/src/contexts/AuthContext.jsx
+@@ -0,0 +1,141 @@
++import { useContext, useState, useEffect, useRef } from 'react';
++import {
++  api,
++  definirAutenticacaoToken,
++  removerAutenticacaoToken,
++  obterAutenticacaoToken,
++} from '../services/api';
++import { ContextoAutenticacao } from './contexts';
++
++export const FornecedorAutenticacao = ({ children: conteudoFilho }) => {
++  const [utilizador, definirUtilizador] = useState(null);
++  const [token, definirToken] = useState(obterAutenticacaoToken());
++  const [isCarregamento, definirIsCarregamento] = useState(true);
++  const [sessaoErro, definirSessaoErro] = useState('');
++  const sessaoRequest = useRef(0);
++  const carregarAtualUtilizador = async () => {
++    const requestId = ++sessaoRequest.current;
++
++    definirIsCarregamento(true);
++    definirSessaoErro('');
++    try {
++      const guardadoToken = obterAutenticacaoToken();
++      if (guardadoToken) {
++        const utilizadorDados = await api.get('/autenticacao/eu').then(({ data: dados }) => dados);
++        if (requestId === sessaoRequest.current)
++          definirUtilizador(utilizadorDados.user || utilizadorDados);
++      } else {
++        definirUtilizador(null);
++      }
++    } catch (erro) {
++      if (requestId !== sessaoRequest.current) return;
++      if (erro.status === 401) {
++        removerAutenticacaoToken();
++        definirToken(null);
++        definirUtilizador(null);
++      } else {
++        definirSessaoErro(
++          'Não foi possível verificar a sua sessão. Verifique a ligação e tente novamente.',
++        );
++      }
++    } finally {
++      if (requestId === sessaoRequest.current) definirIsCarregamento(false);
++    }
++  };
++
++  useEffect(() => {
++    carregarAtualUtilizador();
++  }, []);
++
++  const iniciarSessao = async (credenciais, remember = false) => {
++    const resposta = await api
++      .post('/autenticacao/entrar', credenciais)
++      .then(({ data: dados }) => dados);
++
++    sessaoRequest.current++;
++    definirSessaoErro('');
++    definirIsCarregamento(false);
++    definirAutenticacaoToken(resposta.token, remember);
++    definirToken(resposta.token);
++    definirUtilizador(resposta.user);
++
++    return resposta.user;
++  };
++
++  const registar = async (utilizadorDados) => {
++    const resposta = await api
++      .post('/autenticacao/registar', utilizadorDados)
++      .then(({ data: dados }) => dados);
++
++    sessaoRequest.current++;
++    definirSessaoErro('');
++    definirIsCarregamento(false);
++    definirAutenticacaoToken(resposta.token);
++    definirToken(resposta.token);
++    definirUtilizador(resposta.user);
++
++    return resposta.user;
++  };
++
++  const demonstracaoIniciarSessao = async (cargo) => {
++    definirIsCarregamento(true);
++    try {
++      const resposta = await api
++        .get(`/autenticacao/demo/${cargo}`)
++        .then(({ data: dados }) => dados);
++
++      definirAutenticacaoToken(resposta.token);
++      definirToken(resposta.token);
++      definirUtilizador(resposta.user);
++    } finally {
++      definirIsCarregamento(false);
++    }
++  };
++
++  const terminarSessao = () => {
++    sessaoRequest.current++;
++    definirSessaoErro('');
++    definirIsCarregamento(false);
++    removerAutenticacaoToken();
++    definirToken(null);
++    definirUtilizador(null);
++  };
++
++  const atualizarUtilizador = async () => {
++    if (token) {
++      try {
++        const utilizadorDados = await api.get('/autenticacao/eu').then(({ data: dados }) => dados);
++
++        definirUtilizador(utilizadorDados?.user || utilizadorDados);
++      } catch (erro) {
++        console.error('Erro ao atualizar os dados do utilizador:', erro);
++      }
++    }
++  };
++
++  return (
++    <ContextoAutenticacao.Provider
++      value={{
++        user: utilizador,
++        token,
++        isLoading: isCarregamento,
++        sessionError: sessaoErro,
++        retrySession: carregarAtualUtilizador,
++        iniciarSessao: iniciarSessao,
++        registar: registar,
++        demonstracaoIniciarSessao,
++        terminarSessao: terminarSessao,
++        atualizarUtilizador,
++      }}
++    >
++      {conteudoFilho}
++    </ContextoAutenticacao.Provider>
++  );
++};
++
++export const useAutenticacao = () => {
++  const contexto = useContext(ContextoAutenticacao);
++  if (!contexto) throw new Error('useAutenticacao must be used within an FornecedorAutenticacao');
++
++  return contexto;
++};
+diff --git a/frontend/src/contexts/SocketContext.jsx b/frontend/src/contexts/SocketContext.jsx
+new file mode 100644
+index 0000000000000000000000000000000000000000..8cf50ac69de0060ea54953c74ae9b58afdae4d35
+--- /dev/null
++++ b/frontend/src/contexts/SocketContext.jsx
+@@ -0,0 +1,133 @@
++import { useContext, useEffect, useMemo, useRef, useState } from 'react';
++import { io } from 'socket.io-client';
++import { useAutenticacao } from './AuthContext';
++import { ContextoSocket } from './contexts';
++
++export const FornecedorSocket = ({ children: conteudoFilho }) => {
++  const { user: utilizador, token } = useAutenticacao();
++  const [socket, definirSocket] = useState(null);
++  const [onlineUtilizadoresListar, definirOnlineUtilizadoresListar] = useState([]);
++  const [isConnected, definirIsConnected] = useState(false);
++  const servidorUrlRef = useRef('');
++  const onlineUtilizadores = useMemo(() => {
++    const arr = Array.isArray(onlineUtilizadoresListar) ? [...onlineUtilizadoresListar] : [];
++    const idDefinir = new Set(
++      arr.map((u) => (typeof u === 'string' ? u : u?.idUtilizador || u?.id)).filter(Boolean),
++    );
++
++    arr.has = (id) => idDefinir.has(id);
++
++    return arr;
++  }, [onlineUtilizadoresListar]);
++
++  useEffect(() => {
++    if (!utilizador?.id || !token) {
++      definirSocket(null);
++      definirIsConnected(false);
++
++      return undefined;
++    }
++
++    const ambienteSocketUrl = import.meta.env?.VITE_SOCKET_URL || import.meta.env?.VITE_API_URL;
++    let socketServidorUrl = ambienteSocketUrl
++      ? ambienteSocketUrl.replace(/\/api\/?$/, '').replace(/\/$/, '')
++      : window.location.origin;
++
++    servidorUrlRef.current = socketServidorUrl;
++
++    const novoSocket = io(socketServidorUrl, {
++      transports: ['websocket', 'polling'],
++      auth: {
++        token,
++      },
++      reconnectionAttempts: Infinity,
++      reconnectionDelay: 1000,
++      reconnectionDelayMax: 10000,
++      timeout: 60000,
++    });
++
++    novoSocket.on('connect', () => {
++      definirIsConnected(true);
++      if (utilizador) {
++        novoSocket.emit('user-connected', {
++          idUtilizador: utilizador.id,
++          username: utilizador.username || utilizador.name || 'Utilizador',
++        });
++      }
++    });
++    novoSocket.on('disconnect', () => {
++      definirIsConnected(false);
++    });
++    novoSocket.on('presence-update', (utilizadores) => {
++      definirOnlineUtilizadoresListar(utilizadores);
++    });
++    definirSocket(novoSocket);
++
++    return () => {
++      novoSocket.disconnect();
++    };
++  }, [utilizador?.id, token]);
++  useEffect(() => {
++    const url = servidorUrlRef.current;
++    if (!url || url.includes('localhost') || url.includes('127.0.0.1')) return;
++    const ping = () => {
++      fetch(`${url}/api/estado`, {
++        method: 'GET',
++        cache: 'no-store',
++      }).catch(() => {});
++    };
++
++    ping();
++
++    const interval = setInterval(ping, 10 * 60 * 1000);
++
++    return () => clearInterval(interval);
++  }, []);
++
++  const aderirCanal = (canalId) => {
++    socket?.emit('join-channel', canalId);
++  };
++
++  const sairCanal = (canalId) => {
++    socket?.emit('leave-channel', canalId);
++  };
++
++  const enviarEscrever = (canalId) => {
++    if (utilizador && socket) {
++      socket.emit('typing', {
++        idCanal: canalId,
++      });
++    }
++  };
++
++  const enviarPararEscrever = (canalId) => {
++    if (utilizador && socket) {
++      socket.emit('stop-typing', {
++        idCanal: canalId,
++      });
++    }
++  };
++
++  return (
++    <ContextoSocket.Provider
++      value={{
++        socket,
++        onlineUsers: onlineUtilizadores,
++        isConnected,
++        aderirCanal,
++        sairCanal,
++        enviarEscrever,
++        enviarPararEscrever,
++      }}
++    >
++      {conteudoFilho}
++    </ContextoSocket.Provider>
++  );
++};
++
++export const useSocket = () => {
++  const contexto = useContext(ContextoSocket);
++  if (!contexto) throw new Error('useSocket must be used within FornecedorSocket');
++
++  return contexto;
++};
+diff --git a/frontend/src/contexts/contexts.js b/frontend/src/contexts/contexts.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..ca06a6bae90c239cda23f4471062373bf07a3e78
+--- /dev/null
++++ b/frontend/src/contexts/contexts.js
+@@ -0,0 +1,9 @@
++import { createContext } from 'react';
++
++export const ContextoAutenticacao = createContext(undefined);
++
++export const ContextoSocket = createContext(undefined);
++
++export const ContextoChamadaAtiva = createContext(null);
++
++export const ContextoAvisos = createContext(undefined);
+diff --git a/frontend/src/main.jsx b/frontend/src/main.jsx
+new file mode 100644
+index 0000000000000000000000000000000000000000..ba2e6995606c605aab14c03cea6922abb9a34696
+--- /dev/null
++++ b/frontend/src/main.jsx
+@@ -0,0 +1,17 @@
++import './index.css';
++import './styles/responsive.css';
++import './styles/identity.css';
++import './styles/editor-management.css';
++import React from 'react';
++import ReactDOM from 'react-dom/client';
++import Aplicacao from './App';
++import { ProtecaoErrosAplicacao, EstadoLigacao } from './components/AppState';
++
++ReactDOM.createRoot(document.getElementById('root')).render(
++  <React.StrictMode>
++    <ProtecaoErrosAplicacao>
++      <EstadoLigacao />
++      <Aplicacao />
++    </ProtecaoErrosAplicacao>
++  </React.StrictMode>,
++);
+diff --git a/frontend/src/pages/AdminDashboardPage/AdminDashboardPage.css b/frontend/src/pages/AdminDashboardPage/AdminDashboardPage.css
+new file mode 100644
+index 0000000000000000000000000000000000000000..f84c8b262c290050165513aa4b7008383f52d465
+--- /dev/null
++++ b/frontend/src/pages/AdminDashboardPage/AdminDashboardPage.css
+@@ -0,0 +1,1356 @@
++@layer pages {
++  .admin-dashboard-panel {
++    margin-left: auto;
++    margin-right: auto;
++    display: flex;
++    max-width: 80rem;
++    animation: fadeIn 0.15s ease-out forwards;
++    flex-direction: column;
++    gap: 1.5rem;
++    padding-left: 1rem;
++    padding-right: 1rem;
++    padding-bottom: 4rem;
++  }
++
++  @media (min-width: 640px) {
++    .admin-dashboard-panel {
++      padding-left: 1.5rem;
++      padding-right: 1.5rem;
++    }
++  }
++
++  .admin-dashboard-panel-2 {
++    display: flex;
++    flex-direction: column;
++    justify-content: space-between;
++    gap: 1rem;
++    border-bottom-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    padding-bottom: 1.5rem;
++  }
++
++  @media (min-width: 640px) {
++    .admin-dashboard-panel-2 {
++      flex-direction: row;
++      align-items: center;
++    }
++  }
++
++  .admin-dashboard-title {
++    font-size: 1.5rem;
++    line-height: 2rem;
++    font-weight: 600;
++    letter-spacing: -0.025em;
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++  }
++
++  .admin-dashboard-description {
++    margin-top: 0.25rem;
++    font-size: 0.875rem;
++    line-height: 1.25rem;
++    --nexo-text-opacity: 1;
++    color: rgb(115 115 115 / var(--nexo-text-opacity, 1));
++  }
++
++  .admin-dashboard-panel-3 {
++    display: flex;
++    align-items: center;
++    gap: 0.5rem;
++  }
++
++  .admin-dashboard-refresh-cw {
++    height: 0.875rem;
++    width: 0.875rem;
++  }
++
++  .admin-dashboard-refresh-cw-2 {
++    animation: spin 1s linear infinite;
++  }
++
++  .admin-dashboard-button {
++    cursor: pointer;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 500;
++  }
++
++  .admin-dashboard-panel-4 {
++    display: flex;
++    align-items: center;
++    gap: 0.5rem;
++    overflow-x: auto;
++    border-bottom-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    padding-bottom: 1px;
++  }
++
++  .admin-dashboard-button-2 {
++    display: flex;
++    cursor: pointer;
++    align-items: center;
++    gap: 0.5rem;
++    white-space: nowrap;
++    border-bottom-width: 2px;
++    padding-left: 1rem;
++    padding-right: 1rem;
++    padding-top: 0.625rem;
++    padding-bottom: 0.625rem;
++    font-size: 0.875rem;
++    line-height: 1.25rem;
++    font-weight: 500;
++    transition-property: color, background-color, border-color, text-decoration-color, fill, stroke;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 150ms;
++  }
++
++  .admin-dashboard-button-3 {
++    --nexo-border-opacity: 1;
++    border-color: rgb(37 99 235 / var(--nexo-border-opacity, 1));
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(37 99 235 / var(--nexo-text-opacity, 1));
++  }
++
++  .admin-dashboard-button-4 {
++    border-color: transparent;
++    --nexo-text-opacity: 1;
++    color: rgb(82 82 82 / var(--nexo-text-opacity, 1));
++  }
++
++  .admin-dashboard-button-4:hover {
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++  }
++
++  .admin-dashboard-label {
++    border-radius: 9999px;
++    padding-left: 0.5rem;
++    padding-right: 0.5rem;
++    padding-top: 0.125rem;
++    padding-bottom: 0.125rem;
++    font-size: 11px;
++    font-weight: 600;
++  }
++
++  .admin-dashboard-label-2 {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(254 243 199 / var(--nexo-bg-opacity, 1));
++    --nexo-text-opacity: 1;
++    color: rgb(146 64 14 / var(--nexo-text-opacity, 1));
++  }
++
++  .admin-dashboard-label-3 {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(243 243 243 / var(--nexo-bg-opacity, 1));
++    --nexo-text-opacity: 1;
++    color: rgb(64 64 64 / var(--nexo-text-opacity, 1));
++  }
++
++  .admin-dashboard-panel-5 > :not([hidden]) ~ :not([hidden]) {
++    --nexo-space-y-reverse: 0;
++    margin-top: calc(1.5rem * calc(1 - var(--nexo-space-y-reverse)));
++    margin-bottom: calc(1.5rem * var(--nexo-space-y-reverse));
++  }
++
++  .admin-dashboard-panel-6 {
++    display: grid;
++    grid-template-columns: repeat(2, minmax(0, 1fr));
++    gap: 1rem;
++  }
++
++  @media (min-width: 768px) {
++    .admin-dashboard-panel-6 {
++      grid-template-columns: repeat(4, minmax(0, 1fr));
++    }
++  }
++
++  .admin-dashboard-panel-7 {
++    cursor: pointer;
++    border-radius: 0.75rem;
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(255 255 255 / var(--nexo-bg-opacity, 1));
++    padding: 1.25rem;
++    transition-property: color, background-color, border-color, text-decoration-color, fill, stroke;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 150ms;
++  }
++
++  .admin-dashboard-panel-7:hover {
++    --nexo-border-opacity: 1;
++    border-color: rgb(212 212 212 / var(--nexo-border-opacity, 1));
++  }
++
++  .admin-dashboard-panel-8 {
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 500;
++    --nexo-text-opacity: 1;
++    color: rgb(115 115 115 / var(--nexo-text-opacity, 1));
++  }
++
++  .admin-dashboard-panel-9 {
++    margin-top: 0.375rem;
++    font-size: 1.5rem;
++    line-height: 2rem;
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++  }
++
++  .admin-dashboard-panel-10 {
++    margin-top: 0.25rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    --nexo-text-opacity: 1;
++    color: rgb(115 115 115 / var(--nexo-text-opacity, 1));
++  }
++
++  .admin-dashboard-label-4 {
++    font-weight: 500;
++    --nexo-text-opacity: 1;
++    color: rgb(217 119 6 / var(--nexo-text-opacity, 1));
++  }
++
++  .admin-dashboard-panel-11 {
++    border-radius: 0.75rem;
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(255 255 255 / var(--nexo-bg-opacity, 1));
++    padding: 1.25rem;
++  }
++
++  .admin-dashboard-panel-12 > :not([hidden]) ~ :not([hidden]) {
++    --nexo-space-y-reverse: 0;
++    margin-top: calc(0.75rem * calc(1 - var(--nexo-space-y-reverse)));
++    margin-bottom: calc(0.75rem * var(--nexo-space-y-reverse));
++  }
++
++  .admin-dashboard-panel-12 {
++    border-radius: 0.75rem;
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(253 230 138 / var(--nexo-border-opacity, 1));
++    background-color: rgb(255 251 235 / 0.5);
++    padding: 1.25rem;
++  }
++
++  .admin-dashboard-subheading {
++    display: flex;
++    align-items: center;
++    gap: 0.5rem;
++    font-size: 0.875rem;
++    line-height: 1.25rem;
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(120 53 15 / var(--nexo-text-opacity, 1));
++  }
++
++  .admin-dashboard-alert-circle {
++    height: 1rem;
++    width: 1rem;
++    --nexo-text-opacity: 1;
++    color: rgb(217 119 6 / var(--nexo-text-opacity, 1));
++  }
++
++  .admin-dashboard-panel-13 {
++    display: grid;
++    grid-template-columns: repeat(1, minmax(0, 1fr));
++    gap: 0.75rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++  }
++
++  @media (min-width: 640px) {
++    .admin-dashboard-panel-13 {
++      grid-template-columns: repeat(2, minmax(0, 1fr));
++    }
++  }
++
++  .admin-dashboard-panel-14 {
++    display: flex;
++    align-items: center;
++    justify-content: space-between;
++    border-radius: 0.5rem;
++    border-width: 1px;
++    border-color: rgb(253 230 138 / 0.6);
++    --nexo-bg-opacity: 1;
++    background-color: rgb(255 255 255 / var(--nexo-bg-opacity, 1));
++    padding: 0.75rem;
++  }
++
++  .admin-dashboard-panel-15 {
++    font-weight: 500;
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++  }
++
++  .admin-dashboard-panel-16 {
++    font-size: 11px;
++    --nexo-text-opacity: 1;
++    color: rgb(115 115 115 / var(--nexo-text-opacity, 1));
++  }
++
++  .admin-dashboard-button-5 {
++    cursor: pointer;
++    font-size: 0.75rem;
++    line-height: 1rem;
++  }
++
++  .admin-dashboard-panel-17 {
++    display: grid;
++    grid-template-columns: repeat(1, minmax(0, 1fr));
++    gap: 1.5rem;
++  }
++
++  @media (min-width: 1024px) {
++    .admin-dashboard-panel-17 {
++      grid-template-columns: repeat(2, minmax(0, 1fr));
++    }
++  }
++
++  .admin-dashboard-panel-18 {
++    overflow: hidden;
++    border-radius: 0.75rem;
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(255 255 255 / var(--nexo-bg-opacity, 1));
++  }
++
++  .admin-dashboard-panel-19 {
++    display: flex;
++    align-items: center;
++    justify-content: space-between;
++    border-bottom-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    padding: 1rem;
++  }
++
++  .admin-dashboard-subheading-2 {
++    font-size: 0.875rem;
++    line-height: 1.25rem;
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++  }
++
++  .admin-dashboard-button-6 {
++    cursor: pointer;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 500;
++    --nexo-text-opacity: 1;
++    color: rgb(37 99 235 / var(--nexo-text-opacity, 1));
++  }
++
++  .admin-dashboard-button-6:hover {
++    text-decoration-line: underline;
++  }
++
++  .admin-dashboard-panel-20 > :not([hidden]) ~ :not([hidden]) {
++    --nexo-divide-y-reverse: 0;
++    border-top-width: calc(1px * calc(1 - var(--nexo-divide-y-reverse)));
++    border-bottom-width: calc(1px * var(--nexo-divide-y-reverse));
++    --nexo-divide-opacity: 1;
++    border-color: rgb(243 243 243 / var(--nexo-divide-opacity, 1));
++  }
++
++  .admin-dashboard-panel-21 {
++    display: flex;
++    align-items: center;
++    justify-content: space-between;
++    padding: 0.875rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++  }
++
++  .admin-dashboard-panel-22 {
++    display: flex;
++    min-width: 0px;
++    align-items: center;
++    gap: 0.75rem;
++  }
++
++  .admin-dashboard-panel-23 {
++    min-width: 0px;
++  }
++
++  .admin-dashboard-panel-24 {
++    overflow: hidden;
++    text-overflow: ellipsis;
++    white-space: nowrap;
++    font-weight: 500;
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++  }
++
++  .admin-dashboard-panel-25 {
++    overflow: hidden;
++    text-overflow: ellipsis;
++    white-space: nowrap;
++    font-family: var(--font-sans);
++    font-size: 11px;
++    --nexo-text-opacity: 1;
++    color: rgb(115 115 115 / var(--nexo-text-opacity, 1));
++  }
++
++  .admin-dashboard-badge {
++    flex-shrink: 0;
++    font-size: 10px;
++  }
++
++  .admin-dashboard-panel-26 {
++    height: 2rem;
++    width: 2rem;
++    flex-shrink: 0;
++    overflow: hidden;
++    border-radius: 0.5rem;
++    --nexo-bg-opacity: 1;
++    background-color: rgb(243 243 243 / var(--nexo-bg-opacity, 1));
++  }
++
++  .admin-dashboard-image {
++    height: 100%;
++    width: 100%;
++    object-fit: cover;
++  }
++
++  .admin-dashboard-panel-27 > :not([hidden]) ~ :not([hidden]) {
++    --nexo-space-y-reverse: 0;
++    margin-top: calc(1rem * calc(1 - var(--nexo-space-y-reverse)));
++    margin-bottom: calc(1rem * var(--nexo-space-y-reverse));
++  }
++
++  .admin-dashboard-panel-28 {
++    display: flex;
++    flex-direction: column;
++    justify-content: space-between;
++    gap: 0.75rem;
++    border-radius: 0.75rem;
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(255 255 255 / var(--nexo-bg-opacity, 1));
++    padding: 0.75rem;
++  }
++
++  @media (min-width: 640px) {
++    .admin-dashboard-panel-28 {
++      flex-direction: row;
++      align-items: center;
++    }
++  }
++
++  .admin-dashboard-panel-29 {
++    display: flex;
++    flex-wrap: wrap;
++    align-items: center;
++    gap: 0.375rem;
++  }
++
++  .admin-dashboard-button-7 {
++    cursor: pointer;
++    border-radius: 0.5rem;
++    padding-left: 0.75rem;
++    padding-right: 0.75rem;
++    padding-top: 0.375rem;
++    padding-bottom: 0.375rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 500;
++    transition-property: color, background-color, border-color, text-decoration-color, fill, stroke;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 150ms;
++  }
++
++  .admin-dashboard-button-8 {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(28 28 28 / var(--nexo-bg-opacity, 1));
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(255 255 255 / var(--nexo-text-opacity, 1));
++  }
++
++  .admin-dashboard-button-9 {
++    --nexo-text-opacity: 1;
++    color: rgb(82 82 82 / var(--nexo-text-opacity, 1));
++  }
++
++  .admin-dashboard-button-9:hover {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(243 243 243 / var(--nexo-bg-opacity, 1));
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++  }
++
++  .admin-dashboard-panel-30 {
++    position: relative;
++    width: 100%;
++  }
++
++  @media (min-width: 640px) {
++    .admin-dashboard-panel-30 {
++      width: 16rem;
++    }
++  }
++
++  .admin-dashboard-search {
++    position: absolute;
++    left: 0.75rem;
++    top: 50%;
++    height: 0.875rem;
++    width: 0.875rem;
++    --nexo-translate-y: -50%;
++    transform: translate(var(--nexo-translate-x), var(--nexo-translate-y))
++      rotate(var(--nexo-rotate)) skewX(var(--nexo-skew-x)) skewY(var(--nexo-skew-y))
++      scaleX(var(--nexo-scale-x)) scaleY(var(--nexo-scale-y));
++    --nexo-text-opacity: 1;
++    color: rgb(150 150 150 / var(--nexo-text-opacity, 1));
++  }
++
++  .admin-dashboard-field {
++    width: 100%;
++    border-radius: 0.5rem;
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(250 250 250 / var(--nexo-bg-opacity, 1));
++    padding-top: 0.375rem;
++    padding-bottom: 0.375rem;
++    padding-right: 0.75rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++  }
++
++  .admin-dashboard-field:focus {
++    --nexo-border-opacity: 1;
++    border-color: rgb(59 130 246 / var(--nexo-border-opacity, 1));
++    outline: 2px solid transparent;
++    outline-offset: 2px;
++  }
++
++  .admin-dashboard-panel-31 {
++    border-radius: 0.75rem;
++    border-width: 1px;
++    border-style: dashed;
++    --nexo-border-opacity: 1;
++    border-color: rgb(212 212 212 / var(--nexo-border-opacity, 1));
++    padding: 3rem;
++    text-align: center;
++    font-size: 0.875rem;
++    line-height: 1.25rem;
++    --nexo-text-opacity: 1;
++    color: rgb(115 115 115 / var(--nexo-text-opacity, 1));
++  }
++
++  .admin-dashboard-panel-32 > :not([hidden]) ~ :not([hidden]) {
++    --nexo-space-y-reverse: 0;
++    margin-top: calc(0.75rem * calc(1 - var(--nexo-space-y-reverse)));
++    margin-bottom: calc(0.75rem * var(--nexo-space-y-reverse));
++  }
++
++  .admin-dashboard-panel-33 > :not([hidden]) ~ :not([hidden]) {
++    --nexo-space-y-reverse: 0;
++    margin-top: calc(1rem * calc(1 - var(--nexo-space-y-reverse)));
++    margin-bottom: calc(1rem * var(--nexo-space-y-reverse));
++  }
++
++  .admin-dashboard-panel-33 {
++    border-radius: 0.75rem;
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(255 255 255 / var(--nexo-bg-opacity, 1));
++    padding: 1.25rem;
++  }
++
++  .admin-dashboard-panel-34 {
++    display: flex;
++    flex-direction: column;
++    justify-content: space-between;
++    gap: 1rem;
++  }
++
++  @media (min-width: 640px) {
++    .admin-dashboard-panel-34 {
++      flex-direction: row;
++      align-items: flex-start;
++    }
++  }
++
++  .admin-dashboard-panel-35 {
++    display: flex;
++    align-items: flex-start;
++    gap: 0.875rem;
++  }
++
++  .admin-dashboard-subheading-3 {
++    font-size: 0.875rem;
++    line-height: 1.25rem;
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++  }
++
++  .admin-dashboard-badge-2 {
++    font-size: 10px;
++  }
++
++  .admin-dashboard-panel-36 {
++    margin-top: 0.125rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    --nexo-text-opacity: 1;
++    color: rgb(115 115 115 / var(--nexo-text-opacity, 1));
++  }
++
++  .admin-dashboard-panel-37 {
++    display: flex;
++    flex-shrink: 0;
++    align-items: center;
++    gap: 0.5rem;
++  }
++
++  .admin-dashboard-button-10 {
++    cursor: pointer;
++    --nexo-border-opacity: 1;
++    border-color: rgb(254 202 202 / var(--nexo-border-opacity, 1));
++    font-size: 0.75rem;
++    line-height: 1rem;
++    --nexo-text-opacity: 1;
++    color: rgb(220 38 38 / var(--nexo-text-opacity, 1));
++  }
++
++  .admin-dashboard-button-10:hover {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(254 242 242 / var(--nexo-bg-opacity, 1));
++  }
++
++  .admin-dashboard-button-11 {
++    cursor: pointer;
++    --nexo-bg-opacity: 1;
++    background-color: rgb(5 150 105 / var(--nexo-bg-opacity, 1));
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(255 255 255 / var(--nexo-text-opacity, 1));
++  }
++
++  .admin-dashboard-button-11:hover {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(4 120 87 / var(--nexo-bg-opacity, 1));
++  }
++
++  .admin-dashboard-panel-38 {
++    display: grid;
++    grid-template-columns: repeat(1, minmax(0, 1fr));
++    gap: 0.75rem;
++    border-radius: 0.5rem;
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(243 243 243 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(250 250 250 / var(--nexo-bg-opacity, 1));
++    padding: 0.875rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++  }
++
++  @media (min-width: 640px) {
++    .admin-dashboard-panel-38 {
++      grid-template-columns: repeat(2, minmax(0, 1fr));
++    }
++  }
++
++  .admin-dashboard-label-5 {
++    font-weight: 450;
++    --nexo-text-opacity: 1;
++    color: rgb(115 115 115 / var(--nexo-text-opacity, 1));
++  }
++
++  .admin-dashboard-strong {
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++  }
++
++  @media (min-width: 640px) {
++    .admin-dashboard-panel-39 {
++      grid-column: span 2 / span 2;
++    }
++  }
++
++  .admin-dashboard-label-6 {
++    --nexo-text-opacity: 1;
++    color: rgb(64 64 64 / var(--nexo-text-opacity, 1));
++  }
++
++  .admin-dashboard-label-7 {
++    font-family: var(--font-sans);
++    font-size: 11px;
++    --nexo-text-opacity: 1;
++    color: rgb(64 64 64 / var(--nexo-text-opacity, 1));
++  }
++
++  .admin-dashboard-panel-40 {
++    display: flex;
++    align-items: center;
++    gap: 1rem;
++    padding-top: 0.25rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++  }
++
++  @media (min-width: 640px) {
++    .admin-dashboard-panel-40 {
++      grid-column: span 2 / span 2;
++    }
++  }
++
++  .admin-dashboard-link {
++    display: inline-flex;
++    align-items: center;
++    gap: 0.25rem;
++    font-weight: 500;
++    --nexo-text-opacity: 1;
++    color: rgb(37 99 235 / var(--nexo-text-opacity, 1));
++  }
++
++  .admin-dashboard-link:hover {
++    text-decoration-line: underline;
++  }
++
++  .admin-dashboard-external-link {
++    height: 0.75rem;
++    width: 0.75rem;
++  }
++
++  .admin-dashboard-panel-41 {
++    display: flex;
++    flex-direction: column;
++    justify-content: space-between;
++    gap: 1rem;
++    border-radius: 0.75rem;
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(255 255 255 / var(--nexo-bg-opacity, 1));
++    padding: 1rem;
++  }
++
++  @media (min-width: 640px) {
++    .admin-dashboard-panel-41 {
++      flex-direction: row;
++      align-items: center;
++      padding: 1.25rem;
++    }
++  }
++
++  .admin-dashboard-panel-42 {
++    display: flex;
++    min-width: 0px;
++    align-items: flex-start;
++    gap: 1rem;
++  }
++
++  .admin-dashboard-panel-43 {
++    height: 3.5rem;
++    width: 5rem;
++    flex-shrink: 0;
++    overflow: hidden;
++    border-radius: 0.5rem;
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(243 243 243 / var(--nexo-bg-opacity, 1));
++  }
++
++  .admin-dashboard-subheading-4 {
++    overflow: hidden;
++    text-overflow: ellipsis;
++    white-space: nowrap;
++    font-size: 0.875rem;
++    line-height: 1.25rem;
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++  }
++
++  .admin-dashboard-panel-44 {
++    margin-top: 0.25rem;
++    overflow: hidden;
++    display: -webkit-box;
++    -webkit-box-orient: vertical;
++    -webkit-line-clamp: 1;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    --nexo-text-opacity: 1;
++    color: rgb(115 115 115 / var(--nexo-text-opacity, 1));
++  }
++
++  .admin-dashboard-panel-45 {
++    margin-top: 0.25rem;
++    font-family: var(--font-sans);
++    font-size: 0.75rem;
++    line-height: 1rem;
++    --nexo-text-opacity: 1;
++    color: rgb(115 115 115 / var(--nexo-text-opacity, 1));
++  }
++
++  .admin-dashboard-panel-46 {
++    display: flex;
++    flex-shrink: 0;
++    align-items: center;
++    gap: 0.5rem;
++    align-self: flex-end;
++  }
++
++  @media (min-width: 640px) {
++    .admin-dashboard-panel-46 {
++      align-self: center;
++    }
++  }
++
++  .admin-dashboard-panel-47 {
++    display: flex;
++    flex-direction: column;
++    justify-content: space-between;
++    gap: 0.75rem;
++    border-bottom-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    padding: 1rem;
++  }
++
++  @media (min-width: 640px) {
++    .admin-dashboard-panel-47 {
++      flex-direction: row;
++      align-items: center;
++    }
++  }
++
++  .admin-dashboard-panel-48 {
++    display: flex;
++    flex-wrap: wrap;
++    align-items: center;
++    gap: 0.5rem;
++  }
++
++  .admin-dashboard-label-8 {
++    margin-right: 0.25rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 500;
++    --nexo-text-opacity: 1;
++    color: rgb(115 115 115 / var(--nexo-text-opacity, 1));
++  }
++
++  .admin-dashboard-button-12 {
++    cursor: pointer;
++    border-radius: 0.375rem;
++    padding-left: 0.625rem;
++    padding-right: 0.625rem;
++    padding-top: 0.25rem;
++    padding-bottom: 0.25rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 500;
++    transition-property: color, background-color, border-color, text-decoration-color, fill, stroke;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 150ms;
++  }
++
++  .admin-dashboard-button-13 {
++    --nexo-text-opacity: 1;
++    color: rgb(82 82 82 / var(--nexo-text-opacity, 1));
++  }
++
++  .admin-dashboard-button-13:hover {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(243 243 243 / var(--nexo-bg-opacity, 1));
++  }
++
++  .admin-dashboard-label-9 {
++    margin-left: 0.5rem;
++    margin-right: 0.25rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 500;
++    --nexo-text-opacity: 1;
++    color: rgb(115 115 115 / var(--nexo-text-opacity, 1));
++  }
++
++  .admin-dashboard-panel-49 {
++    overflow-x: auto;
++  }
++
++  .admin-dashboard-table {
++    width: 100%;
++    text-align: left;
++    font-size: 0.75rem;
++    line-height: 1rem;
++  }
++
++  .admin-dashboard-table-head {
++    border-bottom-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(250 250 250 / var(--nexo-bg-opacity, 1));
++    font-weight: 500;
++    text-transform: uppercase;
++    letter-spacing: 0.05em;
++    --nexo-text-opacity: 1;
++    color: rgb(115 115 115 / var(--nexo-text-opacity, 1));
++  }
++
++  .admin-dashboard-table-heading {
++    padding-top: 0.75rem;
++    padding-bottom: 0.75rem;
++    padding-left: 1rem;
++    padding-right: 1rem;
++  }
++
++  .admin-dashboard-table-heading-2 {
++    padding-top: 0.75rem;
++    padding-bottom: 0.75rem;
++    padding-left: 1rem;
++    padding-right: 1rem;
++    text-align: right;
++  }
++
++  .admin-dashboard-table-row:hover {
++    background-color: rgb(250 250 250 / 0.5);
++  }
++
++  .admin-dashboard-table-cell {
++    display: flex;
++    align-items: center;
++    gap: 0.75rem;
++    padding-top: 0.75rem;
++    padding-bottom: 0.75rem;
++    padding-left: 1rem;
++    padding-right: 1rem;
++  }
++
++  .admin-dashboard-panel-50 {
++    font-family: var(--font-sans);
++    font-size: 11px;
++    --nexo-text-opacity: 1;
++    color: rgb(150 150 150 / var(--nexo-text-opacity, 1));
++  }
++
++  .admin-dashboard-table-cell-2 {
++    padding-top: 0.75rem;
++    padding-bottom: 0.75rem;
++    padding-left: 1rem;
++    padding-right: 1rem;
++    font-family: var(--font-sans);
++    --nexo-text-opacity: 1;
++    color: rgb(82 82 82 / var(--nexo-text-opacity, 1));
++  }
++
++  .admin-dashboard-button-14 {
++    cursor: pointer;
++    font-weight: 500;
++    transition-property: color, background-color, border-color, text-decoration-color, fill, stroke;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 150ms;
++  }
++
++  .admin-dashboard-button-15 {
++    --nexo-text-opacity: 1;
++    color: rgb(5 150 105 / var(--nexo-text-opacity, 1));
++  }
++
++  .admin-dashboard-button-15:hover {
++    text-decoration-line: underline;
++  }
++
++  .admin-dashboard-button-16 {
++    --nexo-text-opacity: 1;
++    color: rgb(220 38 38 / var(--nexo-text-opacity, 1));
++  }
++
++  .admin-dashboard-button-16:hover {
++    text-decoration-line: underline;
++  }
++
++  .admin-dashboard-modal {
++    min-height: 0px;
++    flex: 1 1 0%;
++    overflow-y: auto;
++    padding: 1rem;
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++  }
++
++  @media (min-width: 640px) {
++    .admin-dashboard-modal {
++      padding: 1.5rem;
++    }
++  }
++
++  .admin-dashboard-panel-51 {
++    padding: 2rem;
++    text-align: center;
++    font-size: 0.875rem;
++    line-height: 1.25rem;
++    --nexo-text-opacity: 1;
++    color: rgb(115 115 115 / var(--nexo-text-opacity, 1));
++  }
++
++  .admin-dashboard-panel-52 > :not([hidden]) ~ :not([hidden]) {
++    --nexo-space-y-reverse: 0;
++    margin-top: calc(1.25rem * calc(1 - var(--nexo-space-y-reverse)));
++    margin-bottom: calc(1.25rem * var(--nexo-space-y-reverse));
++  }
++
++  .admin-dashboard-panel-53 {
++    display: flex;
++    align-items: flex-start;
++    gap: 1rem;
++  }
++
++  .admin-dashboard-image-2 {
++    height: 4rem;
++    width: 6rem;
++    flex-shrink: 0;
++    border-radius: 0.5rem;
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    object-fit: cover;
++  }
++
++  .admin-dashboard-subheading-5 {
++    font-size: 1rem;
++    line-height: 1.5rem;
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++  }
++
++  .admin-dashboard-description-2 {
++    margin-top: 0.25rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    --nexo-text-opacity: 1;
++    color: rgb(82 82 82 / var(--nexo-text-opacity, 1));
++  }
++
++  .admin-dashboard-panel-54 {
++    margin-top: 0.25rem;
++    font-family: var(--font-sans);
++    font-size: 0.75rem;
++    line-height: 1rem;
++    --nexo-text-opacity: 1;
++    color: rgb(115 115 115 / var(--nexo-text-opacity, 1));
++  }
++
++  .admin-dashboard-panel-55 > :not([hidden]) ~ :not([hidden]) {
++    --nexo-space-y-reverse: 0;
++    margin-top: calc(0.75rem * calc(1 - var(--nexo-space-y-reverse)));
++    margin-bottom: calc(0.75rem * var(--nexo-space-y-reverse));
++  }
++
++  .admin-dashboard-panel-55 {
++    border-top-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    padding-top: 0.75rem;
++  }
++
++  .admin-dashboard-caption {
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 600;
++    text-transform: uppercase;
++    letter-spacing: 0.05em;
++    --nexo-text-opacity: 1;
++    color: rgb(115 115 115 / var(--nexo-text-opacity, 1));
++  }
++
++  .admin-dashboard-panel-56 {
++    border-radius: 0.5rem;
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(250 250 250 / var(--nexo-bg-opacity, 1));
++    padding: 0.75rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++  }
++
++  .admin-dashboard-panel-57 {
++    margin-bottom: 0.5rem;
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++  }
++
++  .admin-dashboard-panel-58 > :not([hidden]) ~ :not([hidden]) {
++    --nexo-space-y-reverse: 0;
++    margin-top: calc(0.25rem * calc(1 - var(--nexo-space-y-reverse)));
++    margin-bottom: calc(0.25rem * var(--nexo-space-y-reverse));
++  }
++
++  .admin-dashboard-panel-58 {
++    padding-left: 0.5rem;
++  }
++
++  .admin-dashboard-panel-59 {
++    display: flex;
++    align-items: center;
++    justify-content: space-between;
++    padding-top: 0.125rem;
++    padding-bottom: 0.125rem;
++    --nexo-text-opacity: 1;
++    color: rgb(82 82 82 / var(--nexo-text-opacity, 1));
++  }
++
++  .admin-dashboard-label-10 {
++    font-family: var(--font-sans);
++    font-size: 11px;
++    --nexo-text-opacity: 1;
++    color: rgb(150 150 150 / var(--nexo-text-opacity, 1));
++  }
++
++  .admin-dashboard-panel-60 {
++    display: flex;
++    align-items: center;
++    justify-content: flex-end;
++    gap: 0.5rem;
++    border-top-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    padding-top: 1rem;
++  }
++
++  .admin-dashboard-button-17 {
++    --nexo-border-opacity: 1;
++    border-color: rgb(254 202 202 / var(--nexo-border-opacity, 1));
++    --nexo-text-opacity: 1;
++    color: rgb(220 38 38 / var(--nexo-text-opacity, 1));
++  }
++
++  .admin-dashboard-button-17:hover {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(254 242 242 / var(--nexo-bg-opacity, 1));
++  }
++
++  .admin-dashboard-button-18 {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(5 150 105 / var(--nexo-bg-opacity, 1));
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(255 255 255 / var(--nexo-text-opacity, 1));
++  }
++
++  .admin-dashboard-button-18:hover {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(4 120 87 / var(--nexo-bg-opacity, 1));
++  }
++
++  .admin-dashboard-panel-61 {
++    position: fixed;
++    inset: 0px;
++    z-index: 9999;
++    display: flex;
++    align-items: center;
++    justify-content: center;
++    padding: 1rem;
++  }
++
++  .admin-dashboard-panel-62 {
++    position: fixed;
++    inset: 0px;
++    background-color: rgb(0 0 0 / 0.6);
++  }
++
++  .admin-dashboard-panel-63 {
++    position: relative;
++    z-index: 10;
++    width: 100%;
++    max-width: 28rem;
++  }
++
++  .admin-dashboard-panel-63 > :not([hidden]) ~ :not([hidden]) {
++    --nexo-space-y-reverse: 0;
++    margin-top: calc(1rem * calc(1 - var(--nexo-space-y-reverse)));
++    margin-bottom: calc(1rem * var(--nexo-space-y-reverse));
++  }
++
++  .admin-dashboard-panel-63 {
++    border-radius: 0.75rem;
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(255 255 255 / var(--nexo-bg-opacity, 1));
++    padding: 1.5rem;
++    --nexo-shadow: 0 25px 50px -12px rgb(0 0 0 / 0.25);
++    --nexo-shadow-colored: 0 25px 50px -12px var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++  }
++
++  .admin-dashboard-description-3 {
++    font-size: 0.75rem;
++    line-height: 1rem;
++    --nexo-text-opacity: 1;
++    color: rgb(115 115 115 / var(--nexo-text-opacity, 1));
++  }
++
++  .admin-dashboard-textarea {
++    width: 100%;
++    border-radius: 0.5rem;
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(212 212 212 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(250 250 250 / var(--nexo-bg-opacity, 1));
++    padding: 0.625rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++  }
++
++  .admin-dashboard-textarea:focus {
++    --nexo-border-opacity: 1;
++    border-color: rgb(59 130 246 / var(--nexo-border-opacity, 1));
++    outline: 2px solid transparent;
++    outline-offset: 2px;
++  }
++
++  .admin-dashboard-panel-64 {
++    display: flex;
++    justify-content: flex-end;
++    gap: 0.5rem;
++    padding-top: 0.5rem;
++  }
++
++  .admin-dashboard-button-19 {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(220 38 38 / var(--nexo-bg-opacity, 1));
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(255 255 255 / var(--nexo-text-opacity, 1));
++  }
++
++  .admin-dashboard-button-19:hover {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(185 28 28 / var(--nexo-bg-opacity, 1));
++  }
++}
++
++@layer overrides {
++
++  div.admin-dashboard-panel-61.inset-0[class~='bg-black/80'],
++  div.admin-dashboard-panel-62.inset-0[class~='bg-black/80'] {
++    background-color: rgb(15 23 42 / 0.56);
++    backdrop-filter: blur(5px);
++    -webkit-backdrop-filter: blur(5px);
++    animation: modal-backdrop-in 180ms ease-out both;
++  }
++}
++
++@layer pages {
++  .admin-user-search {
++    padding-left: 2.125rem;
++  }
++}
++@layer pages {
++  .admin-user-actions {
++    display: flex;
++    align-items: center;
++    justify-content: flex-end;
++    flex-wrap: wrap;
++    gap: 0.5rem;
++  }
++
++  .admin-user-actions > button {
++    white-space: nowrap;
++  }
++
++  @media (max-width: 639px) {
++    .admin-dashboard-button-12,
++    .admin-user-search {
++      min-height: 44px;
++    }
++
++    .admin-users-table,
++    .admin-users-table tbody {
++      display: block;
++      width: 100%;
++    }
++
++    .admin-users-table thead {
++      position: absolute;
++      width: 1px;
++      height: 1px;
++      overflow: hidden;
++      clip-path: inset(50%);
++    }
++
++    .admin-users-table tr {
++      display: grid;
++      gap: 0.75rem;
++      padding: 1rem;
++      border-bottom: 1px solid var(--border-color);
++    }
++
++    .admin-users-table td {
++      min-width: 0;
++      padding: 0;
++      text-align: left;
++      overflow-wrap: anywhere;
++    }
++
++    .admin-users-table td[data-label] {
++      display: grid;
++      grid-template-columns: 3rem minmax(0, 1fr);
++      align-items: center;
++      gap: 0.5rem;
++    }
++
++    .admin-users-table td[data-label]::before {
++      content: attr(data-label);
++      color: var(--text-secondary);
++      font-weight: 500;
++    }
++
++    .admin-users-table td[data-label] > :not(.admin-user-actions) {
++      justify-self: start;
++      max-width: 100%;
++    }
++
++    .admin-users-table .admin-user-actions {
++      justify-content: flex-start;
++    }
++
++    .admin-users-table .admin-user-actions > button {
++      min-height: 44px;
++    }
++  }
++}
+diff --git a/frontend/src/pages/AdminDashboardPage/AdminDashboardPage.jsx b/frontend/src/pages/AdminDashboardPage/AdminDashboardPage.jsx
+new file mode 100644
+index 0000000000000000000000000000000000000000..b8e6cb4e1c24a016422692d1171902b79606a261
+--- /dev/null
++++ b/frontend/src/pages/AdminDashboardPage/AdminDashboardPage.jsx
+@@ -0,0 +1,1139 @@
++import '../../styles/editor-management.css';
++import UtilizadorCargoEditor from '../../components/UserRoleEditor/UserRoleEditor';
++import { PaginaEstado } from '../../components/StatusPage';
++import RevisaoCurso from '../../components/CourseReviewPanel/CourseReviewPanel';
++import CursoEstadoGrafico from '../../components/CourseProgressChart';
++import { seguroExternoUrl } from '../../utils/safeUrl';
++import './AdminDashboardPage.css';
++import '../../styles/management.css';
++import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
++import { Janela } from '../../components/Dialog';
++import { Link, useSearchParams } from 'react-router-dom';
++import {
++  LuSearch as Search,
++  LuEye as Eye,
++  LuExternalLink as ExternalLink,
++  LuRefreshCw as RefreshCw,
++  LuCircleAlert as AlertCircle,
++} from 'react-icons/lu';
++import { Botao } from '../../components/Button';
++import { Distintivo } from '../../components/Badge';
++import { Avatar } from '../../components/Avatar';
++import { useAvisos } from '../../components/Alerts';
++import { api } from '../../services/api';
++import { formatarCursoPreco, formatarCategoria } from '../../utils/formatting';
++
++export const AdministracaoPainelPagina = () => {
++  const [estatisticas, definirEstatisticas] = useState(null);
++  const [utilizadores, definirUtilizadores] = useState([]);
++  const [candidaturas, definirCandidaturas] = useState([]);
++  const [cursos, definirCursos] = useState([]);
++
++  const [pesquisarParametros] = useSearchParams();
++  const [ativoSeparador, definirAtivoSeparador] = useState(() =>
++    ['overview', 'courses', 'applications', 'users'].includes(pesquisarParametros.get('tab'))
++      ? pesquisarParametros.get('tab')
++      : 'overview',
++  );
++  const [carregamento, definirCarregamento] = useState(true);
++  const [carregarErro, definirCarregarErro] = useState(false);
++  const [refreshing, definirRefreshing] = useState(false);
++
++  const [aplicacaoFiltrar, definirAplicacaoFiltrar] = useState('PENDING');
++  const [aplicacaoPesquisar, definirAplicacaoPesquisar] = useState('');
++
++  const [cursoFiltrar, definirCursoFiltrar] = useState('PENDING');
++  const [cursoPesquisar, definirCursoPesquisar] = useState('');
++
++  const [utilizadorPesquisar, definirUtilizadorPesquisar] = useState('');
++  const [utilizadorCargoFiltrar, definirUtilizadorCargoFiltrar] = useState('ALL');
++  const [utilizadorEstadoFiltrar, definirUtilizadorEstadoFiltrar] = useState('ALL');
++
++  const [selecionadoCursoDetail, definirSelecionadoCursoDetail] = useState(null);
++  const [cursoDetailCarregamento, definirCursoDetailCarregamento] = useState(false);
++  const [cursoReverErro, definirCursoReverErro] = useState(false);
++  const cursoReverRequest = useRef(0);
++  const [selecionadoAplicacao, definirSelecionadoAplicacao] = useState(null);
++  const [selecionadoCurso, definirSelecionadoCurso] = useState(null);
++  const [rejeitarParecer, definirRejeitarParecer] = useState('');
++  const [mostrarRejeitarJanela, definirMostrarRejeitarJanela] = useState(false);
++  const [rejeitarType, definirRejeitarType] = useState(null);
++  const [acaoCarregamento, definirAcaoCarregamento] = useState(false);
++  const { toast: aviso } = useAvisos();
++  const carregarAdministracaoDados = useCallback(
++    async (manual = false) => {
++      definirCarregarErro(false);
++      if (manual) definirRefreshing(true);
++      try {
++        const [estatisticasDados, utilizadoresDados, appsDados, cursosDados] = await Promise.all([
++          api.get('/administracao/estatisticas').then(({ data: dados }) => dados),
++          api.get('/administracao/utilizadores').then(({ data: dados }) => dados),
++          api.get('/administracao/creator-applications').then(({ data: dados }) => dados),
++          api
++            .get('/administracao/cursos', {
++              params: {
++                status: 'all',
++              },
++            })
++            .then(({ data: dados }) => dados),
++        ]);
++
++        definirEstatisticas(estatisticasDados || null);
++        definirUtilizadores(utilizadoresDados || []);
++        definirCandidaturas(appsDados || []);
++        definirCursos(cursosDados || []);
++        if (manual) {
++          aviso({
++            title: 'Atualizado',
++            message: 'Dados sincronizados com sucesso.',
++            type: 'success',
++          });
++        }
++      } catch (erro) {
++        definirCarregarErro(true);
++        console.error(erro);
++        aviso({
++          title: 'Erro',
++          message: 'Não foi possível carregar os dados.',
++          type: 'error',
++        });
++      } finally {
++        definirCarregamento(false);
++        definirRefreshing(false);
++      }
++    },
++    [aviso],
++  );
++
++  useEffect(() => {
++    carregarAdministracaoDados();
++  }, [carregarAdministracaoDados]);
++
++  const tratarAlternarSuspender = async (utilizadorId) => {
++    try {
++      const resposta = await api
++        .put(`/administracao/utilizadores/${utilizadorId}/suspender`)
++        .then(({ data: dados }) => dados);
++
++      definirUtilizadores((anterior) =>
++        anterior.map((u) =>
++          u.id === utilizadorId
++            ? {
++                ...u,
++                estaSuspenso: resposta.estaSuspenso,
++              }
++            : u,
++        ),
++      );
++      aviso({
++        title: resposta.estaSuspenso ? 'Utilizador Suspenso' : 'Utilizador Reativado',
++        message: resposta.estaSuspenso
++          ? 'A conta foi temporariamente bloqueada.'
++          : 'A conta está agora ativa.',
++        type: resposta.estaSuspenso ? 'error' : 'success',
++      });
++    } catch (erro) {
++      aviso({
++        title: 'Erro',
++        message: erro.message || 'Falha ao alterar estado.',
++        type: 'error',
++      });
++    }
++  };
++
++  const tratarAprovarCandidatura = async (aplicacaoId) => {
++    definirAcaoCarregamento(true);
++    try {
++      await api
++        .put(`/administracao/creator-applications/${aplicacaoId}/aprovar`)
++        .then(({ data: dados }) => dados);
++      aviso({
++        title: 'Candidatura Aprovada',
++        message: 'O utilizador agora é Formador e pode publicar cursos.',
++        type: 'success',
++      });
++      carregarAdministracaoDados();
++      if (selecionadoAplicacao?.id === aplicacaoId) definirSelecionadoAplicacao(null);
++    } catch (erro) {
++      aviso({
++        title: 'Erro',
++        message: erro.message || 'Não foi possível aprovar.',
++        type: 'error',
++      });
++    } finally {
++      definirAcaoCarregamento(false);
++    }
++  };
++
++  const tratarConfirmarRejeitarCandidatura = async () => {
++    if (!selecionadoAplicacao) return;
++    definirAcaoCarregamento(true);
++    try {
++      await api
++        .put(`/administracao/creator-applications/${selecionadoAplicacao.id}/rejeitar`, {
++          feedback: rejeitarParecer,
++        })
++        .then(({ data: dados }) => dados);
++      aviso({
++        title: 'Candidatura Rejeitada',
++        message: 'Feedback registado.',
++        type: 'info',
++      });
++      definirMostrarRejeitarJanela(false);
++      definirRejeitarParecer('');
++      definirSelecionadoAplicacao(null);
++      carregarAdministracaoDados();
++    } catch (erro) {
++      aviso({
++        title: 'Erro',
++        message: erro.message || 'Falha ao rejeitar.',
++        type: 'error',
++      });
++    } finally {
++      definirAcaoCarregamento(false);
++    }
++  };
++
++  const tratarAprovarCurso = async (cursoId) => {
++    definirAcaoCarregamento(true);
++    try {
++      await api
++        .put(`/administracao/cursos/${cursoId}/aprovar`, {
++          atualizadoEmEsperado: selecionadoCursoDetail?.atualizadoEm,
++        })
++        .then(({ data: dados }) => dados);
++      aviso({
++        title: 'Curso Aprovado',
++        message: 'O curso já está visível para todos os alunos.',
++        type: 'success',
++      });
++      carregarAdministracaoDados();
++      if (selecionadoCursoDetail?.id === cursoId) definirSelecionadoCursoDetail(null);
++      if (selecionadoCurso?.id === cursoId) definirSelecionadoCurso(null);
++    } catch (erro) {
++      aviso({
++        title: 'Erro',
++        message: erro.message || 'Falha ao aprovar curso.',
++        type: 'error',
++      });
++    } finally {
++      definirAcaoCarregamento(false);
++    }
++  };
++
++  const tratarConfirmarRejeitarCurso = async () => {
++    if (!selecionadoCurso) return;
++    definirAcaoCarregamento(true);
++    try {
++      await api
++        .put(`/administracao/cursos/${selecionadoCurso.id}/rejeitar`, {
++          notes: rejeitarParecer,
++          atualizadoEmEsperado: selecionadoCurso?.atualizadoEm,
++        })
++        .then(({ data: dados }) => dados);
++      aviso({
++        title: 'Alterações Solicitadas',
++        message: 'Feedback enviado ao formador.',
++        type: 'info',
++      });
++      definirMostrarRejeitarJanela(false);
++      definirRejeitarParecer('');
++      definirSelecionadoCursoDetail(null);
++      definirSelecionadoCurso(null);
++      carregarAdministracaoDados();
++    } catch (erro) {
++      aviso({
++        title: 'Erro',
++        message: erro.message || 'Falha ao rejeitar curso.',
++        type: 'error',
++      });
++    } finally {
++      definirAcaoCarregamento(false);
++    }
++  };
++
++  const tratarAbrirCursoRever = async (curso) => {
++    const requestId = ++cursoReverRequest.current;
++
++    definirSelecionadoCursoDetail(curso);
++    definirCursoDetailCarregamento(true);
++    definirCursoReverErro(false);
++    try {
++      const detalhes = await api
++        .get(`/formador/cursos/${curso.id}`)
++        .then(({ data: dados }) => dados);
++      if (requestId !== cursoReverRequest.current) return;
++      definirSelecionadoCursoDetail({
++        ...curso,
++        ...detalhes,
++      });
++    } catch {
++      if (requestId !== cursoReverRequest.current) return;
++      definirCursoReverErro(true);
++      aviso({
++        title: 'Erro',
++        message: 'Não foi possível carregar o currículo.',
++        type: 'error',
++      });
++    } finally {
++      if (requestId === cursoReverRequest.current) definirCursoDetailCarregamento(false);
++    }
++  };
++
++  const pendenteApps = candidaturas.filter((a) => a.status === 'PENDING');
++  const pendenteCursos = cursos.filter((c) => c.estadoAprovacao === 'PENDING');
++
++  const filteredCandidaturas = useMemo(() => {
++    return candidaturas.filter((aplicacao) => {
++      const matchEstado = aplicacaoFiltrar === 'ALL' || aplicacao.status === aplicacaoFiltrar;
++      const q = aplicacaoPesquisar.trim().toLowerCase();
++      const matchPesquisar =
++        !q ||
++        (aplicacao.nomeCompleto && aplicacao.nomeCompleto.toLowerCase().includes(q)) ||
++        (aplicacao.expertise && aplicacao.expertise.toLowerCase().includes(q)) ||
++        (aplicacao.user?.username && aplicacao.user.username.toLowerCase().includes(q));
++
++      return matchEstado && matchPesquisar;
++    });
++  }, [candidaturas, aplicacaoFiltrar, aplicacaoPesquisar]);
++  const filteredCursos = useMemo(() => {
++    return cursos.filter((curso) => {
++      const matchEstado = cursoFiltrar === 'ALL' || curso.estadoAprovacao === cursoFiltrar;
++      const q = cursoPesquisar.trim().toLowerCase();
++      const matchPesquisar =
++        !q ||
++        (curso.title && curso.title.toLowerCase().includes(q)) ||
++        (curso.creator?.name && curso.creator.name.toLowerCase().includes(q));
++
++      return matchEstado && matchPesquisar;
++    });
++  }, [cursos, cursoFiltrar, cursoPesquisar]);
++  const filteredUtilizadores = useMemo(() => {
++    return utilizadores.filter((u) => {
++      const q = utilizadorPesquisar.trim().toLowerCase();
++      const matchPesquisar =
++        !q ||
++        (u.name && u.name.toLowerCase().includes(q)) ||
++        (u.email && u.email.toLowerCase().includes(q)) ||
++        (u.username && u.username.toLowerCase().includes(q));
++      const matchCargo =
++        utilizadorCargoFiltrar === 'ALL' ||
++        (utilizadorCargoFiltrar === 'CREATOR'
++          ? u.role === 'CREATOR' || u.eFormador
++          : u.role === utilizadorCargoFiltrar);
++      const matchEstado =
++        utilizadorEstadoFiltrar === 'ALL'
++          ? true
++          : utilizadorEstadoFiltrar === 'SUSPENDED'
++            ? u.estaSuspenso
++            : !u.estaSuspenso;
++
++      return matchPesquisar && matchCargo && matchEstado;
++    });
++  }, [utilizadores, utilizadorPesquisar, utilizadorCargoFiltrar, utilizadorEstadoFiltrar]);
++  if (carregamento)
++    return (
++      <PaginaEstado
++        loading
++        title="A carregar a administração…"
++        loadingVariant="dashboard"
++      />
++    );
++  if (carregarErro)
++    return (
++      <PaginaEstado
++        title="Não foi possível carregar a administração"
++        message="Os dados continuam guardados. Tente novamente."
++        onRetry={() => carregarAdministracaoDados()}
++      />
++    );
++
++  return (
++    <div className="admin-dashboard-panel area-gestao area-administracao">
++      <div className="admin-dashboard-panel-2">
++        <div>
++          <h1 className="admin-dashboard-title">Administração</h1>
++          <p className="admin-dashboard-description">
++            Utilizadores, cursos e pedidos de publicação.
++          </p>
++        </div>
++
++        <div className="admin-dashboard-panel-3">
++          <Botao
++            variant="secondary"
++            size="sm"
++            onClick={() => carregarAdministracaoDados(true)}
++            disabled={refreshing}
++            leftIcon={
++              <RefreshCw
++                className={`admin-dashboard-refresh-cw ${refreshing ? 'admin-dashboard-refresh-cw-2' : ''}`}
++              />
++            }
++            className="admin-dashboard-button"
++          >
++            {refreshing ? 'A atualizar...' : 'Atualizar'}
++          </Botao>
++        </div>
++      </div>
++
++
++      <div className="admin-dashboard-panel-4">
++        {[
++          {
++            id: 'overview',
++            label: 'Visão Geral',
++            count: null,
++          },
++          {
++            id: 'applications',
++            label: 'Candidaturas',
++            count: pendenteApps.length,
++          },
++          {
++            id: 'courses',
++            label: 'Cursos',
++            count: pendenteCursos.length,
++          },
++          {
++            id: 'users',
++            label: 'Utilizadores',
++            count: utilizadores.length,
++          },
++        ].map((separador) => (
++          <button
++            key={separador.id}
++            type="button"
++            aria-pressed={ativoSeparador === separador.id}
++            onClick={() => definirAtivoSeparador(separador.id)}
++            className={`admin-dashboard-button-2 ${ativoSeparador === separador.id ? 'admin-dashboard-button-3' : 'admin-dashboard-button-4'}`}
++          >
++            <span>{separador.label}</span>
++            {separador.count !== null && separador.count > 0 && (
++              <span
++                className={`admin-dashboard-label ${separador.id === 'applications' || separador.id === 'courses' ? 'admin-dashboard-label-2' : 'admin-dashboard-label-3'}`}
++              >
++                {separador.count}
++              </span>
++            )}
++          </button>
++        ))}
++      </div>
++      {ativoSeparador === 'overview' && (
++        <div className="admin-dashboard-panel-5">
++
++          <div
++            className="gestao-metricas gestao-metricas-admin"
++            aria-label="Resumo da plataforma"
++          >
++            <button
++              type="button"
++              onClick={() => definirAtivoSeparador('users')}
++            >
++              <span className="gestao-metrica-nome">Utilizadores</span>
++              <strong>{utilizadores.length}</strong>
++              <span className="gestao-metrica-nota">Contas registadas</span>
++            </button>
++            <button
++              type="button"
++              onClick={() => definirAtivoSeparador('courses')}
++            >
++              <span className="gestao-metrica-nome">Cursos</span>
++              <strong>{cursos.length}</strong>
++              <span className="gestao-metrica-nota">{pendenteCursos.length} por rever</span>
++            </button>
++            <button
++              type="button"
++              onClick={() => definirAtivoSeparador('applications')}
++            >
++              <span className="gestao-metrica-nome">Candidaturas</span>
++              <strong>{candidaturas.length}</strong>
++              <span className="gestao-metrica-nota">{pendenteApps.length} por rever</span>
++            </button>
++            <div>
++              <span className="gestao-metrica-nome">Inscrições</span>
++              <strong>{estatisticas?.totalEnrollments ?? 0}</strong>
++              <span className="gestao-metrica-nota">Nos cursos da plataforma</span>
++            </div>
++          </div>
++
++          <CursoEstadoGrafico courses={cursos} />
++
++
++          {(pendenteApps.length > 0 || pendenteCursos.length > 0) && (
++            <div className="admin-dashboard-panel-12">
++              <h3 className="admin-dashboard-subheading">
++                <AlertCircle className="admin-dashboard-alert-circle" />
++                <span>Por rever</span>
++              </h3>
++
++              <div className="admin-dashboard-panel-13">
++                {pendenteApps.length > 0 && (
++                  <div className="admin-dashboard-panel-14">
++                    <div>
++                      <div className="admin-dashboard-panel-15">
++                        {pendenteApps.length} Candidatura(s) a Formador
++                      </div>
++                      <div className="admin-dashboard-panel-16">
++                        Pedidos para dar formação na plataforma.
++                      </div>
++                    </div>
++                    <Botao
++                      variant="primary"
++                      size="sm"
++                      onClick={() => definirAtivoSeparador('applications')}
++                      className="admin-dashboard-button-5"
++                    >
++                      Rever
++                    </Botao>
++                  </div>
++                )}
++
++                {pendenteCursos.length > 0 && (
++                  <div className="admin-dashboard-panel-14">
++                    <div>
++                      <div className="admin-dashboard-panel-15">
++                        {pendenteCursos.length} Curso(s) Submetido(s)
++                      </div>
++                      <div className="admin-dashboard-panel-16">
++                        Cursos enviados para publicação.
++                      </div>
++                    </div>
++                    <Botao
++                      variant="primary"
++                      size="sm"
++                      onClick={() => definirAtivoSeparador('courses')}
++                      className="admin-dashboard-button-5"
++                    >
++                      Moderar
++                    </Botao>
++                  </div>
++                )}
++              </div>
++            </div>
++          )}
++
++
++          <div className="admin-dashboard-panel-17">
++
++            <div className="admin-dashboard-panel-18">
++              <div className="admin-dashboard-panel-19">
++                <h3 className="admin-dashboard-subheading-2">Registos recentes</h3>
++                <button
++                  type="button"
++                  onClick={() => definirAtivoSeparador('users')}
++                  className="admin-dashboard-button-6"
++                >
++                  Ver todos
++                </button>
++              </div>
++              <div className="admin-dashboard-panel-20">
++                {utilizadores.slice(0, 5).map((u) => (
++                  <div
++                    key={u.id}
++                    className="admin-dashboard-panel-21"
++                  >
++                    <div className="admin-dashboard-panel-22">
++                      <Avatar
++                        src={u.urlAvatar}
++                        name={u.name}
++                        username={u.username}
++                        role={u.role}
++                        size="sm"
++                      />
++                      <div className="admin-dashboard-panel-23">
++                        <div className="admin-dashboard-panel-24">{u.name}</div>
++                        <div className="admin-dashboard-panel-25">{u.email}</div>
++                      </div>
++                    </div>
++                    <Distintivo
++                      size="sm"
++                      variant={
++                        u.role === 'ADMIN'
++                          ? 'error'
++                          : u.role === 'CREATOR'
++                            ? 'primary'
++                            : 'secondary'
++                      }
++                      className="admin-dashboard-badge"
++                    >
++                      {u.role === 'ADMIN'
++                        ? u.eFormador
++                          ? 'Administrador e formador'
++                          : 'Administrador'
++                        : u.role === 'CREATOR'
++                          ? 'Formador'
++                          : 'Aluno'}
++                    </Distintivo>
++                  </div>
++                ))}
++              </div>
++            </div>
++
++
++            <div className="admin-dashboard-panel-18">
++              <div className="admin-dashboard-panel-19">
++                <h3 className="admin-dashboard-subheading-2">Cursos recentes</h3>
++                <button
++                  type="button"
++                  onClick={() => definirAtivoSeparador('courses')}
++                  className="admin-dashboard-button-6"
++                >
++                  Ver todos
++                </button>
++              </div>
++              <div className="admin-dashboard-panel-20">
++                {cursos.slice(0, 5).map((c) => (
++                  <div
++                    key={c.id}
++                    className="admin-dashboard-panel-21"
++                  >
++                    <div className="admin-dashboard-panel-22">
++                      <div className="admin-dashboard-panel-26">
++                        <img
++                          src={c.urlMiniatura}
++                          alt={c.title}
++                          className="admin-dashboard-image"
++                        />
++                      </div>
++                      <div className="admin-dashboard-panel-23">
++                        <div className="admin-dashboard-panel-24">{c.title}</div>
++                        <div className="admin-dashboard-panel-16">
++                          {c.creator?.name || 'Formador'} • {formatarCursoPreco(c)}
++                        </div>
++                      </div>
++                    </div>
++                    <Distintivo
++                      size="sm"
++                      variant={
++                        c.estadoAprovacao === 'APPROVED'
++                          ? 'success'
++                          : c.estadoAprovacao === 'REJECTED'
++                            ? 'error'
++                            : 'warning'
++                      }
++                      className="admin-dashboard-badge"
++                    >
++                      {c.estadoAprovacao === 'APPROVED'
++                        ? 'Aprovado'
++                        : c.estadoAprovacao === 'REJECTED'
++                          ? 'Rejeitado'
++                          : 'Pendente'}
++                    </Distintivo>
++                  </div>
++                ))}
++              </div>
++            </div>
++          </div>
++        </div>
++      )}
++
++
++      {ativoSeparador === 'applications' && (
++        <div className="admin-dashboard-panel-27">
++
++          <div className="admin-dashboard-panel-28">
++            <div className="admin-dashboard-panel-29">
++              {[
++                ['PENDING', `Pendentes (${pendenteApps.length})`],
++                ['APPROVED', 'Aprovadas'],
++                ['REJECTED', 'Rejeitadas'],
++                ['ALL', 'Todas'],
++              ].map(([estado, label]) => (
++                <button
++                  key={estado}
++                  type="button"
++                  onClick={() => definirAplicacaoFiltrar(estado)}
++                  className={`admin-dashboard-button-7 ${aplicacaoFiltrar === estado ? 'admin-dashboard-button-8' : 'admin-dashboard-button-9'}`}
++                >
++                  {label}
++                </button>
++              ))}
++            </div>
++
++            <div className="admin-dashboard-panel-30">
++              <Search className="admin-dashboard-search" />
++              <input
++                type="text"
++                value={aplicacaoPesquisar}
++                onChange={(evento) => definirAplicacaoPesquisar(evento.target.value)}
++                placeholder="Pesquisar candidato..."
++                className="admin-dashboard-field admin-user-search"
++              />
++            </div>
++          </div>
++
++          {filteredCandidaturas.length === 0 ? (
++            <div className="admin-dashboard-panel-31">
++              Nenhuma candidatura encontrada neste filtro.
++            </div>
++          ) : (
++            <div className="admin-dashboard-panel-32">
++              {filteredCandidaturas.map((aplicacao) => (
++                <div
++                  key={aplicacao.id}
++                  className="admin-dashboard-panel-33"
++                >
++                  <div className="admin-dashboard-panel-34">
++                    <div className="admin-dashboard-panel-35">
++                      <Avatar
++                        src={aplicacao.user?.urlAvatar}
++                        name={aplicacao.nomeCompleto}
++                        role="STUDENT"
++                        size="md"
++                      />
++                      <div>
++                        <div className="admin-dashboard-panel-3">
++                          <h3 className="admin-dashboard-subheading-3">{aplicacao.nomeCompleto}</h3>
++                          <Distintivo
++                            size="sm"
++                            variant={
++                              aplicacao.status === 'APPROVED'
++                                ? 'success'
++                                : aplicacao.status === 'REJECTED'
++                                  ? 'error'
++                                  : 'warning'
++                            }
++                            className="admin-dashboard-badge-2"
++                          >
++                            {aplicacao.status === 'APPROVED'
++                              ? 'Aprovada'
++                              : aplicacao.status === 'REJECTED'
++                                ? 'Rejeitada'
++                                : 'Pendente'}
++                          </Distintivo>
++                        </div>
++                        <div className="admin-dashboard-panel-36">
++                          @{aplicacao.user?.username || aplicacao.idUtilizador} • Submetido em{' '}
++                          {new Date(aplicacao.criadoEm).toLocaleDateString('pt-PT')}
++                        </div>
++                      </div>
++                    </div>
++
++                    {aplicacao.status === 'PENDING' && (
++                      <div className="admin-dashboard-panel-37">
++                        <Botao
++                          variant="secondary"
++                          size="sm"
++                          disabled={acaoCarregamento}
++                          onClick={() => {
++                            definirSelecionadoAplicacao(aplicacao);
++                            definirRejeitarType('app');
++                            definirMostrarRejeitarJanela(true);
++                          }}
++                          className="admin-dashboard-button-10"
++                        >
++                          Recusar
++                        </Botao>
++                        <Botao
++                          variant="primary"
++                          size="sm"
++                          disabled={acaoCarregamento}
++                          onClick={() => tratarAprovarCandidatura(aplicacao.id)}
++                          className="admin-dashboard-button-11"
++                        >
++                          Aprovar Formador
++                        </Botao>
++                      </div>
++                    )}
++                  </div>
++
++
++                  <div className="admin-dashboard-panel-38">
++                    <div>
++                      <span className="admin-dashboard-label-5">Área: </span>
++                      <strong className="admin-dashboard-strong">
++                        {aplicacao.expertise || 'Geral'}
++                      </strong>
++                    </div>
++                    <div>
++                      <span className="admin-dashboard-label-5">Experiência: </span>
++                      <strong className="admin-dashboard-strong">
++                        {aplicacao.anosExperiencia} ano(s)
++                      </strong>
++                    </div>
++                    <div className="admin-dashboard-panel-39">
++                      <span className="admin-dashboard-label-5">Motivação: </span>
++                      <span className="admin-dashboard-label-6">{aplicacao.motivation}</span>
++                    </div>
++                    <div className="admin-dashboard-panel-39">
++                      <span className="admin-dashboard-label-5">Cursos Propostos: </span>
++                      <span className="admin-dashboard-label-7">{aplicacao.cursosPropostos}</span>
++                    </div>
++
++                    {(aplicacao.urlPortefolio || aplicacao.urlVideoExemplo) && (
++                      <div className="admin-dashboard-panel-40">
++                        {aplicacao.urlPortefolio &&
++                          /^https?:\/\//i.test(aplicacao.urlPortefolio) && (
++                            <a
++                              href={seguroExternoUrl(aplicacao.urlPortefolio) || undefined}
++                              target="_blank"
++                              rel="noopener noreferrer"
++                              className="admin-dashboard-link"
++                            >
++                              Portfólio / LinkedIn{' '}
++                              <ExternalLink className="admin-dashboard-external-link" />
++                            </a>
++                          )}
++                        {aplicacao.urlVideoExemplo &&
++                          /^https?:\/\//i.test(aplicacao.urlVideoExemplo) && (
++                            <a
++                              href={seguroExternoUrl(aplicacao.urlVideoExemplo) || undefined}
++                              target="_blank"
++                              rel="noopener noreferrer"
++                              className="admin-dashboard-link"
++                            >
++                              Vídeo Exemplo{' '}
++                              <ExternalLink className="admin-dashboard-external-link" />
++                            </a>
++                          )}
++                      </div>
++                    )}
++                  </div>
++                </div>
++              ))}
++            </div>
++          )}
++        </div>
++      )}
++
++
++      {ativoSeparador === 'courses' && (
++        <div className="admin-dashboard-panel-27">
++          <div className="admin-dashboard-panel-28">
++            <div className="admin-dashboard-panel-29">
++              {[
++                ['PENDING', `Pendentes (${pendenteCursos.length})`],
++                ['APPROVED', 'Aprovados'],
++                ['REJECTED', 'Rejeitados'],
++                ['ALL', 'Todos'],
++              ].map(([estado, label]) => (
++                <button
++                  key={estado}
++                  type="button"
++                  onClick={() => definirCursoFiltrar(estado)}
++                  className={`admin-dashboard-button-7 ${cursoFiltrar === estado ? 'admin-dashboard-button-8' : 'admin-dashboard-button-9'}`}
++                >
++                  {label}
++                </button>
++              ))}
++            </div>
++
++            <div className="admin-dashboard-panel-30">
++              <Search className="admin-dashboard-search" />
++              <input
++                type="text"
++                value={cursoPesquisar}
++                onChange={(evento) => definirCursoPesquisar(evento.target.value)}
++                placeholder="Pesquisar por título ou formador..."
++                className="admin-dashboard-field admin-user-search"
++              />
++            </div>
++          </div>
++
++          {filteredCursos.length === 0 ? (
++            <div className="admin-dashboard-panel-31">Nenhum curso encontrado neste filtro.</div>
++          ) : (
++            <div className="admin-dashboard-panel-32">
++              {filteredCursos.map((curso) => (
++                <div
++                  key={curso.id}
++                  className="admin-dashboard-panel-41"
++                >
++                  <div className="admin-dashboard-panel-42">
++                    <div className="admin-dashboard-panel-43">
++                      <img
++                        src={curso.urlMiniatura}
++                        alt={curso.title}
++                        className="admin-dashboard-image"
++                      />
++                    </div>
++                    <div className="admin-dashboard-panel-23">
++                      <div className="admin-dashboard-panel-3">
++                        <h3 className="admin-dashboard-subheading-4">{curso.title}</h3>
++                        <Distintivo
++                          size="sm"
++                          variant={
++                            curso.estadoAprovacao === 'APPROVED'
++                              ? 'success'
++                              : curso.estadoAprovacao === 'REJECTED'
++                                ? 'error'
++                                : 'warning'
++                          }
++                          className="admin-dashboard-badge-2"
++                        >
++                          {curso.estadoAprovacao === 'APPROVED'
++                            ? 'Aprovado'
++                            : curso.estadoAprovacao === 'REJECTED'
++                              ? 'Rejeitado'
++                              : 'Pendente'}
++                        </Distintivo>
++                      </div>
++                      <div className="admin-dashboard-panel-44">{curso.description}</div>
++                      <div className="admin-dashboard-panel-45">
++                        {curso.creator?.name || 'Formador'} • {formatarCategoria(curso.category)} •{' '}
++                        {formatarCursoPreco(curso)}
++                      </div>
++                    </div>
++                  </div>
++
++                  <div className="admin-dashboard-panel-46">
++                    <Botao
++                      variant="secondary"
++                      size="sm"
++                      leftIcon={<Eye className="admin-dashboard-refresh-cw" />}
++                      onClick={() => tratarAbrirCursoRever(curso)}
++                      className="admin-dashboard-button"
++                    >
++                      Rever curso
++                    </Botao>
++                    {curso.estadoAprovacao === 'APPROVED' && (
++                      <Link to={`/cursos/${curso.id}`}>
++                        <Botao
++                          as="span"
++                          variant="secondary"
++                          size="sm"
++                          className="admin-dashboard-button-5"
++                        >
++                          Ver Público
++                        </Botao>
++                      </Link>
++                    )}
++                  </div>
++                </div>
++              ))}
++            </div>
++          )}
++        </div>
++      )}
++
++
++      {ativoSeparador === 'users' && (
++        <div className="admin-dashboard-panel-18">
++
++          <div className="admin-dashboard-panel-47">
++            <div className="admin-dashboard-panel-48">
++              <span className="admin-dashboard-label-8">Cargo:</span>
++              {[
++                ['ALL', 'Todos'],
++                ['ADMIN', 'Admins'],
++                ['CREATOR', 'Formadores'],
++                ['STUDENT', 'Alunos'],
++              ].map(([cargo, label]) => (
++                <button
++                  key={cargo}
++                  type="button"
++                  onClick={() => definirUtilizadorCargoFiltrar(cargo)}
++                  className={`admin-dashboard-button-12 ${utilizadorCargoFiltrar === cargo ? 'admin-dashboard-button-8' : 'admin-dashboard-button-13'}`}
++                >
++                  {label}
++                </button>
++              ))}
++
++              <span className="admin-dashboard-label-9">Estado:</span>
++              {[
++                ['ALL', 'Todos'],
++                ['ACTIVE', 'Ativos'],
++                ['SUSPENDED', 'Suspensos'],
++              ].map(([estado, label]) => (
++                <button
++                  key={estado}
++                  type="button"
++                  onClick={() => definirUtilizadorEstadoFiltrar(estado)}
++                  className={`admin-dashboard-button-12 ${utilizadorEstadoFiltrar === estado ? 'admin-dashboard-button-8' : 'admin-dashboard-button-13'}`}
++                >
++                  {label}
++                </button>
++              ))}
++            </div>
++
++            <div className="admin-dashboard-panel-30">
++              <Search className="admin-dashboard-search" />
++              <input
++                type="text"
++                value={utilizadorPesquisar}
++                onChange={(evento) => definirUtilizadorPesquisar(evento.target.value)}
++                placeholder="Pesquisar por nome ou email..."
++                className="admin-dashboard-field admin-user-search"
++              />
++            </div>
++          </div>
++
++
++          <div className="admin-dashboard-panel-49">
++            <table className="admin-dashboard-table admin-users-table">
++              <thead className="admin-dashboard-table-head">
++                <tr>
++                  <th className="admin-dashboard-table-heading">Utilizador</th>
++                  <th className="admin-dashboard-table-heading">Email</th>
++                  <th className="admin-dashboard-table-heading">Cargo</th>
++                  <th className="admin-dashboard-table-heading">Estado</th>
++                  <th className="admin-dashboard-table-heading-2">Ação</th>
++                </tr>
++              </thead>
++              <tbody className="admin-dashboard-panel-20">
++                {filteredUtilizadores.map((u) => (
++                  <tr
++                    key={u.id}
++                    className="admin-dashboard-table-row"
++                  >
++                    <td className="admin-dashboard-table-cell">
++                      <Avatar
++                        src={u.urlAvatar}
++                        name={u.name}
++                        username={u.username}
++                        role={u.role}
++                        size="sm"
++                      />
++                      <div>
++                        <Link
++                          to={`/perfil/${encodeURIComponent(u.username)}`}
++                          className="admin-dashboard-panel-15"
++                        >
++                          {u.name}
++                        </Link>
++                        <div className="admin-dashboard-panel-50">@{u.username}</div>
++                      </div>
++                    </td>
++                    <td
++                      className="admin-dashboard-table-cell-2"
++                      data-label="Email"
++                    >
++                      {u.email}
++                    </td>
++                    <td
++                      className="admin-dashboard-table-heading"
++                      data-label="Cargo"
++                    >
++                      <Distintivo
++                        size="sm"
++                        variant={
++                          u.role === 'ADMIN'
++                            ? 'error'
++                            : u.role === 'CREATOR'
++                              ? 'primary'
++                              : 'secondary'
++                        }
++                        className="admin-dashboard-badge-2"
++                      >
++                        {u.role === 'ADMIN'
++                          ? u.eFormador
++                            ? 'Administracao · Formador'
++                            : 'Administracao'
++                          : u.role === 'CREATOR'
++                            ? 'Formador'
++                            : 'Aluno'}
++                      </Distintivo>
++                    </td>
++                    <td
++                      className="admin-dashboard-table-heading"
++                      data-label="Estado"
++                    >
++                      <Distintivo
++                        size="sm"
++                        variant={u.estaSuspenso ? 'error' : 'success'}
++                        className="admin-dashboard-badge-2"
++                      >
++                        {u.estaSuspenso ? 'Suspenso' : 'Ativo'}
++                      </Distintivo>
++                    </td>
++                    <td
++                      className="admin-dashboard-table-heading-2"
++                      data-label="Ações"
++                    >
++                      <div className="admin-user-actions">
++                        <UtilizadorCargoEditor
++                          key={`${u.id}:${u.role}:${u.eFormador}`}
++                          user={u}
++                          onChanged={() => carregarAdministracaoDados()}
++                        />
++                        {u.role !== 'ADMIN' && (
++                          <button
++                            type="button"
++                            onClick={() => tratarAlternarSuspender(u.id)}
++                            className={`admin-dashboard-button-14 ${u.estaSuspenso ? 'admin-dashboard-button-15' : 'admin-dashboard-button-16'}`}
++                          >
++                            {u.estaSuspenso ? 'Reativar' : 'Suspender'}
++                          </button>
++                        )}
++                      </div>
++                    </td>
++                  </tr>
++                ))}
++              </tbody>
++            </table>
++          </div>
++        </div>
++      )}
++
++      {selecionadoCursoDetail && (
++        <RevisaoCurso
++          key={`${selecionadoCursoDetail.id}:${selecionadoCursoDetail.atualizadoEm}`}
++          course={selecionadoCursoDetail}
++          loading={cursoDetailCarregamento}
++          error={cursoReverErro}
++          busy={acaoCarregamento}
++          onClose={() => {
++            cursoReverRequest.current += 1;
++            definirSelecionadoCursoDetail(null);
++          }}
++          onRetry={() => tratarAbrirCursoRever(selecionadoCursoDetail)}
++          onApprove={() => tratarAprovarCurso(selecionadoCursoDetail.id)}
++          onRequestChanges={() => {
++            definirSelecionadoCurso(selecionadoCursoDetail);
++            definirRejeitarParecer('');
++            definirRejeitarType('course');
++            definirSelecionadoCursoDetail(null);
++            definirMostrarRejeitarJanela(true);
++          }}
++        />
++      )}
++
++      <Janela
++        isOpen={mostrarRejeitarJanela}
++        maxWidth="md"
++        title={rejeitarType === 'app' ? 'Rejeitar candidatura' : 'Pedir alterações ao curso'}
++        onClose={() => {
++          if (!acaoCarregamento) {
++            definirMostrarRejeitarJanela(false);
++            definirRejeitarParecer('');
++          }
++        }}
++      >
++        <p>O feedback fica guardado e será enviado ao utilizador nas notificações.</p>
++        <label htmlFor="review-feedback">Alterações necessárias</label>
++        <textarea
++          id="review-feedback"
++          rows={5}
++          maxLength={2000}
++          required
++          value={rejeitarParecer}
++          onChange={(evento) => definirRejeitarParecer(evento.target.value)}
++          placeholder="Explique o que deve ser corrigido antes da aprovação…"
++          className="admin-dashboard-textarea"
++        />
++        <div className="admin-dashboard-panel-64">
++          <Botao
++            variant="secondary"
++            disabled={acaoCarregamento}
++            onClick={() => definirMostrarRejeitarJanela(false)}
++          >
++            Cancelar
++          </Botao>
++          <Botao
++            disabled={acaoCarregamento || !rejeitarParecer.trim()}
++            isLoading={acaoCarregamento}
++            onClick={
++              rejeitarType === 'course'
++                ? tratarConfirmarRejeitarCurso
++                : tratarConfirmarRejeitarCandidatura
++            }
++          >
++            Enviar feedback
++          </Botao>
++        </div>
++      </Janela>
++    </div>
++  );
++};
++
++export default AdministracaoPainelPagina;
+diff --git a/frontend/src/pages/AdminDashboardPage/index.js b/frontend/src/pages/AdminDashboardPage/index.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..73f3a8ea65cec100d1f1c03e90de323f319a371a
+--- /dev/null
++++ b/frontend/src/pages/AdminDashboardPage/index.js
+@@ -0,0 +1,3 @@
++export { default } from './AdminDashboardPage.jsx';
++
++export * from './AdminDashboardPage.jsx';
+diff --git a/frontend/src/services/api.js b/frontend/src/services/api.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..33e3532bbe65743c296f8747c5f9a51f9cf321fd
+--- /dev/null
++++ b/frontend/src/services/api.js
+@@ -0,0 +1,93 @@
++import axios from 'axios';
++
++function resolverApiBase(url) {
++  if (!url) return '/api';
++  const limpo = url.trim().replace(/\/+$/, '');
++  return limpo.endsWith('/api') ? limpo : `${limpo}/api`;
++}
++
++const ambienteApiUrl = import.meta.env?.VITE_API_URL;
++const API_BASE = resolverApiBase(ambienteApiUrl);
++
++export const api = axios.create({
++  baseURL: API_BASE,
++  timeout: 60000,
++  headers: {
++    'Content-Type': 'application/json',
++  },
++});
++const TOKEN_KEYS = ['nexo_token', 'token', 'learnspace_token'];
++
++export function obterAutenticacaoToken() {
++  for (const armazenamento of [sessionStorage, localStorage])
++    for (const chave of TOKEN_KEYS) {
++      const token = armazenamento.getItem(chave);
++      if (token) return token;
++    }
++
++  return null;
++}
++
++export function definirAutenticacaoToken(token, remember = false) {
++  removerAutenticacaoToken();
++  (remember ? localStorage : sessionStorage).setItem('nexo_token', token);
++}
++
++export function removerAutenticacaoToken() {
++  for (const armazenamento of [sessionStorage, localStorage])
++    for (const chave of TOKEN_KEYS) armazenamento.removeItem(chave);
++}
++
++api.interceptors.request.use(
++  (config) => {
++    const token = obterAutenticacaoToken();
++    if (token) {
++      config.headers.Authorization = `Bearer ${token}`;
++    }
++
++    return config;
++  },
++  (erro) => Promise.reject(erro),
++);
++
++api.interceptors.response.use(
++  (response) => response,
++  (erro) => {
++    if (erro.response?.status === 401) {
++      const url = erro.config?.url || '';
++      const isAutenticacaoEndpoint =
++        url.includes('/autenticacao/entrar') || url.includes('/autenticacao/registar');
++      if (!isAutenticacaoEndpoint) {
++        removerAutenticacaoToken();
++        if (typeof window !== 'undefined' && !window.location.pathname.includes('/entrar')) {
++          window.location.href = '/entrar';
++        }
++      }
++    }
++
++    const mensagem =
++      erro.code === 'ECONNABORTED'
++        ? 'O servidor está a iniciar (acordar do plano gratuito). Por favor tente novamente dentro de instantes.'
++        : erro.response?.data?.message ||
++          erro.response?.data?.error ||
++          erro.message ||
++          'Erro no pedido';
++    const requestErro = new Error(mensagem);
++
++    requestErro.status = erro.response?.status;
++    requestErro.code = erro.code;
++    const dados = erro.response?.data;
++    if (Array.isArray(dados?.errors)) {
++      requestErro.campos = Object.fromEntries(
++        dados.errors.filter((item) => typeof item?.path === 'string' && typeof item?.msg === 'string')
++          .map(({ path, msg }) => [path, msg]),
++      );
++    } else if (typeof dados?.field === 'string') {
++      requestErro.campos = { [dados.field]: mensagem };
++    }
++
++    return Promise.reject(requestErro);
++  },
++);
++
++export default api;
+diff --git a/frontend/src/services/soundEffects.js b/frontend/src/services/soundEffects.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..fffc13b156b65ac1bff35f73b35b6d8b62a61a99
+--- /dev/null
++++ b/frontend/src/services/soundEffects.js
+@@ -0,0 +1,117 @@
++class SoundService {
++  constructor() {
++    this.enabled = true;
++    this.ctx = null;
++  }
++  getAudioContext() {
++    if (!this.ctx && typeof window !== 'undefined') {
++      const AudioCtx = window.AudioContext || window.webkitAudioContext;
++      if (AudioCtx) {
++        this.ctx = new AudioCtx();
++      }
++    }
++
++    if (this.ctx && this.ctx.state === 'suspended') {
++      this.ctx.resume().catch(() => {});
++    }
++
++    return this.ctx;
++  }
++  reproduzirTom(freq, type = 'sine', duracao = 0.08, volume = 0.05) {
++    if (!this.enabled) return;
++    try {
++      const ctx = this.getAudioContext();
++      if (!ctx) return;
++      const osc = ctx.createOscillator();
++      const gain = ctx.createGain();
++
++      osc.type = type;
++      osc.frequency.setValueAtTime(freq, ctx.currentTime);
++      gain.gain.setValueAtTime(volume, ctx.currentTime);
++      gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + duracao);
++      osc.connect(gain);
++      gain.connect(ctx.destination);
++      osc.start();
++      osc.stop(ctx.currentTime + duracao);
++    } catch {}
++  }
++  play(soundNome = 'click') {
++    switch (soundNome) {
++      case 'click':
++        return this.reproduzirClick();
++      case 'success':
++        return this.reproduzirSucesso();
++      case 'join':
++        return this.reproduzirAderirChamada();
++      case 'leave':
++        return this.reproduzirSairChamada();
++      case 'message':
++        return this.reproduzirMensagem();
++      case 'levelUp':
++        return this.reproduzirNivelUp();
++      case 'streak':
++        return this.reproduzirSequencia();
++      default:
++        return this.reproduzirClick();
++    }
++  }
++  definirAtivo(val) {
++    this.enabled = !!val;
++  }
++  reproduzirClick() {
++    this.reproduzirTom(800, 'sine', 0.04, 0.03);
++  }
++  reproduzirAderirChamada() {
++    this.reproduzirTom(520, 'sine', 0.1, 0.06);
++    setTimeout(() => this.reproduzirTom(659, 'sine', 0.15, 0.06), 100);
++  }
++  reproduzirSairChamada() {
++    this.reproduzirTom(659, 'sine', 0.1, 0.06);
++    setTimeout(() => this.reproduzirTom(520, 'sine', 0.15, 0.06), 100);
++  }
++  reproduzirMute() {
++    this.reproduzirTom(300, 'triangle', 0.08, 0.04);
++  }
++  reproduzirAtivarMicrofone() {
++    this.reproduzirTom(600, 'sine', 0.08, 0.04);
++  }
++  reproduzirSilenciarAudio() {
++    this.reproduzirTom(280, 'triangle', 0.09, 0.05);
++    setTimeout(() => this.reproduzirTom(190, 'triangle', 0.12, 0.05), 80);
++  }
++  reproduzirAtivarAudio() {
++    this.reproduzirTom(190, 'sine', 0.08, 0.05);
++    setTimeout(() => this.reproduzirTom(380, 'sine', 0.12, 0.05), 80);
++  }
++  reproduzirMensagem() {
++    this.reproduzirTom(880, 'sine', 0.08, 0.05);
++  }
++  reproduzirSucesso() {
++    this.reproduzirTom(587.33, 'sine', 0.08, 0.05);
++    setTimeout(() => this.reproduzirTom(880, 'sine', 0.15, 0.05), 90);
++  }
++  reproduzirNivelUp() {
++    this.reproduzirTom(440, 'triangle', 0.1, 0.06);
++    setTimeout(() => this.reproduzirTom(554.37, 'triangle', 0.1, 0.06), 100);
++    setTimeout(() => this.reproduzirTom(659.25, 'triangle', 0.2, 0.07), 200);
++  }
++  reproduzirSequencia() {
++    this.reproduzirTom(523.25, 'sine', 0.09, 0.05);
++    setTimeout(() => this.reproduzirTom(659.25, 'sine', 0.12, 0.05), 100);
++  }
++  reproduzirQuestionarioCorreta() {
++    this.reproduzirSucesso();
++  }
++  reproduzirQuestionarioErrada() {
++    this.reproduzirTom(220, 'sawtooth', 0.15, 0.04);
++  }
++  reproduzirToque() {
++    this.reproduzirTom(440, 'sine', 0.12, 0.08);
++    setTimeout(() => this.reproduzirTom(554.37, 'sine', 0.12, 0.08), 130);
++    setTimeout(() => this.reproduzirTom(659.25, 'sine', 0.25, 0.08), 260);
++  }
++}
++
++export const soundEffects = new SoundService();
++
++export default soundEffects;
+diff --git a/frontend/src/utils/avatarColors.js b/frontend/src/utils/avatarColors.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..d1f6a68e05891634c6e68a696613731dd3a26dac
+--- /dev/null
++++ b/frontend/src/utils/avatarColors.js
+@@ -0,0 +1,12 @@
++export const CORES_AVATAR = [
++  { nome: 'azul', cor: '#0063ee', url: '/avatars/iniciais/azul.svg' },
++  { nome: 'verde', cor: '#287044', url: '/avatars/iniciais/verde.svg' },
++  { nome: 'vermelho', cor: '#b52832', url: '/avatars/iniciais/rosa.svg' },
++  { nome: 'laranja', cor: '#a6461b', url: '/avatars/iniciais/laranja.svg' },
++  { nome: 'roxo', cor: '#65428a', url: '/avatars/iniciais/violeta.svg' },
++  { nome: 'azul-escuro', cor: '#263d60', url: '/avatars/iniciais/indigo.svg' },
++  { nome: 'cinzento', cor: '#555b63', url: '/avatars/iniciais/cinzento.svg' },
++  { nome: 'preto', cor: '#222222', url: '/avatars/iniciais/turquesa.svg' },
++];
++
++export const obterCorAvatar = (url) => CORES_AVATAR.find((item) => item.url === url);
+diff --git a/frontend/src/utils/courseProgression.js b/frontend/src/utils/courseProgression.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..8a6f03183eaf1f011acd63f481056bb0ff3fac7d
+--- /dev/null
++++ b/frontend/src/utils/courseProgression.js
+@@ -0,0 +1,9 @@
++export const modosProgressao = [
++  { id: 'instant', titulo: 'Navegação livre', descricao: 'Os alunos escolhem por que módulo começar. Podes exigir uma ordem dentro de cada módulo.', aluno: 'Podes começar por qualquer módulo. Alguns módulos podem pedir-te que sigas as aulas por ordem.' },
++  { id: 'modules', titulo: 'Módulos por ordem', descricao: 'Para abrir o módulo seguinte, os alunos concluem todas as aulas do anterior. Dentro de cada módulo, escolhes a regra das aulas.', aluno: 'Conclui todas as aulas de um módulo para abrir o seguinte. Consulta a ordem das aulas em cada módulo.' },
++  { id: 'sequential', titulo: 'Curso passo a passo', descricao: 'Começa pela primeira aula. Cada aula concluída desbloqueia a seguinte, mesmo entre módulos.', aluno: 'Começa pela primeira aula. Cada aula concluída desbloqueia a seguinte, mesmo entre módulos.' },
++];
++
++export function progressaoDoCurso(id) {
++  return modosProgressao.find((modo) => modo.id === id) || modosProgressao[0];
++}
+diff --git a/frontend/src/utils/cssClasses.js b/frontend/src/utils/cssClasses.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..89bc86ce8a5688f8c691aeab52f60d1f86e7ef6f
+--- /dev/null
++++ b/frontend/src/utils/cssClasses.js
+@@ -0,0 +1,3 @@
++export function classNames(...values) {
++  return values.filter(Boolean).join(' ');
++}
+diff --git a/frontend/src/utils/fieldCompatibility.js b/frontend/src/utils/fieldCompatibility.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..692c4e75b0d0483d7c4a3c13308f55e31ef3aed9
+--- /dev/null
++++ b/frontend/src/utils/fieldCompatibility.js
+@@ -0,0 +1,104 @@
++const CAMPOS_ANTERIORES = Object.assign(Object.create(null), {
++  login: 'iniciarSessao',
++  userId: 'idUtilizador',
++  courseId: 'idCurso',
++  moduleId: 'idModulo',
++  lessonId: 'idAula',
++  enrollmentId: 'idInscricao',
++  spaceId: 'idEspaco',
++  channelId: 'idCanal',
++  quizId: 'idQuestionario',
++  parentId: 'idPai',
++  creatorId: 'idFormador',
++  ownerId: 'idProprietario',
++  requesterId: 'idSolicitante',
++  addresseeId: 'idDestinatario',
++  followerId: 'idSeguidor',
++  followingId: 'idSeguido',
++  senderId: 'idRemetente',
++  receiverId: 'idDestinatarioMensagem',
++  credentialId: 'idCredencial',
++  avatarUrl: 'urlAvatar',
++  bannerUrl: 'urlCapa',
++  thumbnailUrl: 'urlMiniatura',
++  videoUrl: 'urlVideo',
++  iconUrl: 'urlIcone',
++  passwordHash: 'hashPalavraPasse',
++  isSuspended: 'estaSuspenso',
++  isTeacher: 'eFormador',
++  isAdmin: 'eAdministrador',
++  authVersion: 'versaoSessao',
++  createdAt: 'criadoEm',
++  updatedAt: 'atualizadoEm',
++  durationHours: 'duracaoHoras',
++  durationMin: 'duracaoMinutos',
++  isFree: 'eGratuito',
++  isPublished: 'estaPublicado',
++  approvalStatus: 'estadoAprovacao',
++  adminNotes: 'notasAdministracao',
++  submittedForReviewAt: 'submetidoParaRevisaoEm',
++  reviewedAt: 'revistoEm',
++  orderIndex: 'indiceOrdem',
++  dripMode: 'modoDesbloqueio',
++  enrolledAt: 'inscritoEm',
++  completedAt: 'concluidoEm',
++  progressPercent: 'percentagemProgresso',
++  lastLessonId: 'idUltimaAula',
++  isHidden: 'estaOculto',
++  isPrivate: 'ePrivado',
++  memberCount: 'totalMembros',
++  bannerPosition: 'posicaoCapa',
++  isVoice: 'eVoz',
++  isLocked: 'estaBloqueado',
++  accessMode: 'modoAcesso',
++  voiceMode: 'modoVoz',
++  guidingQuestion: 'perguntaOrientadora',
++  joinedAt: 'aderiuEm',
++  isPinned: 'estaAfixada',
++  passingScore: 'pontuacaoAprovacao',
++  correctOptionIndex: 'indiceOpcaoCorreta',
++  attemptedAt: 'tentadoEm',
++  recipientName: 'nomeDestinatario',
++  courseTitle: 'tituloCurso',
++  issuedAt: 'emitidoEm',
++  isRead: 'estaLida',
++  fullName: 'nomeCompleto',
++  experienceYears: 'anosExperiencia',
++  portfolioUrl: 'urlPortefolio',
++  proposedCourses: 'cursosPropostos',
++  sampleVideoUrl: 'urlVideoExemplo',
++  adminFeedback: 'parecerAdministracao',
++  reviewedBy: 'revistoPor',
++  defaultCallMode: 'modoChamadaPredefinido',
++  allowStudentScreenShare: 'permitirPartilhaEcraAluno',
++  allowStudentCamera: 'permitirCamaraAluno',
++  isPublic: 'ePublico',
++  showBio: 'mostrarBiografia',
++  showLocation: 'mostrarLocalizacao',
++  showSocials: 'mostrarRedesSociais',
++  showCourses: 'mostrarCursos',
++  themePreference: 'preferenciaTema',
++  acceptedTerms: 'termosAceites',
++  teacherId: 'idFormadorResponsavel',
++  expectedUpdatedAt: 'atualizadoEmEsperado',
++  socialLinks: 'ligacoesRedesSociais',
++});
++
++function normalizarCampos(valor) {
++  if (Array.isArray(valor)) return valor.map(normalizarCampos);
++  if (!valor || typeof valor !== 'object') return valor;
++
++  return Object.fromEntries(
++    Object.entries(valor)
++      .filter(
++        ([chave]) => !CAMPOS_ANTERIORES[chave] || !Object.hasOwn(valor, CAMPOS_ANTERIORES[chave]),
++      )
++      .map(([chave, conteudo]) => [CAMPOS_ANTERIORES[chave] || chave, normalizarCampos(conteudo)]),
++  );
++}
++
++function lerJsonCompativel(texto, revisor) {
++  return normalizarCampos(JSON.parse(texto, revisor));
++}
++
++export { normalizarCampos, lerJsonCompativel };
+diff --git a/frontend/src/utils/formatting.js b/frontend/src/utils/formatting.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..d7ca1ac8021973ee9220a17aeda71825df7127e6
+--- /dev/null
++++ b/frontend/src/utils/formatting.js
+@@ -0,0 +1,161 @@
++export const formatarDuracao = (seconds) => {
++  const m = Math.floor(seconds / 60);
++  const s = Math.floor(seconds % 60);
++
++  return `${m}:${s < 10 ? '0' : ''}${s}`;
++};
++
++export const formatarBytes = (bytes) => {
++  if (!bytes || bytes === 0) return '0 B';
++  const k = 1024;
++  const sizes = ['B', 'KB', 'MB', 'GB', 'TB'];
++  const i = Math.floor(Math.log(bytes) / Math.log(k));
++
++  return `${parseFloat((bytes / Math.pow(k, i)).toFixed(1))} ${sizes[i]}`;
++};
++
++export const formatarDificuldade = (dificuldade) => {
++  switch (dificuldade?.toLowerCase()) {
++    case 'beginner':
++    case 'iniciante':
++      return 'Iniciante';
++    case 'intermediate':
++    case 'intermédio':
++    case 'intermediario':
++      return 'Intermédio';
++    case 'advanced':
++    case 'avançado':
++    case 'avancado':
++      return 'Avançado';
++    default:
++      return dificuldade || 'Geral';
++  }
++};
++
++export const formatarCursoPreco = (valor) => {
++  if (typeof valor === 'object' && valor !== null) {
++    const rawPreco2 = Number(valor.price ?? 0);
++    const isGratuitoCurso =
++      Boolean(valor.eGratuito) ||
++      valor.price === 0 ||
++      valor.price === null ||
++      valor.price === undefined ||
++      Number.isNaN(rawPreco2) ||
++      rawPreco2 <= 0;
++    if (isGratuitoCurso) return 'Grátis';
++
++    return `€${rawPreco2
++      .toFixed(2)
++      .replace(/\.00$/, '')
++      .replace(/(\.\d)0$/, '$1')}`;
++  }
++
++  const rawPreco = Number(valor ?? 0);
++  if (Number.isNaN(rawPreco) || rawPreco <= 0) return 'Grátis';
++
++  return `€${rawPreco
++    .toFixed(2)
++    .replace(/\.00$/, '')
++    .replace(/(\.\d)0$/, '$1')}`;
++};
++
++export const formatarCategoria = (categoria) => {
++  if (!categoria) return 'Geral';
++  const raw = String(categoria).trim();
++  switch (raw.toLowerCase()) {
++    case 'programming':
++    case 'programação':
++    case 'programacao':
++    case 'programação & software':
++      return 'Programação';
++    case 'design':
++    case 'design & criatividade':
++    case 'ui/ux':
++      return 'Design & Criatividade';
++    case 'ai':
++    case 'ai & data':
++    case 'ia':
++    case 'ia & dados':
++      return 'IA & Dados';
++    case 'data':
++    case 'dados':
++      return 'Dados & Bases de Dados';
++    case 'cloud':
++    case 'cloud & devops':
++    case 'devops':
++      return 'Cloud & DevOps';
++    case 'cybersecurity':
++    case 'security':
++    case 'cibersegurança':
++    case 'ciberseguranca':
++      return 'Cibersegurança';
++    case 'business':
++    case 'negócios & gestão':
++      return 'Negócios & Gestão';
++    case 'marketing':
++    case 'marketing & vendas':
++      return 'Marketing & Vendas';
++    default:
++      return raw;
++  }
++};
++
++export const formatarCargo = (cargo) => {
++  switch (String(cargo || '').toUpperCase()) {
++    case 'ADMIN':
++      return 'Administrador & Formador';
++    case 'CREATOR':
++    case 'INSTRUCTOR':
++    case 'OWNER':
++      return 'Formador';
++    case 'COLABORADOR':
++    case 'COLLABORATOR':
++      return 'Colaborador';
++    case 'MODERATOR':
++      return 'Moderador';
++    case 'MEMBER':
++      return 'Membro';
++    case 'STUDENT':
++    default:
++      return 'Aluno';
++  }
++};
++
++export const formatarAulaType = (type) => {
++  switch (String(type || '').toLowerCase()) {
++    case 'video':
++      return 'Vídeo';
++    case 'text':
++    case 'article':
++      return 'Artigo';
++    case 'code':
++      return 'Código';
++    case 'quiz':
++      return 'Questionário';
++    case 'resource':
++      return 'Recursos';
++    default:
++      return 'Vídeo';
++  }
++};
++
++export const formatarRelativoTempo = (isoString) => {
++  if (!isoString) return '';
++  const dados = new Date(isoString);
++  const agora = new Date();
++  const diffMs = agora.getTime() - dados.getTime();
++  const diffMinutos = Math.floor(diffMs / 60000);
++  const diffHoras = Math.floor(diffMinutos / 60);
++  const diffDays = Math.floor(diffHoras / 24);
++  if (diffMinutos < 1) return 'Agora mesmo';
++  if (diffMinutos < 60) return `Há ${diffMinutos}m`;
++  if (diffHoras < 24) return `Há ${diffHoras}h`;
++  if (diffDays === 1) return 'Ontem';
++  if (diffDays < 7) return `Há ${diffDays} dias`;
++
++  return dados.toLocaleDateString('pt-PT', {
++    day: '2-digit',
++    month: '2-digit',
++    year: 'numeric',
++  });
++};
+diff --git a/frontend/src/utils/helpSearch.js b/frontend/src/utils/helpSearch.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..e1aea6b43fed12f86760800b39d94983e2991f37
+--- /dev/null
++++ b/frontend/src/utils/helpSearch.js
+@@ -0,0 +1,22 @@
++export const normalizarPesquisar = (valor) =>
++  String(valor)
++    .normalize('NFD')
++    .replace(/[\u0300-\u036f]/g, '')
++    .toLocaleLowerCase('pt-PT')
++    .trim();
++
++export function filtrarPerguntasFrequentes(categorias, consultar, categoria = 'all') {
++  const termos = normalizarPesquisar(consultar).split(/\s+/).filter(Boolean);
++
++  return categorias
++    .filter((group) => categoria === 'all' || categoria === group.category)
++    .map((group) => ({
++      ...group,
++      items: group.items.filter((item) => {
++        const conteudo = normalizarPesquisar(`${group.category} ${item.q} ${item.a}`);
++
++        return termos.every((term) => conteudo.includes(term));
++      }),
++    }))
++    .filter((group) => group.items.length > 0);
++}
+diff --git a/frontend/src/utils/permissions.js b/frontend/src/utils/permissions.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..6d9603bfb49cab2dbf3577fd0a1d77449ff3b346
+--- /dev/null
++++ b/frontend/src/utils/permissions.js
+@@ -0,0 +1,19 @@
++export const podeEnsinar = (utilizador) =>
++  utilizador?.role === 'CREATOR' ||
++  (utilizador?.role === 'ADMIN' && utilizador.eFormador !== false);
++
++export const podeGerirEsteCurso = (utilizador, curso) => {
++  if (!utilizador?.id || !curso) return false;
++
++  return Boolean(
++    utilizador.role === 'ADMIN' ||
++    [curso.idFormador, curso.instructorId, curso.creator?.id, curso.owner?.id].some(
++      (id) => id != null && String(id) === String(utilizador.id),
++    ) ||
++    curso.isCreator === true ||
++    curso.isCollaborator === true,
++  );
++};
++
++export const temInscricaoCurso = (curso) =>
++  Boolean(curso && (curso.isEnrolled || curso.userEnrollment || curso.isMember));
+diff --git a/frontend/src/utils/profileSocialLinks.js b/frontend/src/utils/profileSocialLinks.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..7bc907a78c81cfd4262c51a995327e826c5d1324
+--- /dev/null
++++ b/frontend/src/utils/profileSocialLinks.js
+@@ -0,0 +1,116 @@
++export const PROFILE_NETWORKS = [
++  {
++    key: 'website',
++    label: 'Website',
++    placeholder: 'https://oseusite.pt',
++    prefix: '',
++  },
++  {
++    key: 'github',
++    label: 'GitHub',
++    placeholder: 'utilizador ou link do perfil',
++    prefix: 'https://github.com/',
++  },
++  {
++    key: 'linkedin',
++    label: 'LinkedIn',
++    placeholder: 'utilizador ou link do perfil',
++    prefix: 'https://www.linkedin.com/in/',
++  },
++  {
++    key: 'instagram',
++    label: 'Instagram',
++    placeholder: '@utilizador ou link do perfil',
++    prefix: 'https://www.instagram.com/',
++  },
++  {
++    key: 'twitter',
++    label: 'X / Twitter',
++    placeholder: '@utilizador ou link do perfil',
++    prefix: 'https://x.com/',
++  },
++  {
++    key: 'youtube',
++    label: 'YouTube',
++    placeholder: '@canal ou link do canal',
++    prefix: 'https://www.youtube.com/@',
++  },
++  {
++    key: 'tiktok',
++    label: 'TikTok',
++    placeholder: '@utilizador ou link do perfil',
++    prefix: 'https://www.tiktok.com/@',
++  },
++  {
++    key: 'twitch',
++    label: 'Twitch',
++    placeholder: 'utilizador ou link do canal',
++    prefix: 'https://www.twitch.tv/',
++  },
++  {
++    key: 'discord',
++    label: 'Discord',
++    placeholder: 'https://discord.gg/convite',
++    prefix: '',
++  },
++  {
++    key: 'facebook',
++    label: 'Facebook',
++    placeholder: 'utilizador ou link do perfil',
++    prefix: 'https://www.facebook.com/',
++  },
++];
++
++export function normalizarPerfilLigacao(network, valor) {
++  const raw = String(valor || '').trim();
++  if (!raw) return '';
++  if (/\s/.test(raw)) throw new Error('O link não pode conter espaços.');
++  let candidate = raw;
++  if (!/^https?:\/\//i.test(raw)) {
++    if (/^[a-z][a-z\d+.-]*:/i.test(raw)) throw new Error('Use um link http ou https.');
++    candidate =
++      !network.prefix || /^(?:www\.|[a-z\d.-]+\.(?:com|net|tv|gg)(?:\/|$))/i.test(raw)
++        ? `https://${raw}`
++        : network.prefix
++          ? network.prefix + raw.replace(/^@/, '')
++          : `https://${raw}`;
++  }
++
++  let url;
++  try {
++    url = new URL(candidate);
++  } catch {
++    throw new Error('Introduza um link ou nome de utilizador válido.');
++  }
++
++  if (
++    !['https:', 'http:'].includes(url.protocol) ||
++    !url.hostname.includes('.') ||
++    url.username ||
++    url.password ||
++    url.href.length > 500
++  ) {
++    throw new Error('Introduza um link http ou https válido (até 500 caracteres).');
++  }
++
++  return url.href;
++}
++
++export function obterPerfilLigacoes(perfil = {}) {
++  perfil = perfil || {};
++
++  return PROFILE_NETWORKS.flatMap((network) => {
++    const valor = perfil.ligacoesRedesSociais?.[network.key] || perfil[network.key];
++    if (!valor) return [];
++    try {
++      return [
++        {
++          ...network,
++          url: normalizarPerfilLigacao(network, valor),
++        },
++      ];
++    } catch {
++      return [];
++    }
++  });
++}
+diff --git a/frontend/src/utils/safeUrl.js b/frontend/src/utils/safeUrl.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..dc8a035bcfc05d23e4abed81cd29d1e1533f15db
+--- /dev/null
++++ b/frontend/src/utils/safeUrl.js
+@@ -0,0 +1,26 @@
++export function seguroExternoUrl(valor) {
++  if (typeof valor !== 'string' || /[\u0000-\u001f]/.test(valor)) return '';
++  const raw = valor.trim();
++  if (/^\/(?!\/)/.test(raw) && !raw.includes('\\')) return raw;
++  try {
++    const url = new URL(raw);
++
++    return ['https:', 'http:'].includes(url.protocol) && !url.username && !url.password
++      ? url.href
++      : '';
++  } catch {
++    return '';
++  }
++}
++
++export function seguroDescarregarUrl(valor) {
++  const externo = seguroExternoUrl(valor);
++  if (externo) return externo;
++
++  return typeof valor === 'string' &&
++    /^data:(application\/pdf|image\/(?:png|jpeg|webp)|text\/plain);base64,[a-z\d+/]+=*$/i.test(
++      valor,
++    )
++    ? valor
++    : '';
++}
+diff --git a/frontend/src/utils/usageAnalytics.js b/frontend/src/utils/usageAnalytics.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..3d2599d6b5e4a8f190af0a44d53e8c36d33e13b3
+--- /dev/null
++++ b/frontend/src/utils/usageAnalytics.js
+@@ -0,0 +1,72 @@
++import { lerJsonCompativel } from './fieldCompatibility.js';
++
++const STORAGE_KEY = 'nexo_analytics_events';
++const temAnaliseConsentimento = () => {
++  try {
++    const raw = localStorage.getItem('nexo_cookie_consent');
++    if (!raw || raw === 'rejeitado') return false;
++    if (raw === 'accepted') return true;
++    const parsed = lerJsonCompativel(raw);
++
++    return parsed?.analytics === true;
++  } catch {
++    return false;
++  }
++};
++
++const iniciarGA = () => {
++  if (!temAnaliseConsentimento()) return;
++};
++
++export { iniciarGA as initGA };
++
++export const registarPaginaVista = (caminho = window.location.pathname) => {
++  try {
++    if (!temAnaliseConsentimento()) return;
++    const payload = {
++      type: 'pageview',
++      path: caminho,
++      timestamp: new Date().toISOString(),
++      referrer: document.referrer || 'direct',
++      screen: `${window.innerWidth}x${window.innerHeight}`,
++    };
++    const existente = lerJsonCompativel(localStorage.getItem(STORAGE_KEY) || '[]');
++
++    existente.push(payload);
++    if (existente.length > 50) existente.shift();
++    localStorage.setItem(STORAGE_KEY, JSON.stringify(existente));
++    if (import.meta.env.DEV) {
++      console.log('[Analytics PageView]', caminho);
++    }
++  } catch {
++  }
++};
++
++export const registarEvento = (eventoNome, properties = {}) => {
++  try {
++    if (!temAnaliseConsentimento()) return;
++    const payload = {
++      type: 'event',
++      name: eventoNome,
++      properties,
++      timestamp: new Date().toISOString(),
++    };
++    const existente = lerJsonCompativel(localStorage.getItem(STORAGE_KEY) || '[]');
++
++    existente.push(payload);
++    if (existente.length > 50) existente.shift();
++    localStorage.setItem(STORAGE_KEY, JSON.stringify(existente));
++    if (import.meta.env.DEV) {
++      console.log('[Analytics Event]', eventoNome, properties);
++    }
++  } catch {
++  }
++};
++
++export const obterGuardadoAnalise = () => {
++  try {
++    return lerJsonCompativel(localStorage.getItem(STORAGE_KEY) || '[]');
++  } catch {
++    return [];
++  }
++};
+diff --git a/frontend/src/utils/visualViewport.js b/frontend/src/utils/visualViewport.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..933b09b4730c1a61b2e85fa83282d493bcc6d39c
+--- /dev/null
++++ b/frontend/src/utils/visualViewport.js
+@@ -0,0 +1,25 @@
++import { useEffect } from 'react';
++
++export function useViewportVisual() {
++  useEffect(() => {
++    const viewport = window.visualViewport;
++    const raiz = document.documentElement;
++    const atualizar = () => {
++      raiz.style.setProperty('--viewport-altura', (viewport?.height ?? window.innerHeight) + 'px');
++      raiz.style.setProperty('--viewport-topo', (viewport?.offsetTop ?? 0) + 'px');
++    };
++
++    atualizar();
++    window.addEventListener('resize', atualizar);
++    viewport?.addEventListener('resize', atualizar);
++    viewport?.addEventListener('scroll', atualizar);
++
++    return () => {
++      window.removeEventListener('resize', atualizar);
++      viewport?.removeEventListener('resize', atualizar);
++      viewport?.removeEventListener('scroll', atualizar);
++      raiz.style.removeProperty('--viewport-altura');
++      raiz.style.removeProperty('--viewport-topo');
++    };
++  }, []);
++}
+diff --git a/frontend/src/utils/windowPositioning.js b/frontend/src/utils/windowPositioning.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..673f6923b61dab6fd81430e29e9b8aa84d726ddb
+--- /dev/null
++++ b/frontend/src/utils/windowPositioning.js
+@@ -0,0 +1,17 @@
++let abrirModals = 0;
++let anteriorBodyOverflow = '';
++
++export function bloquearJanelaDeslocar() {
++  if (abrirModals === 0) anteriorBodyOverflow = document.body.style.overflow;
++  abrirModals += 1;
++  document.body.style.overflow = 'hidden';
++
++  let released = false;
++
++  return () => {
++    if (released) return;
++    released = true;
++    abrirModals -= 1;
++    if (abrirModals === 0) document.body.style.overflow = anteriorBodyOverflow;
++  };
++}

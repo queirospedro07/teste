@@ -1,0 +1,966 @@
+From b3fe79f2d4c1a9e540cb9f1716f10a0dc4d22b7d Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Mariana=20Rocha=20=28Simula=C3=A7=C3=A3o=29?=
+ <mariana.rocha@example.invalid>
+Date: Wed, 11 Nov 2026 10:15:00 +0000
+Subject: [PATCH] =?UTF-8?q?Preparar=20as=20p=C3=A1ginas=20de=20recupera?=
+ =?UTF-8?q?=C3=A7=C3=A3o=20da=20palavra-passe?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Guardar no código o trabalho preparatório para pedir uma ligação e definir uma nova palavra-passe, junto à configuração de e-mail. Na aplicação atual os dois endereços redirecionam para a entrada.
+---
+ .../ForgotPasswordPage/ForgotPasswordPage.css | 290 ++++++++++++++++++
+ .../ForgotPasswordPage/ForgotPasswordPage.jsx | 184 +++++++++++
+ .../src/pages/ForgotPasswordPage/index.js     |   3 +
+ .../ResetPasswordPage/ResetPasswordPage.css   | 241 +++++++++++++++
+ .../ResetPasswordPage/ResetPasswordPage.jsx   | 183 +++++++++++
+ frontend/src/pages/ResetPasswordPage/index.js |   3 +
+ 6 files changed, 904 insertions(+)
+ create mode 100644 frontend/src/pages/ForgotPasswordPage/ForgotPasswordPage.css
+ create mode 100644 frontend/src/pages/ForgotPasswordPage/ForgotPasswordPage.jsx
+ create mode 100644 frontend/src/pages/ForgotPasswordPage/index.js
+ create mode 100644 frontend/src/pages/ResetPasswordPage/ResetPasswordPage.css
+ create mode 100644 frontend/src/pages/ResetPasswordPage/ResetPasswordPage.jsx
+ create mode 100644 frontend/src/pages/ResetPasswordPage/index.js
+
+diff --git a/frontend/src/pages/ForgotPasswordPage/ForgotPasswordPage.css b/frontend/src/pages/ForgotPasswordPage/ForgotPasswordPage.css
+new file mode 100644
+index 0000000000000000000000000000000000000000..c2fc789242ee4517ad7f4ac82da0aae430059178
+--- /dev/null
++++ b/frontend/src/pages/ForgotPasswordPage/ForgotPasswordPage.css
+@@ -0,0 +1,290 @@
++@layer pages {
++  .forgot-password-panel {
++    display: flex;
++    min-height: 85vh;
++    align-items: center;
++    justify-content: center;
++    --nexo-bg-opacity: 1;
++    background-color: rgb(250 250 250 / var(--nexo-bg-opacity, 1));
++    padding-top: 3rem;
++    padding-bottom: 3rem;
++    padding-left: 1rem;
++    padding-right: 1rem;
++    transition-property: color, background-color, border-color, text-decoration-color, fill, stroke;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 150ms;
++  }
++
++  @media (min-width: 640px) {
++    .forgot-password-panel {
++      padding-left: 1.5rem;
++      padding-right: 1.5rem;
++    }
++  }
++
++  .forgot-password-panel-2 {
++    width: 100%;
++    max-width: 28rem;
++  }
++
++  .forgot-password-panel-3 {
++    margin-bottom: 2rem;
++    text-align: center;
++  }
++
++  .forgot-password-panel-4 {
++    margin-bottom: 1rem;
++    display: flex;
++    justify-content: center;
++  }
++
++  .forgot-password-heading {
++    font-size: 1.5rem;
++    line-height: 2rem;
++    font-weight: 650;
++    letter-spacing: -0.025em;
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++  }
++
++  .forgot-password-description {
++    margin-top: 0.25rem;
++    font-size: 0.875rem;
++    line-height: 1.25rem;
++    --nexo-text-opacity: 1;
++    color: rgb(115 115 115 / var(--nexo-text-opacity, 1));
++  }
++
++  .forgot-password-card {
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(255 255 255 / var(--nexo-bg-opacity, 1));
++    padding: 2rem;
++    --nexo-shadow: 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);
++    --nexo-shadow-colored:
++      0 20px 25px -5px var(--nexo-shadow-color), 0 8px 10px -6px var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++    --nexo-shadow-color: rgb(229 229 229 / 0.5);
++    --nexo-shadow: var(--nexo-shadow-colored);
++  }
++
++  .forgot-password-panel-5 {
++    padding-top: 1.5rem;
++    padding-bottom: 1.5rem;
++    text-align: center;
++  }
++
++  .forgot-password-check-circle2 {
++    margin-left: auto;
++    margin-right: auto;
++    margin-bottom: 1rem;
++    height: 3.5rem;
++    width: 3.5rem;
++    --nexo-text-opacity: 1;
++    color: rgb(16 185 129 / var(--nexo-text-opacity, 1));
++  }
++
++  .forgot-password-subheading {
++    font-size: 1.125rem;
++    line-height: 1.75rem;
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++  }
++
++  .forgot-password-description-2 {
++    margin-top: 0.5rem;
++    margin-bottom: 2rem;
++    font-size: 0.875rem;
++    line-height: 1.25rem;
++    line-height: 1.625;
++    --nexo-text-opacity: 1;
++    color: rgb(82 82 82 / var(--nexo-text-opacity, 1));
++  }
++
++  .forgot-password-label {
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++  }
++
++  .forgot-password-panel-6 {
++    margin-bottom: 1.5rem;
++    border-radius: 0.5rem;
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(253 230 138 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(255 251 235 / var(--nexo-bg-opacity, 1));
++    padding: 1rem;
++    text-align: left;
++    font-size: 0.875rem;
++    line-height: 1.25rem;
++    --nexo-text-opacity: 1;
++    color: rgb(120 53 15 / var(--nexo-text-opacity, 1));
++  }
++
++  .forgot-password-description-3 {
++    font-weight: 500;
++  }
++
++  .forgot-password-link {
++    margin-top: 0.25rem;
++    display: inline-block;
++    word-break: break-all;
++    font-weight: 450;
++    text-decoration-line: underline;
++    text-underline-offset: 2px;
++  }
++
++  .forgot-password-button {
++    width: 100%;
++    font-weight: 600;
++  }
++
++  .forgot-password-form {
++    display: flex;
++    flex-direction: column;
++    gap: 1.25rem;
++  }
++
++  .forgot-password-panel-7 {
++    display: flex;
++    align-items: flex-start;
++    gap: 0.5rem;
++    border-radius: 0.5rem;
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(254 202 202 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(254 242 242 / var(--nexo-bg-opacity, 1));
++    padding: 0.75rem;
++    font-size: 0.875rem;
++    line-height: 1.25rem;
++    --nexo-text-opacity: 1;
++    color: rgb(185 28 28 / var(--nexo-text-opacity, 1));
++  }
++
++  .forgot-password-alert-circle {
++    margin-top: 0.125rem;
++    height: 1rem;
++    width: 1rem;
++    flex-shrink: 0;
++  }
++
++  .forgot-password-field-label {
++    margin-bottom: 0.5rem;
++    display: block;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 600;
++    text-transform: uppercase;
++    letter-spacing: 0.05em;
++    --nexo-text-opacity: 1;
++    color: rgb(64 64 64 / var(--nexo-text-opacity, 1));
++  }
++
++  .forgot-password-panel-8 {
++    position: relative;
++  }
++
++  .forgot-password-mail {
++    position: absolute;
++    left: 1rem;
++    top: 50%;
++    height: 1.25rem;
++    width: 1.25rem;
++    --nexo-translate-y: -50%;
++    transform: translate(var(--nexo-translate-x), var(--nexo-translate-y))
++      rotate(var(--nexo-rotate)) skewX(var(--nexo-skew-x)) skewY(var(--nexo-skew-y))
++      scaleX(var(--nexo-scale-x)) scaleY(var(--nexo-scale-y));
++    --nexo-text-opacity: 1;
++    color: rgb(150 150 150 / var(--nexo-text-opacity, 1));
++  }
++
++  .forgot-password-field {
++    width: 100%;
++    border-radius: 1rem;
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(250 250 250 / var(--nexo-bg-opacity, 1));
++    padding-top: 0.875rem;
++    padding-bottom: 0.875rem;
++    padding-left: 3rem;
++    padding-right: 1rem;
++    font-size: 1rem;
++    line-height: 1.5rem;
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++    --nexo-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
++    --nexo-shadow-colored: 0 1px 2px var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++    transition-property: all;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 150ms;
++  }
++
++  .forgot-password-field::placeholder {
++    --nexo-text-opacity: 1;
++    color: rgb(150 150 150 / var(--nexo-text-opacity, 1));
++  }
++
++  .forgot-password-field:focus {
++    --nexo-border-opacity: 1;
++    border-color: rgb(59 130 246 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(255 255 255 / var(--nexo-bg-opacity, 1));
++    outline: 2px solid transparent;
++    outline-offset: 2px;
++  }
++
++  .forgot-password-button-2 {
++    margin-top: 0.5rem;
++    width: 100%;
++    font-weight: 600;
++    --nexo-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
++    --nexo-shadow-colored:
++      0 4px 6px -1px var(--nexo-shadow-color), 0 2px 4px -2px var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++    --nexo-shadow-color: rgb(59 130 246 / 0.2);
++    --nexo-shadow: var(--nexo-shadow-colored);
++  }
++
++  .forgot-password-panel-9 {
++    margin-top: 0.75rem;
++    text-align: center;
++  }
++
++  .forgot-password-link-2 {
++    display: inline-flex;
++    align-items: center;
++    gap: 0.5rem;
++    font-size: 0.875rem;
++    line-height: 1.25rem;
++    font-weight: 500;
++    --nexo-text-opacity: 1;
++    color: rgb(115 115 115 / var(--nexo-text-opacity, 1));
++    transition-property: color, background-color, border-color, text-decoration-color, fill, stroke;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 150ms;
++  }
++
++  .forgot-password-link-2:hover {
++    --nexo-text-opacity: 1;
++    color: rgb(37 99 235 / var(--nexo-text-opacity, 1));
++  }
++
++  .forgot-password-arrow-left {
++    height: 1rem;
++    width: 1rem;
++  }
++}
+diff --git a/frontend/src/pages/ForgotPasswordPage/ForgotPasswordPage.jsx b/frontend/src/pages/ForgotPasswordPage/ForgotPasswordPage.jsx
+new file mode 100644
+index 0000000000000000000000000000000000000000..ab0de8c268a598071db3e694175ab0e76183c16d
+--- /dev/null
++++ b/frontend/src/pages/ForgotPasswordPage/ForgotPasswordPage.jsx
+@@ -0,0 +1,184 @@
++import './ForgotPasswordPage.css';
++import { useState } from 'react';
++import { Link } from 'react-router-dom';
++import {
++  LuMail as Mail,
++  LuCircleCheck as CheckCircle2,
++  LuArrowLeft as ArrowLeft,
++  LuCircleAlert as AlertCircle,
++} from 'react-icons/lu';
++import { Botao } from '../../components/Button';
++import { Cartao } from '../../components/Card';
++import { Logotipo } from '../../components/Logo';
++import { SEO } from '../../components/SEO';
++import { api } from '../../services/api';
++
++export const PaginaRecuperarPalavraPasse = () => {
++  const [email, definirEmail] = useState('');
++  const [submitted, definirSubmitted] = useState(false);
++  const [isCarregamento, definirIsCarregamento] = useState(false);
++  const [erro, definirErro] = useState('');
++  const [devReporUrl, definirDevReporUrl] = useState('');
++  const tratarSubmeter = async (evento) => {
++    evento.preventDefault();
++    definirErro('');
++    definirIsCarregamento(true);
++    try {
++      const response = await api
++        .post('/autenticacao/recuperar-palavra-passe', {
++          email,
++        })
++        .then(({ data: dados }) => dados);
++
++      definirDevReporUrl(response.devResetUrl || '');
++      definirSubmitted(true);
++    } catch (requestErro) {
++      definirErro(requestErro.message || 'Não foi possível enviar o pedido. Tente novamente.');
++    } finally {
++      definirIsCarregamento(false);
++    }
++  };
++
++  const seguroDevReporUrl = (() => {
++    if (!devReporUrl) return '';
++    try {
++      const parsed = new URL(devReporUrl, window.location.origin);
++      if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
++        return parsed.href;
++      }
++
++      return '';
++    } catch {
++      return '';
++    }
++  })();
++
++  return (
++    <>
++      <SEO
++        title="Recuperar Palavra-passe — NEXO"
++        description="Recupere o acesso à sua conta NEXO com o envio de um link seguro para o seu endereço de email."
++        canonical="/recuperar-palavra-passe"
++      />
++      <div className="forgot-password-panel">
++        <div className="forgot-password-panel-2">
++          <div className="forgot-password-panel-3">
++            <div className="forgot-password-panel-4">
++              <Logotipo
++                size="lg"
++                to="/"
++              />
++            </div>
++            <h2 className="forgot-password-heading">Recuperar Palavra-passe</h2>
++            <p className="forgot-password-description">
++              Introduza o seu email para enviarmos um link de recuperação.
++            </p>
++          </div>
++
++          <Cartao className="forgot-password-card">
++            {submitted ? (
++              <div className="forgot-password-panel-5">
++                <CheckCircle2 className="forgot-password-check-circle2" />
++                <h3 className="forgot-password-subheading">Verifique o seu correio eletrónico</h3>
++                <p className="forgot-password-description-2">
++                  {seguroDevReporUrl ? (
++                    <>
++                      O email não foi enviado neste ambiente local. Use a ligação de teste para
++                      redefinir a palavra-passe de{' '}
++                      <span className="forgot-password-label">{email}</span>.
++                    </>
++                  ) : (
++                    <>
++                      Se existir uma conta associada a{' '}
++                      <span className="forgot-password-label">{email}</span>, receberá instruções
++                      para redefinir a palavra-passe.
++                    </>
++                  )}
++                </p>
++                {seguroDevReporUrl && (
++                  <div className="forgot-password-panel-6">
++                    <p className="forgot-password-description-3">Ligação de teste local</p>
++                    <a
++                      href={seguroDevReporUrl}
++                      className="forgot-password-link"
++                    >
++                      Redefinir palavra-passe
++                    </a>
++                  </div>
++                )}
++                <Link to="/entrar">
++                  <Botao
++                    as="span"
++                    variant="secondary"
++                    size="lg"
++                    className="forgot-password-button"
++                  >
++                    Voltar ao Início de Sessão
++                  </Botao>
++                </Link>
++              </div>
++            ) : (
++              <form
++                onSubmit={tratarSubmeter}
++                className="forgot-password-form"
++              >
++                {erro && (
++                  <div
++                    role="alert"
++                    className="forgot-password-panel-7"
++                  >
++                    <AlertCircle className="forgot-password-alert-circle" />
++                    <span>{erro}</span>
++                  </div>
++                )}
++                <div>
++                  <label
++                    htmlFor="recovery-email"
++                    className="forgot-password-field-label"
++                  >
++                    Endereço de Email
++                  </label>
++                  <div className="forgot-password-panel-8">
++                    <Mail className="forgot-password-mail" />
++                    <input
++                      id="recovery-email"
++                      name="email"
++                      type="email"
++                      autoComplete="email"
++                      required
++                      placeholder="o-seu-email@exemplo.com"
++                      value={email}
++                      onChange={(evento) => definirEmail(evento.target.value)}
++                      className="forgot-password-field"
++                    />
++                  </div>
++                </div>
++
++                <Botao
++                  type="submit"
++                  variant="primary"
++                  size="lg"
++                  isLoading={isCarregamento}
++                  className="forgot-password-button-2"
++                >
++                  Enviar Link de Recuperação
++                </Botao>
++
++                <div className="forgot-password-panel-9">
++                  <Link
++                    to="/entrar"
++                    className="forgot-password-link-2"
++                  >
++                    <ArrowLeft className="forgot-password-arrow-left" /> Voltar ao Início de Sessão
++                  </Link>
++                </div>
++              </form>
++            )}
++          </Cartao>
++        </div>
++      </div>
++    </>
++  );
++};
++
++export default PaginaRecuperarPalavraPasse;
+diff --git a/frontend/src/pages/ForgotPasswordPage/index.js b/frontend/src/pages/ForgotPasswordPage/index.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..71593bd07faa9fbf0adad810cd3469679e10bd34
+--- /dev/null
++++ b/frontend/src/pages/ForgotPasswordPage/index.js
+@@ -0,0 +1,3 @@
++export { default } from './ForgotPasswordPage.jsx';
++
++export * from './ForgotPasswordPage.jsx';
+diff --git a/frontend/src/pages/ResetPasswordPage/ResetPasswordPage.css b/frontend/src/pages/ResetPasswordPage/ResetPasswordPage.css
+new file mode 100644
+index 0000000000000000000000000000000000000000..0557a3c1cf02e5b2f5880b619eb37988054e2e5f
+--- /dev/null
++++ b/frontend/src/pages/ResetPasswordPage/ResetPasswordPage.css
+@@ -0,0 +1,241 @@
++@layer pages {
++  .reset-password-panel {
++    display: flex;
++    min-height: 85vh;
++    align-items: center;
++    justify-content: center;
++    padding-left: 1rem;
++    padding-right: 1rem;
++    padding-top: 3rem;
++    padding-bottom: 3rem;
++  }
++
++  @media (min-width: 640px) {
++    .reset-password-panel {
++      padding-left: 1.5rem;
++      padding-right: 1.5rem;
++    }
++  }
++
++  .reset-password-panel-2 {
++    width: 100%;
++    max-width: 28rem;
++  }
++
++  .reset-password-panel-3 {
++    margin-bottom: 2rem;
++    text-align: center;
++  }
++
++  .reset-password-panel-4 {
++    margin-bottom: 1rem;
++    display: flex;
++    justify-content: center;
++  }
++
++  .reset-password-title {
++    font-size: 1.5rem;
++    line-height: 2rem;
++    font-weight: 650;
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++  }
++
++  .reset-password-description {
++    margin-top: 0.25rem;
++    font-size: 0.875rem;
++    line-height: 1.25rem;
++    --nexo-text-opacity: 1;
++    color: rgb(115 115 115 / var(--nexo-text-opacity, 1));
++  }
++
++  .reset-password-card {
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(255 255 255 / var(--nexo-bg-opacity, 1));
++    padding: 1.5rem;
++    --nexo-shadow: 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);
++    --nexo-shadow-colored:
++      0 20px 25px -5px var(--nexo-shadow-color), 0 8px 10px -6px var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++    --nexo-shadow-color: rgb(229 229 229 / 0.5);
++    --nexo-shadow: var(--nexo-shadow-colored);
++  }
++
++  @media (min-width: 640px) {
++    .reset-password-card {
++      padding: 2rem;
++    }
++  }
++
++  .reset-password-panel-5 {
++    padding-top: 1rem;
++    padding-bottom: 1rem;
++    text-align: center;
++  }
++
++  .reset-password-check-circle2 {
++    margin-left: auto;
++    margin-right: auto;
++    margin-bottom: 1rem;
++    height: 3rem;
++    width: 3rem;
++    --nexo-text-opacity: 1;
++    color: rgb(16 185 129 / var(--nexo-text-opacity, 1));
++  }
++
++  .reset-password-heading {
++    font-size: 1.125rem;
++    line-height: 1.75rem;
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++  }
++
++  .reset-password-description-2 {
++    margin-top: 0.5rem;
++    margin-bottom: 1.5rem;
++    font-size: 0.875rem;
++    line-height: 1.25rem;
++    --nexo-text-opacity: 1;
++    color: rgb(82 82 82 / var(--nexo-text-opacity, 1));
++  }
++
++  .reset-password-button {
++    width: 100%;
++  }
++
++  .reset-password-alert-circle {
++    margin-left: auto;
++    margin-right: auto;
++    margin-bottom: 1rem;
++    height: 3rem;
++    width: 3rem;
++    --nexo-text-opacity: 1;
++    color: rgb(245 158 11 / var(--nexo-text-opacity, 1));
++  }
++
++  .reset-password-form {
++    display: flex;
++    flex-direction: column;
++    gap: 1rem;
++  }
++
++  .reset-password-panel-6 {
++    display: flex;
++    align-items: flex-start;
++    gap: 0.5rem;
++    border-radius: 0.5rem;
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(254 202 202 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(254 242 242 / var(--nexo-bg-opacity, 1));
++    padding: 0.75rem;
++    font-size: 0.875rem;
++    line-height: 1.25rem;
++    --nexo-text-opacity: 1;
++    color: rgb(185 28 28 / var(--nexo-text-opacity, 1));
++  }
++
++  .reset-password-alert-circle-2 {
++    margin-top: 0.125rem;
++    height: 1rem;
++    width: 1rem;
++    flex-shrink: 0;
++  }
++
++  .reset-password-field-label {
++    margin-bottom: 0.375rem;
++    display: block;
++    font-size: 0.875rem;
++    line-height: 1.25rem;
++    font-weight: 500;
++    --nexo-text-opacity: 1;
++    color: rgb(64 64 64 / var(--nexo-text-opacity, 1));
++  }
++
++  .reset-password-panel-7 {
++    position: relative;
++  }
++
++  .reset-password-lock {
++    position: absolute;
++    left: 0.875rem;
++    top: 50%;
++    height: 1rem;
++    width: 1rem;
++    --nexo-translate-y: -50%;
++    transform: translate(var(--nexo-translate-x), var(--nexo-translate-y))
++      rotate(var(--nexo-rotate)) skewX(var(--nexo-skew-x)) skewY(var(--nexo-skew-y))
++      scaleX(var(--nexo-scale-x)) scaleY(var(--nexo-scale-y));
++    --nexo-text-opacity: 1;
++    color: rgb(150 150 150 / var(--nexo-text-opacity, 1));
++  }
++
++  .reset-password-field {
++    width: 100%;
++    border-radius: 0.5rem;
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(212 212 212 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(250 250 250 / var(--nexo-bg-opacity, 1));
++    padding-top: 0.625rem;
++    padding-bottom: 0.625rem;
++    padding-left: 2.5rem;
++    padding-right: 0.875rem;
++    font-size: 0.875rem;
++    line-height: 1.25rem;
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++  }
++
++  .reset-password-field:focus {
++    --nexo-border-opacity: 1;
++    border-color: rgb(37 99 235 / var(--nexo-border-opacity, 1));
++    outline: 2px solid transparent;
++    outline-offset: 2px;
++  }
++
++  .reset-password-description-3 {
++    margin-top: 0.25rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    --nexo-text-opacity: 1;
++    color: rgb(115 115 115 / var(--nexo-text-opacity, 1));
++  }
++
++  .reset-password-field-2 {
++    width: 100%;
++    border-radius: 0.5rem;
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(212 212 212 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(250 250 250 / var(--nexo-bg-opacity, 1));
++    padding-left: 0.875rem;
++    padding-right: 0.875rem;
++    padding-top: 0.625rem;
++    padding-bottom: 0.625rem;
++    font-size: 0.875rem;
++    line-height: 1.25rem;
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++  }
++
++  .reset-password-field-2:focus {
++    --nexo-border-opacity: 1;
++    border-color: rgb(37 99 235 / var(--nexo-border-opacity, 1));
++    outline: 2px solid transparent;
++    outline-offset: 2px;
++  }
++
++  .reset-password-button-2 {
++    margin-top: 0.5rem;
++    width: 100%;
++  }
++}
+diff --git a/frontend/src/pages/ResetPasswordPage/ResetPasswordPage.jsx b/frontend/src/pages/ResetPasswordPage/ResetPasswordPage.jsx
+new file mode 100644
+index 0000000000000000000000000000000000000000..b2d058a8827ebe4a52cd946289974e13ed25b3b9
+--- /dev/null
++++ b/frontend/src/pages/ResetPasswordPage/ResetPasswordPage.jsx
+@@ -0,0 +1,183 @@
++import './ResetPasswordPage.css';
++import { useState } from 'react';
++import { Link, useSearchParams } from 'react-router-dom';
++import {
++  LuCircleAlert as AlertCircle,
++  LuCircleCheck as CheckCircle2,
++  LuLock as Lock,
++} from 'react-icons/lu';
++import { Botao } from '../../components/Button';
++import { Cartao } from '../../components/Card';
++import { Logotipo } from '../../components/Logo';
++import { SEO } from '../../components/SEO';
++import { api } from '../../services/api';
++
++export const PaginaReporPalavraPasse = () => {
++  const [pesquisarParametros] = useSearchParams();
++  const token = pesquisarParametros.get('token') || '';
++  const [palavraPasse, definirPalavraPasse] = useState('');
++  const [confirmarPalavraPasse, definirConfirmarPalavraPasse] = useState('');
++  const [erro, definirErro] = useState('');
++  const [isCarregamento, definirIsCarregamento] = useState(false);
++  const [submitted, definirSubmitted] = useState(false);
++  const tratarSubmeter = async (evento) => {
++    evento.preventDefault();
++    definirErro('');
++    if (palavraPasse !== confirmarPalavraPasse) {
++      definirErro('As palavras-passe não coincidem.');
++
++      return;
++    }
++
++    definirIsCarregamento(true);
++    try {
++      await api
++        .post('/autenticacao/repor-palavra-passe', {
++          token,
++          password: palavraPasse,
++        })
++        .then(({ data: dados }) => dados);
++      definirSubmitted(true);
++    } catch (requestErro) {
++      definirErro(requestErro.message || 'Não foi possível redefinir a palavra-passe.');
++    } finally {
++      definirIsCarregamento(false);
++    }
++  };
++
++  return (
++    <>
++      <SEO
++        title="Nova Palavra-passe — NEXO"
++        description="Defina uma nova palavra-passe para a sua conta NEXO."
++        canonical="/repor-palavra-passe"
++      />
++      <div className="reset-password-panel">
++        <div className="reset-password-panel-2">
++          <div className="reset-password-panel-3">
++            <div className="reset-password-panel-4">
++              <Logotipo
++                size="lg"
++                to="/"
++              />
++            </div>
++            <h1 className="reset-password-title">Criar nova palavra-passe</h1>
++            <p className="reset-password-description">
++              Escolha uma palavra-passe segura para voltar à sua conta.
++            </p>
++          </div>
++
++          <Cartao className="reset-password-card">
++            {submitted ? (
++              <div className="reset-password-panel-5">
++                <CheckCircle2 className="reset-password-check-circle2" />
++                <h2 className="reset-password-heading">Palavra-passe atualizada</h2>
++                <p className="reset-password-description-2">
++                  Já pode iniciar sessão com a nova palavra-passe.
++                </p>
++                <Link to="/entrar">
++                  <Botao
++                    as="span"
++                    variant="primary"
++                    size="lg"
++                    className="reset-password-button"
++                  >
++                    Ir para início de sessão
++                  </Botao>
++                </Link>
++              </div>
++            ) : !token ? (
++              <div className="reset-password-panel-5">
++                <AlertCircle className="reset-password-alert-circle" />
++                <h2 className="reset-password-heading">Ligação incompleta</h2>
++                <p className="reset-password-description-2">
++                  Peça uma nova ligação de recuperação para continuar.
++                </p>
++                <Link to="/recuperar-palavra-passe">
++                  <Botao
++                    as="span"
++                    variant="primary"
++                    size="lg"
++                    className="reset-password-button"
++                  >
++                    Pedir nova ligação
++                  </Botao>
++                </Link>
++              </div>
++            ) : (
++              <form
++                onSubmit={tratarSubmeter}
++                className="reset-password-form"
++              >
++                {erro && (
++                  <div
++                    role="alert"
++                    className="reset-password-panel-6"
++                  >
++                    <AlertCircle className="reset-password-alert-circle-2" />
++                    <span>{erro}</span>
++                  </div>
++                )}
++                <div>
++                  <label
++                    htmlFor="new-password"
++                    className="reset-password-field-label"
++                  >
++                    Nova palavra-passe
++                  </label>
++                  <div className="reset-password-panel-7">
++                    <Lock className="reset-password-lock" />
++                    <input
++                      id="new-password"
++                      name="new-password"
++                      type="password"
++                      autoComplete="new-password"
++                      minLength={12}
++                      maxLength={128}
++                      required
++                      value={palavraPasse}
++                      onChange={(evento) => definirPalavraPasse(evento.target.value)}
++                      className="reset-password-field"
++                    />
++                  </div>
++                  <p className="reset-password-description-3">Pelo menos 12 caracteres.</p>
++                </div>
++                <div>
++                  <label
++                    htmlFor="confirm-password"
++                    className="reset-password-field-label"
++                  >
++                    Confirmar palavra-passe
++                  </label>
++                  <input
++                    id="confirm-password"
++                    name="confirm-password"
++                    type="password"
++                    autoComplete="new-password"
++                    minLength={8}
++                    maxLength={128}
++                    required
++                    value={confirmarPalavraPasse}
++                    onChange={(evento) => definirConfirmarPalavraPasse(evento.target.value)}
++                    className="reset-password-field-2"
++                  />
++                </div>
++                <Botao
++                  type="submit"
++                  variant="primary"
++                  size="lg"
++                  isLoading={isCarregamento}
++                  className="reset-password-button-2"
++                >
++                  Guardar nova palavra-passe
++                </Botao>
++              </form>
++            )}
++          </Cartao>
++        </div>
++      </div>
++    </>
++  );
++};
++
++export default PaginaReporPalavraPasse;
+diff --git a/frontend/src/pages/ResetPasswordPage/index.js b/frontend/src/pages/ResetPasswordPage/index.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..c3f6a59107c5bb7a947eae061249f6da37bcf41b
+--- /dev/null
++++ b/frontend/src/pages/ResetPasswordPage/index.js
+@@ -0,0 +1,3 @@
++export { default } from './ResetPasswordPage.jsx';
++
++export * from './ResetPasswordPage.jsx';

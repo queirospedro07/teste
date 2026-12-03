@@ -1,0 +1,692 @@
+From 93aa4eb061f9159dee3c012555008ddbef4a1d9d Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Tiago=20Martins=20=28Simula=C3=A7=C3=A3o=29?=
+ <tiago.martins@example.invalid>
+Date: Tue, 10 Nov 2026 16:40:00 +0000
+Subject: [PATCH] =?UTF-8?q?Criar=20os=20formul=C3=A1rios=20de=20entrada=20?=
+ =?UTF-8?q?e=20registo?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Criar as páginas e os controlos de acesso, com identificação por e-mail ou nome de utilizador, requisitos da palavra-passe e apresentação de erros por campo.
+---
+ .../CookieConsent/CookieConsent.css           | 130 ++++++++++++++++
+ .../CookieConsent/CookieConsent.jsx           | 120 +++++++++++++++
+ .../src/components/CookieConsent/index.js     |   3 +
+ .../ProtectedRoute/ProtectedRoute.css         |  36 +++++
+ .../ProtectedRoute/ProtectedRoute.jsx         |  77 ++++++++++
+ .../src/components/ProtectedRoute/index.js    |   1 +
+ frontend/src/pages/LoginPage/LoginPage.jsx    |  80 ++++++++++
+ frontend/src/pages/LoginPage/index.js         |   3 +
+ .../src/pages/RegisterPage/RegisterPage.jsx   | 145 ++++++++++++++++++
+ frontend/src/pages/RegisterPage/index.js      |   3 +
+ 10 files changed, 598 insertions(+)
+ create mode 100644 frontend/src/components/CookieConsent/CookieConsent.css
+ create mode 100644 frontend/src/components/CookieConsent/CookieConsent.jsx
+ create mode 100644 frontend/src/components/CookieConsent/index.js
+ create mode 100644 frontend/src/components/ProtectedRoute/ProtectedRoute.css
+ create mode 100644 frontend/src/components/ProtectedRoute/ProtectedRoute.jsx
+ create mode 100644 frontend/src/components/ProtectedRoute/index.js
+ create mode 100644 frontend/src/pages/LoginPage/LoginPage.jsx
+ create mode 100644 frontend/src/pages/LoginPage/index.js
+ create mode 100644 frontend/src/pages/RegisterPage/RegisterPage.jsx
+ create mode 100644 frontend/src/pages/RegisterPage/index.js
+
+diff --git a/frontend/src/components/CookieConsent/CookieConsent.css b/frontend/src/components/CookieConsent/CookieConsent.css
+new file mode 100644
+index 0000000000000000000000000000000000000000..a215d9514a0361ef376fb9973938359ea4fa000c
+--- /dev/null
++++ b/frontend/src/components/CookieConsent/CookieConsent.css
+@@ -0,0 +1,130 @@
++@layer overrides {
++  .cookie-notice {
++    position: fixed;
++    z-index: 10060;
++    right: max(1rem, env(safe-area-inset-right));
++    bottom: max(1rem, calc(100dvh - var(--viewport-altura, 100dvh) - var(--viewport-topo, 0px) + 1rem), env(safe-area-inset-bottom));
++    width: min(calc(100% - 2rem), 29rem);
++    max-height: min(30rem, calc(var(--viewport-altura, 100dvh) - 2rem));
++    overflow: auto;
++    padding: clamp(1rem, 4vw, 1.45rem);
++    border: 1px solid #dce2eb;
++    border-radius: 1rem;
++    background: #fff;
++    color: #0f172a;
++    box-shadow: 0 0.75rem 2.5rem rgb(17 30 55 / 0.14);
++  }
++
++  .cookie-notice__header {
++    display: grid;
++    grid-template-columns: auto minmax(0, 1fr) auto;
++    align-items: center;
++    gap: 0.6rem;
++  }
++
++  .cookie-notice__header > svg {
++    width: 1.15rem;
++    height: 1.15rem;
++    color: #0063ee;
++  }
++
++  .cookie-notice h2 {
++    font-size: 1.13rem;
++    font-weight: 700;
++    line-height: 1.2;
++  }
++
++  .cookie-notice__close {
++    display: grid;
++    width: 2.75rem;
++    height: 2.75rem;
++    place-items: center;
++    margin-inline-end: -0.5rem;
++    border-radius: 0.55rem;
++    color: #4e5868;
++  }
++
++  .cookie-notice__close:hover,
++  .cookie-notice__actions button:hover {
++    background: #eef3fa;
++  }
++
++  .cookie-notice__close svg {
++    width: 1rem;
++    height: 1rem;
++  }
++
++  .cookie-notice > p {
++    color: #4e5868;
++    font-size: 0.88rem;
++    line-height: 1.55;
++  }
++
++  .cookie-notice a {
++    color: #0057d1;
++    text-decoration: underline;
++    text-underline-offset: 0.18em;
++  }
++
++  .cookie-notice__settings {
++    margin-top: 1rem;
++    border-block-start: 1px solid #e4e7ec;
++  }
++
++  .cookie-notice__settings > * {
++    display: flex;
++    min-height: 2.75rem;
++    align-items: center;
++    justify-content: space-between;
++    gap: 0.5rem;
++    border-block-end: 1px solid #e4e7ec;
++    font-size: 0.83rem;
++  }
++
++  .cookie-notice__settings span {
++    color: #4e5868;
++  }
++
++  .cookie-notice__settings input {
++    width: 1.15rem;
++    height: 1.15rem;
++    accent-color: #0063ee;
++  }
++
++  .cookie-notice__actions {
++    display: flex;
++    flex-wrap: wrap;
++    gap: 0.5rem;
++    margin-top: 1rem;
++  }
++
++  .cookie-notice__actions button {
++    min-height: 2.75rem;
++    padding: 0.4rem 0.8rem;
++    border: 1px solid #dce2eb;
++    border-radius: 0.55rem;
++    color: #0f172a;
++    font-size: 0.8rem;
++    font-weight: 700;
++  }
++
++  .cookie-notice__actions button:first-child {
++    border-color: #0063ee;
++    background: #0063ee;
++    color: #fff;
++  }
++
++  .cookie-notice__actions button:first-child:hover {
++    background: #0053ca;
++  }
++
++  .cookie-notice__actions .cookie-notice__custom {
++    border-color: transparent;
++    color: #0057d1;
++  }
++
++  .cookie-notice :is(button, a, input):focus-visible {
++    outline: 2px solid #0063ee;
++    outline-offset: 2px;
++  }
++}
+diff --git a/frontend/src/components/CookieConsent/CookieConsent.jsx b/frontend/src/components/CookieConsent/CookieConsent.jsx
+new file mode 100644
+index 0000000000000000000000000000000000000000..490ece7c096f121874a812050ccc1d5296ad342f
+--- /dev/null
++++ b/frontend/src/components/CookieConsent/CookieConsent.jsx
+@@ -0,0 +1,120 @@
++import { useEffect, useRef, useState } from 'react';
++import { Link } from 'react-router-dom';
++import { LuCookie as Cookie, LuX as X } from 'react-icons/lu';
++import './CookieConsent.css';
++
++const chaveConsentimento = 'nexo_cookie_consent';
++const eventoPreferencias = 'nexo:preferencias-cookies';
++
++export function BotaoPreferenciasCookies({ children, className }) {
++  return (
++    <button
++      type="button"
++      className={className}
++      onClick={(evento) => window.dispatchEvent(new CustomEvent(eventoPreferencias, { detail: evento.currentTarget }))}
++    >
++      {children}
++    </button>
++  );
++}
++
++export function ConsentimentoCookies() {
++  const [visivel, definirVisivel] = useState(false);
++  const [personalizar, definirPersonalizar] = useState(false);
++  const [metricas, definirMetricas] = useState(false);
++  const botaoFechar = useRef(null);
++  const botaoOrigem = useRef(null);
++
++  useEffect(() => {
++    let temporizador;
++
++    function abrirPreferencias(evento) {
++      window.clearTimeout(temporizador);
++      try {
++        const guardado = localStorage.getItem(chaveConsentimento);
++        definirMetricas(guardado === 'accepted' || JSON.parse(guardado)?.analytics === true);
++      } catch {
++        definirMetricas(false);
++      }
++      botaoOrigem.current = evento.detail;
++      definirPersonalizar(true);
++      definirVisivel(true);
++      botaoFechar.current?.focus();
++    }
++
++    temporizador = window.setTimeout(() => {
++      try {
++        if (!localStorage.getItem(chaveConsentimento)) definirVisivel(true);
++      } catch {
++        definirVisivel(true);
++      }
++    }, 1200);
++    window.addEventListener(eventoPreferencias, abrirPreferencias);
++    return () => {
++      window.clearTimeout(temporizador);
++      window.removeEventListener(eventoPreferencias, abrirPreferencias);
++    };
++  }, []);
++
++  useEffect(() => {
++    if (visivel && botaoOrigem.current) botaoFechar.current?.focus();
++  }, [visivel]);
++
++  function fechar() {
++    definirVisivel(false);
++    definirPersonalizar(false);
++    botaoOrigem.current?.focus();
++    botaoOrigem.current = null;
++  }
++
++  function guardar(analytics, functional) {
++    try {
++      localStorage.setItem(chaveConsentimento, JSON.stringify({
++        essential: true,
++        analytics,
++        functional,
++        date: new Date().toISOString(),
++      }));
++    } catch {
++    }
++    fechar();
++  }
++
++  if (!visivel) return null;
++
++  return (
++    <section className="cookie-notice" aria-labelledby="cookie-notice-title" data-skip-scroll-reveal
++      onKeyDown={(evento) => { if (evento.key === 'Escape') fechar(); }}>
++      <header className="cookie-notice__header">
++        <Cookie aria-hidden="true" />
++        <h2 id="cookie-notice-title">{personalizar ? 'Preferências de cookies' : 'Privacidade e cookies'}</h2>
++        <button ref={botaoFechar} type="button" onClick={fechar} className="cookie-notice__close" aria-label="Fechar aviso de cookies">
++          <X aria-hidden="true" />
++        </button>
++      </header>
++      <p>Usamos cookies essenciais para manter a sessão. Podes escolher se queres permitir métricas anónimas. <Link to="/privacidade">Política de privacidade</Link>.</p>
++      {personalizar && (
++        <div className="cookie-notice__settings">
++          <div><strong>Essenciais</strong><span>Sempre ativos</span></div>
++          <label><strong>Métricas anónimas</strong><input type="checkbox" checked={metricas} onChange={(evento) => definirMetricas(evento.target.checked)} /></label>
++        </div>
++      )}
++      <div className="cookie-notice__actions">
++        {personalizar ? (
++          <>
++            <button type="button" onClick={() => guardar(metricas, false)}>Guardar preferências</button>
++            <button type="button" onClick={() => definirPersonalizar(false)}>Voltar</button>
++          </>
++        ) : (
++          <>
++            <button type="button" onClick={() => guardar(true, true)}>Aceitar todos</button>
++            <button type="button" onClick={() => guardar(false, false)}>Apenas essenciais</button>
++            <button type="button" onClick={() => definirPersonalizar(true)} className="cookie-notice__custom">Personalizar</button>
++          </>
++        )}
++      </div>
++    </section>
++  );
++}
++
++export default ConsentimentoCookies;
+diff --git a/frontend/src/components/CookieConsent/index.js b/frontend/src/components/CookieConsent/index.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..7ad216069273b1096db7100d6ad63d96a8d3097f
+--- /dev/null
++++ b/frontend/src/components/CookieConsent/index.js
+@@ -0,0 +1,3 @@
++export * from './CookieConsent';
++
++export { default } from './CookieConsent';
+diff --git a/frontend/src/components/ProtectedRoute/ProtectedRoute.css b/frontend/src/components/ProtectedRoute/ProtectedRoute.css
+new file mode 100644
+index 0000000000000000000000000000000000000000..2851c7fe1019e111c0bf8e973ca5b953464084df
+--- /dev/null
++++ b/frontend/src/components/ProtectedRoute/ProtectedRoute.css
+@@ -0,0 +1,36 @@
++@layer components {
++  .protected-route-panel {
++    display: flex;
++    min-height: 60vh;
++    flex-direction: column;
++    align-items: center;
++    justify-content: center;
++    gap: 0.75rem;
++    --nexo-bg-opacity: 1;
++    background-color: rgb(250 250 250 / var(--nexo-bg-opacity, 1));
++    --nexo-text-opacity: 1;
++    color: rgb(82 82 82 / var(--nexo-text-opacity, 1));
++  }
++
++  .protected-route-panel-2 {
++    height: 2rem;
++    width: 2rem;
++    animation: spin 1s linear infinite;
++    border-radius: 9999px;
++    border-width: 2px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(37 99 235 / var(--nexo-border-opacity, 1));
++    border-top-color: transparent;
++  }
++
++  .protected-route-description {
++    font-family: var(--font-sans);
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 500;
++    text-transform: uppercase;
++    letter-spacing: 0.05em;
++    --nexo-text-opacity: 1;
++    color: rgb(150 150 150 / var(--nexo-text-opacity, 1));
++  }
++}
+diff --git a/frontend/src/components/ProtectedRoute/ProtectedRoute.jsx b/frontend/src/components/ProtectedRoute/ProtectedRoute.jsx
+new file mode 100644
+index 0000000000000000000000000000000000000000..c4b7d9b04d78b9a86516ea19e582151a4babc992
+--- /dev/null
++++ b/frontend/src/components/ProtectedRoute/ProtectedRoute.jsx
+@@ -0,0 +1,77 @@
++import './ProtectedRoute.css';
++import { podeEnsinar } from '../../utils/permissions';
++import { Navigate, useLocation } from 'react-router-dom';
++import { useAutenticacao } from '../../contexts/AuthContext';
++import { Botao } from '../Button';
++import { EsqueletoPagina } from '../Skeleton';
++
++export const RotaProtegida = ({ children: conteudoFilho, requiredRole: obrigatorioCargo }) => {
++  const {
++    user: utilizador,
++    isLoading: isCarregamento,
++    sessionError: sessaoErro,
++    retrySession: retrySessao,
++  } = useAutenticacao();
++  const localizacao = useLocation();
++  if (isCarregamento) {
++    return <EsqueletoPagina label="A verificar credenciais de segurança" />;
++  }
++
++  if (sessaoErro) {
++    return (
++      <div
++        className="protected-route-panel"
++        role="alert"
++      >
++        <p>{sessaoErro}</p>
++        <Botao onClick={retrySessao}>Tentar novamente</Botao>
++      </div>
++    );
++  }
++
++  if (!utilizador) {
++    return (
++      <Navigate
++        to="/entrar"
++        state={{
++          from: localizacao,
++        }}
++        replace
++      />
++    );
++  }
++
++  if (obrigatorioCargo) {
++    const isAuthorized =
++      obrigatorioCargo === 'CREATOR'
++        ? podeEnsinar(utilizador)
++        : utilizador.role === obrigatorioCargo || utilizador.role === 'ADMIN';
++    if (!isAuthorized) {
++      if (obrigatorioCargo === 'CREATOR') {
++        if (utilizador.role === 'ADMIN')
++          return (
++            <Navigate
++              to="/administracao"
++              replace
++            />
++          );
++
++        return (
++          <Navigate
++            to="/formador/candidatar"
++            replace
++          />
++        );
++      }
++
++      return (
++        <Navigate
++          to="/painel"
++          replace
++        />
++      );
++    }
++  }
++
++  return conteudoFilho;
++};
+diff --git a/frontend/src/components/ProtectedRoute/index.js b/frontend/src/components/ProtectedRoute/index.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..ff7ce40a1e9fb5d9ab8caf9d8468174b960bebba
+--- /dev/null
++++ b/frontend/src/components/ProtectedRoute/index.js
+@@ -0,0 +1 @@
++export * from './ProtectedRoute';
+diff --git a/frontend/src/pages/LoginPage/LoginPage.jsx b/frontend/src/pages/LoginPage/LoginPage.jsx
+new file mode 100644
+index 0000000000000000000000000000000000000000..d67cb5f2fbf1bef7cd691d29a9a7debf8dae800b
+--- /dev/null
++++ b/frontend/src/pages/LoginPage/LoginPage.jsx
+@@ -0,0 +1,80 @@
++import { useRef, useState } from 'react';
++import { Link, useNavigate, useLocation, Navigate } from 'react-router-dom';
++import { EstruturaAcesso } from '../../components/PublicPages/PublicPages';
++import { CampoAcesso, mostrarErrosAcesso } from '../../components/PublicPages/CamposAcesso';
++import { SEO } from '../../components/SEO';
++import { useAutenticacao } from '../../contexts/AuthContext';
++
++const destinosPorCargo = { ADMIN: '/administracao', CREATOR: '/formador' };
++
++export function PaginaIniciarSessao() {
++  const { iniciarSessao, user } = useAutenticacao();
++  const [erros, definirErros] = useState({});
++  const [falha, definirFalha] = useState('');
++  const [aEnviar, definirEnvio] = useState(false);
++  const envioEmCurso = useRef(false);
++  const navigate = useNavigate();
++  const localizacao = useLocation();
++  const obterDestino = (cargo) => localizacao.state?.from?.pathname || destinosPorCargo[cargo] || '/painel';
++
++  if (user) return <Navigate to={obterDestino(user.role)} replace />;
++
++  function limparCampo(evento) {
++    const { name } = evento.target;
++    definirErros((anteriores) => anteriores[name] ? { ...anteriores, [name]: undefined } : anteriores);
++    definirFalha('');
++  }
++
++  async function submeter(evento) {
++    evento.preventDefault();
++    if (envioEmCurso.current) return;
++    const formulario = evento.currentTarget;
++    const campos = new FormData(formulario);
++    const identificador = campos.get('iniciarSessao').trim();
++    const password = campos.get('password');
++    const problemas = {};
++    if (!identificador) problemas.iniciarSessao = 'Introduz o teu e-mail ou nome de utilizador.';
++    else if (identificador.length > 254) problemas.iniciarSessao = 'O e-mail ou nome de utilizador é demasiado longo.';
++    if (!password) problemas.password = 'Introduz a tua palavra-passe.';
++    else if ([...password].length > 128) problemas.password = 'A palavra-passe é demasiado longa.';
++    definirFalha('');
++    if (mostrarErrosAcesso(formulario, problemas, definirErros)) return;
++
++    envioEmCurso.current = true;
++    definirEnvio(true);
++    try {
++      const utilizador = await iniciarSessao({ iniciarSessao: identificador, password }, campos.has('remember'));
++      navigate(obterDestino(utilizador?.role), { replace: true });
++    } catch (erro) {
++      if (!mostrarErrosAcesso(formulario, erro.campos || {}, definirErros)) {
++        definirFalha(erro.status === 401
++          ? 'O e-mail, o nome de utilizador ou a palavra-passe estão incorretos.'
++          : erro.status && erro.status < 500 ? erro.message : 'Não foi possível iniciar sessão. Tenta novamente.');
++      }
++    } finally {
++      envioEmCurso.current = false;
++      definirEnvio(false);
++    }
++  }
++
++  return (
++    <>
++      <SEO title="Iniciar sessão — NEXO" description="Acede à tua conta NEXO." canonical="/entrar" />
++      <EstruturaAcesso titulo="Iniciar sessão">
++        {falha && <p className="public-auth__error" role="alert">{falha}</p>}
++        <form className="public-auth__form" onSubmit={submeter} onChange={limparCampo} noValidate aria-busy={aEnviar}>
++          <CampoAcesso id="login-identifier" name="iniciarSessao" label="E-mail ou nome de utilizador" autoComplete="username" autoCapitalize="none" spellCheck={false} erro={erros.iniciarSessao} />
++          <CampoAcesso id="login-password" name="password" label="Palavra-passe" type="password" autoComplete="current-password" erro={erros.password} />
++          <div className="public-auth__check">
++            <input id="remember" name="remember" type="checkbox" />
++            <label htmlFor="remember">Manter a sessão iniciada</label>
++          </div>
++          <button type="submit" disabled={aEnviar} className="public-auth__submit">{aEnviar ? 'A entrar…' : 'Iniciar sessão'}</button>
++        </form>
++        <p className="public-auth__alternate">Ainda não tens conta? <Link to="/registar">Criar conta</Link></p>
++      </EstruturaAcesso>
++    </>
++  );
++}
++
++export default PaginaIniciarSessao;
+diff --git a/frontend/src/pages/LoginPage/index.js b/frontend/src/pages/LoginPage/index.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..8f967b7bf0dd7367d8af19e7dd3919200718f322
+--- /dev/null
++++ b/frontend/src/pages/LoginPage/index.js
+@@ -0,0 +1,3 @@
++export { default } from './LoginPage.jsx';
++
++export * from './LoginPage.jsx';
+diff --git a/frontend/src/pages/RegisterPage/RegisterPage.jsx b/frontend/src/pages/RegisterPage/RegisterPage.jsx
+new file mode 100644
+index 0000000000000000000000000000000000000000..15c3d70b145e05fd6f4de76b6d438498731b2fcb
+--- /dev/null
++++ b/frontend/src/pages/RegisterPage/RegisterPage.jsx
+@@ -0,0 +1,145 @@
++import { useRef, useState } from 'react';
++import { Link, useNavigate, Navigate } from 'react-router-dom';
++import { EstruturaAcesso } from '../../components/PublicPages/PublicPages';
++import { CampoAcesso, mostrarErrosAcesso } from '../../components/PublicPages/CamposAcesso';
++import { SEO } from '../../components/SEO';
++import { useAutenticacao } from '../../contexts/AuthContext';
++
++const emDesenvolvimentoLocal = import.meta.env.DEV &&
++  ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname);
++
++const regras = [
++  ['Pelo menos 13 caracteres', (valor) => [...valor].length >= 13],
++  ['Uma letra maiúscula', (valor) => /\p{Lu}/u.test(valor)],
++  ['Uma letra minúscula', (valor) => /\p{Ll}/u.test(valor)],
++  ['Um número', (valor) => /\p{Nd}/u.test(valor)],
++  ['Um símbolo, como !, # ou ?', (valor) => /[\p{P}\p{S}]/u.test(valor)],
++];
++
++function validarRegisto(formulario, { name, username, email, password, confirmPassword, termosAceites }) {
++  const erros = {};
++  if ([...name].length < 2 || [...name].length > 80) erros.name = 'Introduz um nome com 2 a 80 caracteres.';
++  if (!/^[a-zA-Z0-9_]{3,30}$/.test(username)) erros.username = 'Usa 3 a 30 letras sem acentos, algarismos ou _.';
++  if (formulario.elements.email.validity.typeMismatch || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/u.test(email)) {
++    erros.email = 'Introduz um e-mail válido.';
++  }
++  if (new TextEncoder().encode(password).length > 72) erros.password = 'A palavra-passe é demasiado longa. Encurta-a ou usa menos símbolos.';
++  else if (/\p{Cc}/u.test(password)) erros.password = 'Remove os caracteres de controlo.';
++  else if (regras.some(([, valida]) => !valida(password))) erros.password = 'Cumpre todos os requisitos da lista.';
++  if (!confirmPassword) erros.confirmPassword = 'Repete a palavra-passe.';
++  else if (confirmPassword !== password) erros.confirmPassword = 'As palavras-passe não coincidem.';
++  if (!termosAceites) erros.termosAceites = 'Aceita os termos e a política de privacidade para continuar.';
++  return erros;
++}
++
++export function PaginaRegisto() {
++  const { registar, user } = useAutenticacao();
++  const [erros, definirErros] = useState({});
++  const [falha, definirFalha] = useState('');
++  const [aEnviar, definirEnvio] = useState(false);
++  const [palavraPasseAtual, definirPalavraPasseAtual] = useState('');
++  const envioEmCurso = useRef(false);
++  const navigate = useNavigate();
++
++  if (user) return <Navigate to="/painel" replace />;
++
++  function limparCampo(evento) {
++    const { name, value } = evento.target;
++    if (name === 'password') definirPalavraPasseAtual(value);
++    definirErros((anteriores) => anteriores[name] || (name === 'password' && anteriores.confirmPassword)
++      ? { ...anteriores, [name]: undefined, ...(name === 'password' && { confirmPassword: undefined }) }
++      : anteriores);
++    definirFalha('');
++  }
++
++  function preencherDadosDeTeste(evento) {
++    const campos = evento.currentTarget.form.elements;
++    const codigo = crypto.randomUUID().slice(0, 8);
++    const palavraPasse = `NexoTeste1-${codigo}!`;
++    campos.name.value = 'Conta de teste';
++    campos.username.value = `teste_${codigo}`;
++    campos.email.value = `teste_${codigo}@example.test`;
++    campos.password.value = palavraPasse;
++    campos.confirmPassword.value = palavraPasse;
++    definirPalavraPasseAtual(palavraPasse);
++    definirErros({});
++    definirFalha('');
++    campos.termosAceites.focus();
++  }
++
++  async function submeter(evento) {
++    evento.preventDefault();
++    if (envioEmCurso.current) return;
++    const formulario = evento.currentTarget;
++    const campos = new FormData(formulario);
++    const dados = {
++      name: campos.get('name').trim(),
++      username: campos.get('username').trim(),
++      email: campos.get('email').trim(),
++      password: campos.get('password'),
++      termosAceites: campos.has('termosAceites'),
++    };
++    definirFalha('');
++    if (mostrarErrosAcesso(formulario, validarRegisto(formulario, { ...dados, confirmPassword: campos.get('confirmPassword') }), definirErros)) return;
++
++    envioEmCurso.current = true;
++    definirEnvio(true);
++    try {
++      await registar(dados);
++      navigate('/painel');
++    } catch (erro) {
++      if (!mostrarErrosAcesso(formulario, erro.campos || {}, definirErros)) {
++        if (erro.status && erro.status < 500) definirFalha(erro.message);
++        else if (emDesenvolvimentoLocal) definirFalha('A API do NEXO não respondeu. Abre o start.bat e usa o endereço indicado na janela.');
++        else definirFalha('Não foi possível criar a conta. Tenta novamente.');
++      }
++    } finally {
++      envioEmCurso.current = false;
++      definirEnvio(false);
++    }
++  }
++
++  return (
++    <>
++      <SEO title="Criar conta — NEXO" description="Cria uma conta gratuita no NEXO." canonical="/registar" />
++      <EstruturaAcesso titulo="Criar conta">
++        {falha && <p className="public-auth__error" role="alert">{falha}</p>}
++        <form className="public-auth__form" onSubmit={submeter} onChange={limparCampo} noValidate aria-busy={aEnviar}>
++          {emDesenvolvimentoLocal && (
++            <button type="button" className="public-auth__test-fill" disabled={aEnviar} onClick={preencherDadosDeTeste}>
++              Preencher dados de teste
++            </button>
++          )}
++          <CampoAcesso id="register-name" name="name" label="Nome completo" autoComplete="name" erro={erros.name} />
++          <CampoAcesso id="register-username" name="username" label="Nome de utilizador" autoComplete="username" autoCapitalize="none" spellCheck={false} erro={erros.username} />
++          <CampoAcesso id="register-email" name="email" label="E-mail" type="email" autoComplete="email" erro={erros.email} />
++          <div className="public-auth__columns">
++            <CampoAcesso id="register-password" name="password" label="Palavra-passe" type="password" autoComplete="new-password" erro={erros.password} aria-describedby="register-password-rules" />
++            <CampoAcesso id="register-confirmPassword" name="confirmPassword" label="Confirmar palavra-passe" type="password" autoComplete="new-password" textoVisibilidade="confirmação da palavra-passe" erro={erros.confirmPassword} />
++          </div>
++          <ul id="register-password-rules" className="public-auth__rules" aria-label="Requisitos da palavra-passe">
++            {regras.map(([texto, valida]) => {
++              const cumprida = valida(palavraPasseAtual);
++              return <li key={texto} data-valid={cumprida}><span aria-hidden="true">{cumprida ? '✓' : '○'}</span><span className="public-auth__rule-status">{cumprida ? 'Cumprido. ' : 'Por cumprir. '}</span>{texto}</li>;
++            })}
++          </ul>
++          <div>
++            <div className="public-auth__check">
++              <input id="accept-terms" name="termosAceites" type="checkbox" required
++                aria-invalid={Boolean(erros.termosAceites)} aria-describedby={erros.termosAceites ? 'accept-terms-message' : undefined} />
++              <label htmlFor="accept-terms">
++                Li e aceito os <Link to="/termos" target="_blank">termos de utilização</Link> e a{' '}
++                <Link to="/privacidade" target="_blank">política de privacidade</Link>.
++              </label>
++            </div>
++            {erros.termosAceites && <p className="public-auth__field-error" id="accept-terms-message">{erros.termosAceites}</p>}
++          </div>
++          <button type="submit" disabled={aEnviar} className="public-auth__submit">{aEnviar ? 'A criar conta…' : 'Criar conta'}</button>
++        </form>
++        <p className="public-auth__alternate">Já tens conta? <Link to="/entrar">Iniciar sessão</Link></p>
++      </EstruturaAcesso>
++    </>
++  );
++}
++
++export default PaginaRegisto;
+diff --git a/frontend/src/pages/RegisterPage/index.js b/frontend/src/pages/RegisterPage/index.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..d4ffdb3e81a6a93b8a7a5a97d208bee807040ed0
+--- /dev/null
++++ b/frontend/src/pages/RegisterPage/index.js
+@@ -0,0 +1,3 @@
++export { default } from './RegisterPage.jsx';
++
++export * from './RegisterPage.jsx';

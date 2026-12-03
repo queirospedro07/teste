@@ -1,0 +1,269 @@
+From 66960ae2935bab154485b906a52e414e886c7c7b Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Tiago=20Martins=20=28Simula=C3=A7=C3=A3o=29?=
+ <tiago.martins@example.invalid>
+Date: Tue, 1 Dec 2026 23:26:01 +0000
+Subject: [PATCH] =?UTF-8?q?Refor=C3=A7ar=20o=20arranque=20de=20produ=C3=A7?=
+ =?UTF-8?q?=C3=A3o=20e=20a=20compatibilidade=20das=20migra=C3=A7=C3=B5es?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Atualizar dependências do servidor, declarar o transporte de e-mail usado pelo módulo preparatório e recusar bases com contas de demonstração em produção. Aceitar finais de linha equivalentes durante a verificação de migrações.
+---
+ backend/check-production.js      | 14 ++-------
+ backend/package-lock.json        | 50 ++++++++++++++++----------------
+ backend/package.json             |  3 +-
+ backend/src/config/production.js | 12 ++++++++
+ backend/src/database/schema.js   | 13 +++++++--
+ backend/src/server.js            |  5 ++--
+ 6 files changed, 55 insertions(+), 42 deletions(-)
+
+diff --git a/backend/check-production.js b/backend/check-production.js
+index 2c6c4597ffca898754f70186ab927808be12b646..c69e0aba3a00d3a8311656002ecf6487c300ca9a 100644
+--- a/backend/check-production.js
++++ b/backend/check-production.js
+@@ -1,21 +1,13 @@
+ require('./src/config/environment.js');
+ 
+-const { validarAmbienteProducao } = require('./src/config/production.js');
+-const { obterConjuntoLigacoes, fecharBaseDados } = require('./src/database/connection.js');
++const { validarAmbienteProducao, verificarContasProducao } = require('./src/config/production.js');
++const { fecharBaseDados } = require('./src/database/connection.js');
+ 
+ async function principal() {
+   const erros = validarAmbienteProducao(process.env);
+   if (erros.length) throw new Error(erros.join('\n'));
+ 
+-  const { rows: registos } = await obterConjuntoLigacoes().query(
+-    "SELECT COUNT(*)::int AS count FROM utilizadores WHERE id LIKE 'demo-%'",
+-  );
+-  if (registos[0].count) {
+-    throw new Error(
+-      'Existem contas de demonstração. Use uma base de produção limpa ou reveja essas contas antes da publicação.',
+-    );
+-  }
+-
++  await verificarContasProducao();
+   console.log('Configuração de produção e PostgreSQL verificados.');
+ }
+ 
+diff --git a/backend/package-lock.json b/backend/package-lock.json
+index 5e1c5297b405df90d63e0f31dc04b11b2ee6070e..eaf789991ad972071598bcb569cd033d0f2162eb 100644
+--- a/backend/package-lock.json
++++ b/backend/package-lock.json
+@@ -17,9 +17,10 @@
+         "express-validator": "^7.3.2",
+         "helmet": "^8.3.0",
+         "jsonwebtoken": "^9.0.2",
++        "nodemailer": "^10.6.2",
+         "pdfkit": "^0.21.0",
+         "pg": "^8.23.1",
+-        "socket.io": "^4.8.1"
++        "socket.io": "^4.8.4"
+       },
+       "devDependencies": {
+         "embedded-postgres": "18.7.0-beta.19"
+@@ -248,15 +249,6 @@
+       "integrity": "sha512-PCVAQswWemu6UdxsDFFX/+gVeYqKAod3D3UVm91jHwynguOwAvYPhx8nNlM++NqRcK6CxxpUafjmhIdKiHibqg==",
+       "license": "MIT"
+     },
+-    "node_modules/base64id": {
+-      "version": "2.0.0",
+-      "resolved": "https://registry.npmjs.org/base64id/-/base64id-2.0.0.tgz",
+-      "integrity": "sha512-lGe34o6EHj9y3Kts9R4ZYs/Gr+6N7MCaMlIFA3F1R2O5/m7K06AxfSeO5530PEERE6/WyEg3lsuyw4GHlPZHog==",
+-      "license": "MIT",
+-      "engines": {
+-        "node": "^4.5.0 || >= 5.9"
+-      }
+-    },
+     "node_modules/bcryptjs": {
+       "version": "2.4.3",
+       "resolved": "https://registry.npmjs.org/bcryptjs/-/bcryptjs-2.4.3.tgz",
+@@ -499,9 +491,9 @@
+       }
+     },
+     "node_modules/engine.io": {
+-      "version": "6.6.10",
+-      "resolved": "https://registry.npmjs.org/engine.io/-/engine.io-6.6.10.tgz",
+-      "integrity": "sha512-9/lX2bdlizlCXMHRMOIm03VBQHQYC7VvydcxtTAUJRxNW1QzM/2PMFSmr6h/lCiMHcyCP6abK+t9Q+j4vekk8Q==",
++      "version": "6.6.13",
++      "resolved": "https://registry.npmjs.org/engine.io/-/engine.io-6.6.13.tgz",
++      "integrity": "sha512-KoGsH77uceU1N1dyTEYgHTsEk9aEpwraBlzGtgph/OiCX5v3S27h/uwqKi8K2QLxWNoHDKWE/jW0bWbQrwwSmQ==",
+       "license": "MIT",
+       "dependencies": {
+         "@types/cors": "^2.8.12",
+@@ -512,7 +504,7 @@
+         "cors": "~2.8.5",
+         "debug": "~4.4.1",
+         "engine.io-parser": "~5.2.1",
+-        "ws": "~8.21.0"
++        "ws": "^8.23.0"
+       },
+       "engines": {
+         "node": ">=10.2.0"
+@@ -1108,6 +1100,15 @@
+         "node": ">= 0.6"
+       }
+     },
++    "node_modules/nodemailer": {
++      "version": "10.6.2",
++      "resolved": "https://registry.npmjs.org/nodemailer/-/nodemailer-10.6.2.tgz",
++      "integrity": "sha512-YZFYjE+wUnu1/lCmB/maoHrU2S1WEsHX+1+91CBX4YCEuvr+Gh/ZJ0GWlaaUJ0iMfzKwYEBXfOK4YO5QLEbRMw==",
++      "license": "MIT-0",
++      "engines": {
++        "node": ">=20.0.0"
++      }
++    },
+     "node_modules/object-assign": {
+       "version": "4.1.1",
+       "resolved": "https://registry.npmjs.org/object-assign/-/object-assign-4.1.1.tgz",
+@@ -1535,13 +1536,12 @@
+       }
+     },
+     "node_modules/socket.io": {
+-      "version": "4.8.3",
+-      "resolved": "https://registry.npmjs.org/socket.io/-/socket.io-4.8.3.tgz",
+-      "integrity": "sha512-2Dd78bqzzjE6KPkD5fHZmDAKRNe3J15q+YHDrIsy9WEkqttc7GY+kT9OBLSMaPbQaEd0x1BjcmtMtXkfpc+T5A==",
++      "version": "4.8.4",
++      "resolved": "https://registry.npmjs.org/socket.io/-/socket.io-4.8.4.tgz",
++      "integrity": "sha512-9ZV9zg8vN8hO3Y25DhR7nUkJ1VDnBhq5O/JrXhFT9s6+F0gqytSASTHVfCFc2mJXaTfARroErplXlzFWwETZqQ==",
+       "license": "MIT",
+       "dependencies": {
+         "accepts": "~1.3.4",
+-        "base64id": "~2.0.0",
+         "cors": "~2.8.5",
+         "debug": "~4.4.1",
+         "engine.io": "~6.6.0",
+@@ -1553,13 +1553,13 @@
+       }
+     },
+     "node_modules/socket.io-adapter": {
+-      "version": "2.5.8",
+-      "resolved": "https://registry.npmjs.org/socket.io-adapter/-/socket.io-adapter-2.5.8.tgz",
+-      "integrity": "sha512-6Oy52pbg+kvdCVvjcN+FnY7BvxZ7cIHNScbvztT/It5d0vbwoJoVZmF2gjJmnV0/4WlXRfG15zc45ySk9Ah8bw==",
++      "version": "2.5.9",
++      "resolved": "https://registry.npmjs.org/socket.io-adapter/-/socket.io-adapter-2.5.9.tgz",
++      "integrity": "sha512-SEuWaysGaqPiGApa6nvwVI5u/7k0U6em6XF4A4RbR8GY1kZUbNDAzw6v9HK/cZ0UQFcdayjLjBYxKjaB1/yPQw==",
+       "license": "MIT",
+       "dependencies": {
+         "debug": "~4.4.1",
+-        "ws": "~8.21.0"
++        "ws": "^8.23.0"
+       }
+     },
+     "node_modules/socket.io-adapter/node_modules/debug": {
+@@ -1748,9 +1748,9 @@
+       }
+     },
+     "node_modules/ws": {
+-      "version": "8.21.3",
+-      "resolved": "https://registry.npmjs.org/ws/-/ws-8.21.3.tgz",
+-      "integrity": "sha512-201TZ/kPWxoPr/OKWjquZR1SWKXcvxdH+e1xrx89b3YbmzLMFCLfnaG1HFIgWzJOEWZ7MvpK++odZufgYR50Rw==",
++      "version": "8.23.1",
++      "resolved": "https://registry.npmjs.org/ws/-/ws-8.23.1.tgz",
++      "integrity": "sha512-1rzWDSN0NOi3tpwgHsQExjWRoKUGtjCkJ2gZRaaRtzhYLboMytOI9pj9PU7yCgY37auqdd4OyLofZDbkeuZmPA==",
+       "license": "MIT",
+       "engines": {
+         "node": ">=10.0.0"
+diff --git a/backend/package.json b/backend/package.json
+index c4ec559de05a7f2e3f9588e6eaec7729394a2ad9..3dc0a353f5e6e95d28e32fde8b70474f916c20f1 100644
+--- a/backend/package.json
++++ b/backend/package.json
+@@ -31,9 +31,10 @@
+     "express-validator": "^7.3.2",
+     "helmet": "^8.3.0",
+     "jsonwebtoken": "^9.0.2",
++    "nodemailer": "^10.6.2",
+     "pdfkit": "^0.21.0",
+     "pg": "^8.23.1",
+-    "socket.io": "^4.8.1"
++    "socket.io": "^4.8.4"
+   },
+   "devDependencies": {
+     "embedded-postgres": "18.7.0-beta.19"
+diff --git a/backend/src/config/production.js b/backend/src/config/production.js
+index 5b543ab187f308b34b95a52b7cb41c0266ec8245..c3c1f046370986975794917d502a72460f6e53f3 100644
+--- a/backend/src/config/production.js
++++ b/backend/src/config/production.js
+@@ -1,3 +1,5 @@
++const { consultarUm } = require('../database/connection.js');
++
+ function validarAmbienteProducao(ambiente) {
+   const erros = [];
+   if (ambiente.NODE_ENV !== 'production') {
+@@ -69,4 +71,14 @@ function validarAmbienteProducao(ambiente) {
+   return erros;
+ }
+ 
++async function verificarContasProducao() {
++  const contaDemo = await consultarUm("SELECT 1 FROM utilizadores WHERE id LIKE 'demo-%' LIMIT 1");
++  if (contaDemo) {
++    throw new Error(
++      'Existem contas de demonstração. Use uma base de produção limpa ou reveja essas contas antes da publicação.',
++    );
++  }
++}
++
+ exports.validarAmbienteProducao = validarAmbienteProducao;
++exports.verificarContasProducao = verificarContasProducao;
+diff --git a/backend/src/database/schema.js b/backend/src/database/schema.js
+index 2c6714c92222dfbef2413e130dc304c07c0c4ee3..2fa67f3caa5c1c97eeabe78f1cc51188a701b8bd 100644
+--- a/backend/src/database/schema.js
++++ b/backend/src/database/schema.js
+@@ -5,6 +5,10 @@ const {
+ const { createHash: criarResumo } = require('node:crypto');
+ const { obterConjuntoLigacoes } = require('./connection.js');
+ 
++function calcularChecksum(sql) {
++  return criarResumo('sha256').update(sql).digest('hex');
++}
++
+ async function executarMigracoes(conjuntoLigacoes = obterConjuntoLigacoes()) {
+   const client = await conjuntoLigacoes.connect();
+   try {
+@@ -22,17 +26,20 @@ async function executarMigracoes(conjuntoLigacoes = obterConjuntoLigacoes()) {
+         require('node:path').resolve(__dirname, `./migrations/${nome}`),
+         'utf8',
+       );
+-      const checksum = criarResumo('sha256').update(sql).digest('hex');
++      const checksum = calcularChecksum(sql);
+       const existente = (
+         await client.query('SELECT checksum FROM nexo_migrations WHERE name = $1', [nome])
+       ).rows[0];
+       if (existente && existente.checksum !== checksum) {
++        const sqlLf = sql.replace(/\r\n/g, '\n');
++        const resumos = [checksum, calcularChecksum(sqlLf), calcularChecksum(sqlLf.replace(/\n/g, '\r\n'))];
+         const atualizacaoDisponivel = require('node:fs').existsSync(
+           require('node:path').join(diretorio, '006_atualizar_consultas_portugues.sql'),
+         );
+         if (
+-          !atualizacaoDisponivel ||
+-          !reconhecerConsultaAnterior(nome, existente.checksum, checksum)
++          !resumos.includes(existente.checksum) &&
++          (!atualizacaoDisponivel ||
++            !resumos.some((resumo) => reconhecerConsultaAnterior(nome, existente.checksum, resumo)))
+         )
+           throw new Error(
+             `A migração ${nome} foi alterada depois de aplicada. Resumo aplicado: ${existente.checksum}; resumo do ficheiro: ${checksum}.`,
+diff --git a/backend/src/server.js b/backend/src/server.js
+index 533eef58153bb9ddfdf342b51130e2b8d446b77a..dbf471e87803a12c8ab65637d2e703ad14ee810a 100644
+--- a/backend/src/server.js
++++ b/backend/src/server.js
+@@ -1,6 +1,6 @@
+ require('./config/environment.js');
++const { validarAmbienteProducao, verificarContasProducao } = require('./config/production.js');
+ if (process.env.NODE_ENV === 'production') {
+-  const { validarAmbienteProducao } = require('./config/production.js');
+   const erros = validarAmbienteProducao(process.env);
+   if (erros.length) throw new Error(`Configuração de produção inválida:\n${erros.join('\n')}`);
+ }
+@@ -27,7 +27,8 @@ configurarSocketIO(io);
+ aplicacao.set('io', io);
+ 
+ ligarBaseDados()
+-  .then(() => {
++  .then(async () => {
++    if (process.env.NODE_ENV === 'production') await verificarContasProducao();
+     servidor.listen(PORT, HOST, () => {
+       const porta = servidor.address().port;
+       console.log(

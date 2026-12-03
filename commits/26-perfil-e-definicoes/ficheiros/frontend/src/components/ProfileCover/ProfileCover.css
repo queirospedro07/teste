@@ -1,0 +1,33 @@
+@layer components {
+  .profile-banner-surface {
+    position: relative;
+    overflow: hidden;
+    background: #0063ee;
+  }
+  .profile-banner-surface[data-preset='gradient-indigo'] {
+    background: #263d60;
+  }
+  .profile-banner-surface[data-preset='gradient-emerald'] {
+    background: #287044;
+  }
+  .profile-banner-surface[data-preset='gradient-sunset'] {
+    background: #a6461b;
+  }
+  .profile-banner-surface[data-preset='gradient-dusk'] {
+    background: #65428a;
+  }
+  .profile-banner-surface[data-preset='gradient-aurora'] {
+    background: #b52832;
+  }
+  .profile-banner-surface[data-preset='gradient-midnight'] {
+    background: #222222;
+  }
+  .profile-banner-surface[data-kind='color'] {
+    background: var(--banner-color);
+  }
+  .profile-banner-surface[data-kind='image'] {
+    background-image: var(--banner-image);
+    background-size: cover;
+    background-position: center;
+  }
+}

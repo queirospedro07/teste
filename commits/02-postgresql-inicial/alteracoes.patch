@@ -1,0 +1,427 @@
+From 6ca31717ceb0abf0bf1d1cdbffc6049c9f6e2e96 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Tiago=20Martins=20=28Simula=C3=A7=C3=A3o=29?=
+ <tiago.martins@example.invalid>
+Date: Sat, 7 Nov 2026 10:15:00 +0000
+Subject: [PATCH] Preparar o PostgreSQL e criar as primeiras contas
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Introduz a ligação ao PostgreSQL e o executor de migrações. O primeiro esquema contém contas, perfis e consentimentos.
+
+Cria contas, perfis e consentimentos com datas com fuso horário, valores booleanos e unicidade de email e nome de utilizador sem distinguir maiúsculas.
+
+Cria contas, perfis e consentimentos com datas com fuso horário, valores booleanos e unicidade de email e nome de utilizador sem distinguir maiúsculas.
+
+Cria contas, perfis e consentimentos com datas com fuso horário, valores booleanos e unicidade de email e nome de utilizador sem distinguir maiúsculas.
+
+Cria contas, perfis e consentimentos com datas com fuso horário, valores booleanos e unicidade de email e nome de utilizador sem distinguir maiúsculas.
+---
+ backend/src/config/environment.js             |   5 +
+ backend/src/database/connection.js            | 133 ++++++++++++++++++
+ backend/src/database/migrate.js               |  17 +++
+ .../migrations/001_02_contas-e-perfis.sql     |  93 ++++++++++++
+ backend/src/database/schema.js                | 118 ++++++++++++++++
+ 5 files changed, 366 insertions(+)
+ create mode 100644 backend/src/config/environment.js
+ create mode 100644 backend/src/database/connection.js
+ create mode 100644 backend/src/database/migrate.js
+ create mode 100644 backend/src/database/migrations/001_02_contas-e-perfis.sql
+ create mode 100644 backend/src/database/schema.js
+
+diff --git a/backend/src/config/environment.js b/backend/src/config/environment.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..11a16cd32b34f8b919020fe36ccfdc25894b5591
+--- /dev/null
++++ b/backend/src/config/environment.js
+@@ -0,0 +1,5 @@
++const dotenv = require('dotenv');
++
++dotenv.config({
++  path: require('node:path').resolve(__dirname, '../../.env'),
++});
+diff --git a/backend/src/database/connection.js b/backend/src/database/connection.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..e1ad80894bddbf9c4e16049c88d0b7a8f25dbc2f
+--- /dev/null
++++ b/backend/src/database/connection.js
+@@ -0,0 +1,133 @@
++require('../config/environment.js');
++
++const { AsyncLocalStorage } = require('node:async_hooks');
++const pg = require('pg');
++
++pg.types.setTypeParser(20, (valor) => Number(valor));
++pg.types.setTypeParser(1700, (valor) => Number(valor));
++pg.types.setTypeParser(1184, (valor) => new Date(valor).toISOString());
++
++let conjuntoLigacoes;
++const transacaoContexto = new AsyncLocalStorage();
++
++function obterConjuntoLigacoes() {
++  if (conjuntoLigacoes) return conjuntoLigacoes;
++  if (!process.env.DATABASE_URL)
++    throw new Error('Configure DATABASE_URL com a ligação PostgreSQL.');
++  const schema = process.env.DATABASE_SCHEMA || 'public';
++  if (!/^[a-z_][a-z0-9_]*$/.test(schema)) throw new Error('DATABASE_SCHEMA inválido.');
++  conjuntoLigacoes = new pg.Pool({
++    connectionString: process.env.DATABASE_URL,
++    max: 10,
++    connectionTimeoutMillis: 10000,
++    idleTimeoutMillis: 30000,
++    options: `-c search_path=${schema},public`,
++    ...(process.env.PGSSL === 'true'
++      ? {
++          ssl: {
++            rejectUnauthorized: true,
++          },
++        }
++      : {}),
++  });
++  conjuntoLigacoes.on('error', (erro) => console.error('Ligação PostgreSQL:', erro.message));
++
++  return conjuntoLigacoes;
++}
++
++async function query(sql, parametros = []) {
++  const client = transacaoContexto.getStore()?.client || obterConjuntoLigacoes();
++
++  return client.query(sql, parametros);
++}
++
++async function consultarUm(sql, parametros = []) {
++  return (await query(sql, parametros)).rows[0];
++}
++
++async function consultarTodos(sql, parametros = []) {
++  return (await query(sql, parametros)).rows;
++}
++
++async function executar(sql, parametros = []) {
++  const resultado = await query(sql, parametros);
++
++  return {
++    changes: resultado.rowCount,
++    rowCount: resultado.rowCount,
++  };
++}
++
++async function transacao(funcaoRetorno) {
++  const atual = transacaoContexto.getStore();
++  if (atual) {
++    const savepoint = `nested_${++atual.sequence}`;
++
++    await atual.client.query(`SAVEPOINT ${savepoint}`);
++    try {
++      const resultado = await funcaoRetorno();
++
++      await atual.client.query(`RELEASE SAVEPOINT ${savepoint}`);
++
++      return resultado;
++    } catch (erro) {
++      await atual.client.query(`ROLLBACK TO SAVEPOINT ${savepoint}`);
++      throw erro;
++    }
++  }
++
++  const client = await obterConjuntoLigacoes().connect();
++  try {
++    await client.query('BEGIN');
++
++    const resultado = await transacaoContexto.run(
++      {
++        client,
++        sequence: 0,
++      },
++      funcaoRetorno,
++    );
++
++    await client.query('COMMIT');
++
++    return resultado;
++  } catch (erro) {
++    await client.query('ROLLBACK');
++    throw erro;
++  } finally {
++    client.release();
++  }
++}
++
++async function bloquearTransacao(recurso) {
++  const atual = transacaoContexto.getStore();
++  if (!atual) throw new Error('O bloqueio exige uma transação ativa.');
++  await atual.client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [recurso]);
++}
++
++async function fecharBaseDados() {
++  if (conjuntoLigacoes) {
++    await conjuntoLigacoes.end();
++    conjuntoLigacoes = undefined;
++  }
++}
++
++async function ligarBaseDados() {
++  await obterConjuntoLigacoes().query('SELECT 1');
++
++  const { executarMigracoes } = require('./schema.js');
++
++  await executarMigracoes();
++
++  return obterConjuntoLigacoes();
++}
++
++exports.obterConjuntoLigacoes = obterConjuntoLigacoes;
++exports.query = query;
++exports.consultarUm = consultarUm;
++exports.consultarTodos = consultarTodos;
++exports.executar = executar;
++exports.transacao = transacao;
++exports.bloquearTransacao = bloquearTransacao;
++exports.fecharBaseDados = fecharBaseDados;
++exports.ligarBaseDados = ligarBaseDados;
+diff --git a/backend/src/database/migrate.js b/backend/src/database/migrate.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..280aaefae9ffcb4c5d154203d64eb32d7114f76f
+--- /dev/null
++++ b/backend/src/database/migrate.js
+@@ -0,0 +1,17 @@
++const { ligarBaseDados, fecharBaseDados } = require('./connection.js');
++
++async function principal() {
++  try {
++    await ligarBaseDados();
++    console.log('Migracoes PostgreSQL verificadas sem repor dados.');
++    await fecharBaseDados();
++  } catch (erro) {
++    console.error('Migração interrompida:', erro.message);
++    process.exitCode = 1;
++  }
++}
++
++principal().catch((erro) => {
++  console.error(erro.message);
++  process.exitCode = 1;
++});
+diff --git a/backend/src/database/migrations/001_02_contas-e-perfis.sql b/backend/src/database/migrations/001_02_contas-e-perfis.sql
+new file mode 100644
+index 0000000000000000000000000000000000000000..835c74aaf1260a9f161522f6b10455dad03bbec6
+--- /dev/null
++++ b/backend/src/database/migrations/001_02_contas-e-perfis.sql
+@@ -0,0 +1,93 @@
++CREATE TABLE consentimentos_utilizador (
++  id_utilizador text CONSTRAINT consentimentos_utilizador_id_utilizador_not_null NOT NULL,
++  termos_aceites_em timestamp with time zone CONSTRAINT consentimentos_utilizador_termos_aceites_em_not_null NOT NULL,
++  versao_termos text CONSTRAINT consentimentos_utilizador_versao_termos_not_null NOT NULL
++);
++
++CREATE TABLE perfis (
++  id text CONSTRAINT perfis_id_not_null NOT NULL,
++  id_utilizador text CONSTRAINT perfis_id_utilizador_not_null NOT NULL,
++  titulo_perfil text,
++  url_banner text,
++  e_publico boolean DEFAULT true CONSTRAINT perfis_e_publico_not_null NOT NULL,
++  mostrar_biografia boolean DEFAULT true CONSTRAINT perfis_mostrar_biografia_not_null NOT NULL,
++  mostrar_localizacao boolean DEFAULT true CONSTRAINT perfis_mostrar_localizacao_not_null NOT NULL,
++  mostrar_redes_sociais boolean DEFAULT true CONSTRAINT perfis_mostrar_redes_sociais_not_null NOT NULL,
++  mostrar_cursos boolean DEFAULT true CONSTRAINT perfis_mostrar_cursos_not_null NOT NULL,
++  preferencia_tema text DEFAULT 'light'::text CONSTRAINT perfis_preferencia_tema_not_null NOT NULL
++);
++
++CREATE TABLE utilizadores (
++  id text CONSTRAINT utilizadores_id_not_null NOT NULL,
++  email text CONSTRAINT utilizadores_email_not_null NOT NULL,
++  nome_utilizador text CONSTRAINT utilizadores_nome_utilizador_not_null NOT NULL,
++  hash_palavra_passe text CONSTRAINT utilizadores_hash_palavra_passe_not_null NOT NULL,
++  nome text CONSTRAINT utilizadores_nome_not_null NOT NULL,
++  papel text DEFAULT 'STUDENT'::text CONSTRAINT utilizadores_papel_not_null NOT NULL,
++  url_avatar text,
++  biografia text,
++  localizacao text,
++  esta_suspenso boolean DEFAULT false CONSTRAINT utilizadores_esta_suspenso_not_null NOT NULL,
++  criado_em timestamp with time zone CONSTRAINT utilizadores_criado_em_not_null NOT NULL,
++  atualizado_em timestamp with time zone CONSTRAINT utilizadores_atualizado_em_not_null NOT NULL,
++  versao_sessao integer DEFAULT 0 CONSTRAINT utilizadores_versao_sessao_not_null NOT NULL,
++  admin_formador boolean DEFAULT true CONSTRAINT utilizadores_admin_formador_not_null NOT NULL
++);
++
++ALTER TABLE consentimentos_utilizador ADD CONSTRAINT consentimentos_utilizador_pkey PRIMARY KEY (id_utilizador);
++
++ALTER TABLE perfis ADD CONSTRAINT perfis_id_utilizador_key UNIQUE (id_utilizador);
++
++ALTER TABLE perfis ADD CONSTRAINT perfis_pkey PRIMARY KEY (id);
++
++ALTER TABLE utilizadores ADD CONSTRAINT utilizadores_email_key UNIQUE (email);
++
++ALTER TABLE utilizadores ADD CONSTRAINT utilizadores_nome_utilizador_key UNIQUE (nome_utilizador);
++
++ALTER TABLE utilizadores ADD CONSTRAINT utilizadores_papel_valido CHECK ((papel = ANY (ARRAY['STUDENT'::text, 'CREATOR'::text, 'ADMIN'::text])));
++
++ALTER TABLE utilizadores ADD CONSTRAINT utilizadores_pkey PRIMARY KEY (id);
++
++ALTER TABLE consentimentos_utilizador ADD CONSTRAINT consentimentos_utilizador_id_utilizador_fkey FOREIGN KEY (id_utilizador) REFERENCES utilizadores(id) ON DELETE CASCADE;
++
++ALTER TABLE perfis ADD CONSTRAINT perfis_id_utilizador_fkey FOREIGN KEY (id_utilizador) REFERENCES utilizadores(id) ON DELETE CASCADE;
++
++CREATE INDEX idx_utilizadores_email ON utilizadores USING btree (email);
++
++CREATE INDEX idx_utilizadores_nome_utilizador ON utilizadores USING btree (nome_utilizador);
++
++CREATE UNIQUE INDEX utilizadores_email_normalizado_uq ON utilizadores USING btree (lower(email));
++
++CREATE UNIQUE INDEX utilizadores_username_normalizado_uq ON utilizadores USING btree (lower(nome_utilizador));
++
++CREATE VIEW users AS
++ SELECT id,
++    email,
++    nome_utilizador AS username,
++    hash_palavra_passe AS "passwordHash",
++    nome AS name,
++    papel AS role,
++    url_avatar AS "avatarUrl",
++    biografia AS bio,
++    localizacao AS location,
++    esta_suspenso::integer AS "isSuspended",
++    criado_em AS "createdAt",
++    atualizado_em AS "updatedAt",
++    papel = 'CREATOR'::text OR papel = 'ADMIN'::text AND admin_formador AS "isTeacher"
++   FROM utilizadores;
++
++CREATE VIEW consulta_utilizadores AS
++ SELECT id,
++    email,
++    username,
++    "passwordHash" AS "hashPalavraPasse",
++    name,
++    role,
++    "avatarUrl" AS "urlAvatar",
++    bio,
++    location,
++    "isSuspended" AS "estaSuspenso",
++    "createdAt" AS "criadoEm",
++    "updatedAt" AS "atualizadoEm",
++    "isTeacher" AS "eFormador"
++   FROM users;
+diff --git a/backend/src/database/schema.js b/backend/src/database/schema.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..2c6714c92222dfbef2413e130dc304c07c0c4ee3
+--- /dev/null
++++ b/backend/src/database/schema.js
+@@ -0,0 +1,118 @@
++const {
++  readFileSync: lerFicheiroSincronizar,
++  readdirSync: readdirSincronizar,
++} = require('node:fs');
++const { createHash: criarResumo } = require('node:crypto');
++const { obterConjuntoLigacoes } = require('./connection.js');
++
++async function executarMigracoes(conjuntoLigacoes = obterConjuntoLigacoes()) {
++  const client = await conjuntoLigacoes.connect();
++  try {
++    await client.query('BEGIN');
++    await client.query('SELECT pg_advisory_xact_lock(63842915)');
++    await client.query(
++      'CREATE TABLE IF NOT EXISTS nexo_migrations (name TEXT PRIMARY KEY, checksum TEXT NOT NULL, applied_at TIMESTAMPTZ NOT NULL DEFAULT now())',
++    );
++
++    const diretorio = require('node:path').resolve(__dirname, './migrations/');
++    for (const nome of readdirSincronizar(diretorio)
++      .filter((ficheiro) => ficheiro.endsWith('.sql'))
++      .sort()) {
++      const sql = lerFicheiroSincronizar(
++        require('node:path').resolve(__dirname, `./migrations/${nome}`),
++        'utf8',
++      );
++      const checksum = criarResumo('sha256').update(sql).digest('hex');
++      const existente = (
++        await client.query('SELECT checksum FROM nexo_migrations WHERE name = $1', [nome])
++      ).rows[0];
++      if (existente && existente.checksum !== checksum) {
++        const atualizacaoDisponivel = require('node:fs').existsSync(
++          require('node:path').join(diretorio, '006_atualizar_consultas_portugues.sql'),
++        );
++        if (
++          !atualizacaoDisponivel ||
++          !reconhecerConsultaAnterior(nome, existente.checksum, checksum)
++        )
++          throw new Error(
++            `A migração ${nome} foi alterada depois de aplicada. Resumo aplicado: ${existente.checksum}; resumo do ficheiro: ${checksum}.`,
++          );
++      }
++
++      if (!existente) {
++        await client.query(sql);
++        await client.query('INSERT INTO nexo_migrations(name, checksum) VALUES ($1, $2)', [
++          nome,
++          checksum,
++        ]);
++      }
++    }
++
++    await client.query('COMMIT');
++  } catch (erro) {
++    await client.query('ROLLBACK');
++    throw erro;
++  } finally {
++    client.release();
++  }
++}
++
++const RESUMO_ATUAL_005 = '95e07eaa2e725cd9cf9dfb5c60c7ac1c7f8b983bb591a03cd6330c7910545f2c';
++const RESUMOS_ANTERIORES_005 = new Set([
++  '6dbf7faca0c2283b7e948a93a844292ace80b788828e7484fb12f749c2313783',
++  'c089ccc029acf71cf3a5d8ae24222436449b9d3993f81a6b64dbabdfd155f71b',
++  'aead097777188542a9c21cc2a0b6657915e58d04e2960501cccc99f3db390fcb',
++  '1fd6a2dc49dd0ab49f4b0597c207a90d17e0eaf5671637e320a045ef355478c4',
++  '81d288defd6382a0fab49d7a26fafb0e7f2a74ec8e3667ce059ca9b5697c06ea',
++  '7d2f595e00aa50c232d28368c0af709fa7cab75cfa85a540a7bca0e55b3fabba',
++  'a48d3c6ea1d299910daf6f3ad7112991557ac3efa71235bf1533484ea2f443b6',
++  '6bcf68b51195ba9d73c8c8f9d7d547eaf19aec95847173837910f36d8faf94a2',
++  '088647db20b79b2b422846e471c69913f1e81d83ded86cda5b09f4d50cd12e9c',
++  '3dbcf9109d25c1404d12b6c0172c9d99dd2ff0c07a3147ae2f8c46ce71c86834',
++  '6f1f1df68d1e1241c9bebd50ac57fe02d4b1c513a26640ba4cd91253160d87e6',
++]);
++
++const resumosSemComentarios = {
++  '003_initial_avatars.sql': {
++    antes: ['07112011cc4bd2ae304b90fc556a4f8c427363ec300cf8dae4a76d92481c8bf4',
++      '957503cb8b284584d1b1c58861a4641ee526858a5e940891a01e6d741d05b291'],
++    depois: ['bf153647da912991bd72eb32cad235ce22369ddf5a1dbbf776bf8736772d3750',
++      '927cddbe081d0e7acc51ebfea00b1bc0d325f3a68220db75942c3df4dcde813f'],
++  },
++  '004_admin_teaching.sql': {
++    antes: ['54479cbd04d29fc81cb8aa2d853201c584b00d93669f9058e6b03c25b2ca9448',
++      'c8477535bf09320419cde6ab993613000bc300dd57e96e06ae34e11bc05ce16c'],
++    depois: ['401f904a3ec969e5ae3986ebd0e80a3cc3b8c297916e94bffb18679e83acc068',
++      'dac6740bc80a9ccc759e4a54bc6d7c9c1649a5530ffe1bf8c366e786e507b42d'],
++  },
++  '005_consultas_portugues.sql': {
++    antes: ['95e07eaa2e725cd9cf9dfb5c60c7ac1c7f8b983bb591a03cd6330c7910545f2c',
++      '3dbcf9109d25c1404d12b6c0172c9d99dd2ff0c07a3147ae2f8c46ce71c86834'],
++    depois: ['1af1453d5459e77943c91d5d42d540f2b1d39141851a7c1d777dde789008fe98',
++      'a6316c3d8b1aaa409452424700912cf430978a503e0cf2094a307c97602713ee'],
++  },
++  '006_atualizar_consultas_portugues.sql': {
++    antes: ['c79be1c682f5a7548196ceeb4918069a6e28acd94bc70ea4593b4cf65e32bead',
++      'b05a6e150390eddcad0ad525ec2e3031565012f98cfa89d2abc59e43b8fcf47e'],
++    depois: ['8b7e2ea2c72338bcc83e0ba117f49b2ece6ed8cca5e9dcc262647318e0d3738b',
++      '47759d09fc8ab4cbc6c1709f0b694f09f100808dfbca3bd475b77d5e94aee7ca'],
++  },
++  '007_preco_referencia.sql': {
++    antes: ['0f9bc997d90b86bf8dbe9c62ee64696a790f0c7772beb6a6d2c798ce6d13b91e',
++      '934c04142bc0848979bc05dda2f30cb783329cca6e09ad673936d157d3ce5e0e'],
++    depois: ['1fd4154b5a237ced38229387ec567a556fffdbe5012dbcca976aa2d5a45a8729',
++      'd383e22864d7848fc4bec94d4c652cb93a5c830e3e9eb8db745e9f88879f9e9c'],
++  },
++};
++
++function reconhecerConsultaAnterior(nome, resumoAplicado, resumoAtual) {
++  const resumos = resumosSemComentarios[nome];
++  if (resumos?.antes.includes(resumoAplicado) && resumos.depois.includes(resumoAtual)) return true;
++  return (
++    nome === '005_consultas_portugues.sql' &&
++    (resumoAtual === RESUMO_ATUAL_005 || resumos?.depois.includes(resumoAtual)) &&
++    RESUMOS_ANTERIORES_005.has(resumoAplicado)
++  );
++}
++
++exports.executarMigracoes = executarMigracoes;

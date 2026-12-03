@@ -1,0 +1,868 @@
+From fc6776beda81b6928840a7c4ece09caa2a235a39 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Mariana=20Rocha=20=28Simula=C3=A7=C3=A3o=29?=
+ <mariana.rocha@example.invalid>
+Date: Thu, 19 Nov 2026 10:15:00 +0000
+Subject: [PATCH] Criar comunidades e controlar o acesso aos canais
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Associar espaços e canais aos cursos e aplicar regras distintas por membro, formador ou administração. As conversas podem suportar discussão, anúncios, perguntas e projetos.
+
+Acrescenta espaços, canais, membros, mensagens e anexos. Calcula o número de membros e completa a chave estrangeira do espaço associado ao curso.
+---
+ backend/src/controllers/space.controller.js   | 284 ++++++++++++++++++
+ .../001_21_espacos-canais-e-mensagens.sql     | 217 +++++++++++++
+ backend/src/middleware/channelAccess.js       |  13 +
+ backend/src/models/space.js                   | 171 +++++++++++
+ backend/src/routes/space.routes.js            |  56 ++++
+ backend/src/services/courseCommunity.js       |  64 ++++
+ 6 files changed, 805 insertions(+)
+ create mode 100644 backend/src/controllers/space.controller.js
+ create mode 100644 backend/src/database/migrations/001_21_espacos-canais-e-mensagens.sql
+ create mode 100644 backend/src/middleware/channelAccess.js
+ create mode 100644 backend/src/models/space.js
+ create mode 100644 backend/src/routes/space.routes.js
+ create mode 100644 backend/src/services/courseCommunity.js
+
+diff --git a/backend/src/controllers/space.controller.js b/backend/src/controllers/space.controller.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..7d7e6204d1fcaee842b41f0c576738b9c57e4263
+--- /dev/null
++++ b/backend/src/controllers/space.controller.js
+@@ -0,0 +1,284 @@
++const Espaco = require('../models/space.js');
++const {
++  assincronoMap,
++  assincronoParaCada,
++  assincronoAlgum,
++} = require('../utils/asyncCollections.js');
++const { transacao, bloquearTransacao } = require('../database/connection.js');
++const { randomUUID } = require('node:crypto');
++const {
++  podeModerateEspaco,
++  podeEstudarCurso,
++  podeAcessoEspaco,
++} = require('../services/courseAccess.js');
++const enviarEspacoPorIdCanais = async (pedido, resposta) => {
++  if (!(await podeModerateEspaco(pedido.user, pedido.params.id)))
++    return resposta.status(403).json({
++      error: 'Sem permissão para gerir canais.',
++    });
++  const id = randomUUID();
++  const b = pedido.body;
++
++  await Espaco.inserirCanais([
++    id,
++    pedido.params.id,
++    b.name.trim(),
++    b.type,
++    b.topic || '',
++    b.type === 'voice' ? 1 : 0,
++    b.perguntaOrientadora || '',
++  ]);
++
++  return resposta.status(201).json(await Espaco.procurarCanaisPorId([id]));
++};
++
++const atualizarEspacoPorIdCanaisPorCanalId = async (pedido, resposta) => {
++  if (!(await podeModerateEspaco(pedido.user, pedido.params.id)))
++    return resposta.status(403).json({
++      error: 'Sem permissão para gerir canais.',
++    });
++  if (!(await Espaco.procurarCanaisPorIdAndEspacoId([pedido.params.idCanal, pedido.params.id])))
++    return resposta.status(404).json({
++      error: 'Canal não encontrado.',
++    });
++  const b = pedido.body;
++
++  await Espaco.atualizarCanal([
++    b.name.trim(),
++    b.type,
++    b.topic || '',
++    b.type === 'voice' ? 1 : 0,
++    b.perguntaOrientadora || '',
++    pedido.params.idCanal,
++    pedido.params.id,
++  ]);
++
++  return resposta.json(await Espaco.procurarCanaisPorId([pedido.params.idCanal]));
++};
++
++const eliminarEspacoPorIdCanaisPorCanalId = async (pedido, resposta) => {
++  if (!(await podeModerateEspaco(pedido.user, pedido.params.id)))
++    return resposta.status(403).json({
++      error: 'Sem permissão para gerir canais.',
++    });
++  if (!(await Espaco.procurarCanaisPorIdAndEspacoId([pedido.params.idCanal, pedido.params.id])))
++    return resposta.status(404).json({
++      error: 'Canal não encontrado.',
++    });
++  await Espaco.eliminarCanaisPorIdAndEspacoId([pedido.params.idCanal, pedido.params.id]);
++
++  return resposta.json({
++    success: true,
++  });
++};
++
++const obterEspaco = async (pedido, resposta) => {
++  try {
++    const registos = await Espaco.pesquisar(pedido.query);
++    const enriched = await assincronoMap(registos, async (s) => {
++      let isMembro = false;
++      let membroCargo = null;
++      if (pedido.user) {
++        const mem = await Espaco.procurarMemPorEspacoIdAndUtilizadorId([s.id, pedido.user.id]);
++        if (mem) {
++          isMembro = true;
++          membroCargo = mem.role;
++        }
++      }
++
++      return {
++        id: s.id,
++        name: s.name,
++        slug: s.slug,
++        description: s.description,
++        urlCapa: s.urlCapa,
++        urlIcone: s.urlIcone,
++        category: s.category,
++        owner: {
++          id: s.owner_id,
++          name: s.owner_name,
++          username: s.owner_username,
++          urlAvatar: s.owner_avatarUrl,
++        },
++        membersCount: s.membersCount,
++        channelsCount: s.channelsCount,
++        coursesCount: s.coursesCount,
++        isMember: isMembro,
++        memberRole: membroCargo,
++      };
++    });
++
++    return resposta.json(enriched);
++  } catch (erro) {
++    console.error('Failed to fetch spaces:', erro);
++
++    return resposta.status(500).json({
++      error: 'Falha ao carregar comunidades',
++    });
++  }
++};
++
++const obterEspacoPorId = async (pedido, resposta) => {
++  try {
++    const { id } = pedido.params;
++    let espaco = await Espaco.contarEspacoPorIdAndSlug([id, id]);
++    if (!espaco) {
++      const cursoRegisto = await Espaco.procurarCursoRegistoPorIdAndSlug([id, id]);
++      if (cursoRegisto) {
++        if (cursoRegisto.idEspaco) {
++          espaco = await Espaco.contarAdesoesPorId([cursoRegisto.idEspaco]);
++        }
++
++        if (!espaco) {
++          espaco = {
++            id: cursoRegisto.id,
++            name: cursoRegisto.title,
++            slug: cursoRegisto.slug,
++            description: cursoRegisto.description,
++            urlIcone: cursoRegisto.urlMiniatura,
++            urlCapa: cursoRegisto.urlCapa || cursoRegisto.urlMiniatura,
++            category: cursoRegisto.category,
++            owner_id: cursoRegisto.owner_id,
++            owner_name: cursoRegisto.owner_name,
++            owner_username: cursoRegisto.owner_username,
++            owner_avatarUrl: cursoRegisto.owner_avatarUrl,
++            owner_bio: cursoRegisto.owner_bio,
++            membersCount: 1,
++            channelsCount: 4,
++            idCurso: cursoRegisto.id,
++          };
++        }
++      }
++    }
++
++    if (!espaco) {
++      return resposta.status(404).json({
++        error: 'Comunidade não encontrada',
++      });
++    }
++
++    let canais = await Espaco.listarCanaisPorEspacoId([espaco.id]);
++    const cursos = await Espaco.listarCursosPorEspacoId([espaco.id]);
++    const membros = await Espaco.listarMembrosPorEspacoIdAndId([
++      espaco.id,
++      espaco.id,
++      espaco.id,
++      espaco.owner_id || '',
++    ]);
++    let isMembro = false;
++    let membroCargo = null;
++    if (pedido.user) {
++      const mem = await Espaco.procurarMemPorEspacoIdAndUtilizadorId([espaco.id, pedido.user.id]);
++      if (mem) {
++        isMembro = true;
++        membroCargo = mem.role;
++      }
++    }
++
++    return resposta.json({
++      ...espaco,
++      owner: {
++        id: espaco.owner_id,
++        name: espaco.owner_name,
++        username: espaco.owner_username,
++        urlAvatar: espaco.owner_avatarUrl,
++        bio: espaco.owner_bio,
++      },
++      channels: (await podeAcessoEspaco(pedido.user, espaco.id)) ? canais : [],
++      courses: cursos,
++      members: ((await podeAcessoEspaco(pedido.user, espaco.id)) ? membros : []).map((m) => ({
++        id: m.id,
++        role: m.role,
++        aderiuEm: m.aderiuEm,
++        user: {
++          id: m.user_id,
++          name: m.name,
++          username: m.username,
++          urlAvatar: m.urlAvatar,
++          role: m.user_role,
++        },
++      })),
++      isMember: isMembro,
++      memberRole: membroCargo,
++    });
++  } catch (erro) {
++    console.error('Failed to load space details:', erro);
++
++    return resposta.status(500).json({
++      error: 'Falha ao carregar detalhes do espaço',
++    });
++  }
++};
++
++const enviarEspacoPorIdAderir = async (pedido, resposta) => {
++  try {
++    const { id } = pedido.params;
++    const utilizadorId = pedido.user.id;
++    const agora = new Date().toISOString();
++    const espaco = await Espaco.procurarEspacoPorIdAndSlug([id, id]);
++    if (!espaco) {
++      return resposta.status(404).json({
++        error: 'Comunidade não encontrada',
++      });
++    }
++
++    if (
++      espaco.ePrivado === 1 &&
++      pedido.user.role !== 'ADMIN' &&
++      pedido.user.id !== espaco.idProprietario
++    ) {
++      return resposta.status(403).json({
++        error: 'Esta comunidade é privada.',
++      });
++    }
++
++    const pendenteCurso = await Espaco.procurarPendenteCursoPorEspacoId([espaco.id]);
++    if (pendenteCurso) {
++      return resposta.status(403).json({
++        error: 'Este curso ainda aguarda aprovação.',
++      });
++    }
++
++    const bloqueadoCurso = await assincronoAlgum(
++      await Espaco.listarCursosPorEspacoIdParaEnviarEspacoPorIdAderir([espaco.id]),
++      async (curso) => !(await podeEstudarCurso(pedido.user, curso)),
++    );
++    if (bloqueadoCurso)
++      return resposta.status(403).json({
++        error: 'Inscreva-se no curso antes de entrar na comunidade.',
++      });
++    await transacao(async () => {
++      await bloquearTransacao(`membership:${utilizadorId}:${espaco.id}`);
++
++      const existente = await Espaco.procurarExistentePorEspacoIdAndUtilizadorId([
++        espaco.id,
++        utilizadorId,
++      ]);
++      if (!existente) await Espaco.inserirAdesoes([randomUUID(), utilizadorId, espaco.id, agora]);
++      const associadoCursos = await Espaco.listarAssociadoCursosPorEspacoIdAndId([
++        espaco.id,
++        espaco.id,
++      ]);
++
++      await assincronoParaCada(associadoCursos, async (c) => {
++        await bloquearTransacao(`enrollment:${utilizadorId}:${c.id}`);
++        await Espaco.inserirInscricoes([randomUUID(), utilizadorId, c.id, agora]);
++      });
++    });
++
++    return resposta.status(201).json({
++      message: 'Entrou na comunidade e no curso com sucesso!',
++    });
++  } catch {
++    return resposta.status(500).json({
++      error: 'Falha ao entrar na comunidade',
++    });
++  }
++};
++
++exports.enviarEspacoPorIdCanais = enviarEspacoPorIdCanais;
++exports.atualizarEspacoPorIdCanaisPorCanalId = atualizarEspacoPorIdCanaisPorCanalId;
++exports.eliminarEspacoPorIdCanaisPorCanalId = eliminarEspacoPorIdCanaisPorCanalId;
++exports.obterEspaco = obterEspaco;
++exports.obterEspacoPorId = obterEspacoPorId;
++exports.enviarEspacoPorIdAderir = enviarEspacoPorIdAderir;
+diff --git a/backend/src/database/migrations/001_21_espacos-canais-e-mensagens.sql b/backend/src/database/migrations/001_21_espacos-canais-e-mensagens.sql
+new file mode 100644
+index 0000000000000000000000000000000000000000..bdc46d86d3249e16b24a656daedb5d8daf9bcb7b
+--- /dev/null
++++ b/backend/src/database/migrations/001_21_espacos-canais-e-mensagens.sql
+@@ -0,0 +1,217 @@
++CREATE TABLE canais (
++  id text CONSTRAINT canais_id_not_null NOT NULL,
++  id_espaco text CONSTRAINT canais_id_espaco_not_null NOT NULL,
++  nome text CONSTRAINT canais_nome_not_null NOT NULL,
++  tipo text DEFAULT 'text'::text CONSTRAINT canais_tipo_not_null NOT NULL,
++  topico text,
++  indice_ordem integer DEFAULT 0 CONSTRAINT canais_indice_ordem_not_null NOT NULL,
++  esta_bloqueado boolean DEFAULT false CONSTRAINT canais_esta_bloqueado_not_null NOT NULL,
++  modo_acesso text DEFAULT 'discussion'::text,
++  modo_voz text DEFAULT 'open'::text,
++  questao_orientadora text,
++  diretrizes text
++);
++
++CREATE TABLE espacos (
++  id text CONSTRAINT espacos_id_not_null NOT NULL,
++  nome text CONSTRAINT espacos_nome_not_null NOT NULL,
++  slug text CONSTRAINT espacos_slug_not_null NOT NULL,
++  descricao text,
++  url_icone text,
++  url_banner text,
++  e_privado boolean DEFAULT false CONSTRAINT espacos_e_privado_not_null NOT NULL,
++  categoria text CONSTRAINT espacos_categoria_not_null NOT NULL,
++  id_proprietario text CONSTRAINT espacos_id_proprietario_not_null NOT NULL,
++  criado_em timestamp with time zone CONSTRAINT espacos_criado_em_not_null NOT NULL
++);
++
++CREATE TABLE membros_espacos (
++  id text CONSTRAINT membros_espacos_id_not_null NOT NULL,
++  id_utilizador text CONSTRAINT membros_espacos_id_utilizador_not_null NOT NULL,
++  id_espaco text CONSTRAINT membros_espacos_id_espaco_not_null NOT NULL,
++  papel text DEFAULT 'MEMBER'::text CONSTRAINT membros_espacos_papel_not_null NOT NULL,
++  aderiu_em timestamp with time zone CONSTRAINT membros_espacos_aderiu_em_not_null NOT NULL
++);
++
++CREATE TABLE mensagem_anexos (
++  id_mensagem text CONSTRAINT mensagem_anexos_id_mensagem_not_null NOT NULL,
++  ordem integer CONSTRAINT mensagem_anexos_ordem_not_null NOT NULL,
++  anexo jsonb CONSTRAINT mensagem_anexos_anexo_not_null NOT NULL
++);
++
++CREATE TABLE mensagens (
++  id text CONSTRAINT mensagens_id_not_null NOT NULL,
++  id_canal text CONSTRAINT mensagens_id_canal_not_null NOT NULL,
++  id_utilizador text CONSTRAINT mensagens_id_utilizador_not_null NOT NULL,
++  conteudo text CONSTRAINT mensagens_conteudo_not_null NOT NULL,
++  id_pai text,
++  esta_afixado boolean DEFAULT false CONSTRAINT mensagens_esta_afixado_not_null NOT NULL,
++  criado_em timestamp with time zone CONSTRAINT mensagens_criado_em_not_null NOT NULL,
++  atualizado_em timestamp with time zone CONSTRAINT mensagens_atualizado_em_not_null NOT NULL
++);
++
++CREATE TABLE resolucoes_mensagens (
++  id_mensagem text CONSTRAINT resolucoes_mensagens_id_mensagem_not_null NOT NULL,
++  id_utilizador text CONSTRAINT resolucoes_mensagens_id_utilizador_not_null NOT NULL,
++  resolvido_em timestamp with time zone CONSTRAINT resolucoes_mensagens_resolvido_em_not_null NOT NULL
++);
++
++ALTER TABLE canais ADD CONSTRAINT canais_ordem_valida CHECK ((indice_ordem >= 0));
++
++ALTER TABLE canais ADD CONSTRAINT canais_pkey PRIMARY KEY (id);
++
++ALTER TABLE canais ADD CONSTRAINT canais_tipo_valido CHECK ((tipo = ANY (ARRAY['text'::text, 'voice'::text, 'announcement'::text, 'qa'::text, 'project'::text, 'showcase'::text])));
++
++ALTER TABLE espacos ADD CONSTRAINT espacos_pkey PRIMARY KEY (id);
++
++ALTER TABLE espacos ADD CONSTRAINT espacos_slug_key UNIQUE (slug);
++
++ALTER TABLE membros_espacos ADD CONSTRAINT membros_espacos_id_utilizador_id_espaco_key UNIQUE (id_utilizador, id_espaco);
++
++ALTER TABLE membros_espacos ADD CONSTRAINT membros_espacos_pkey PRIMARY KEY (id);
++
++ALTER TABLE mensagem_anexos ADD CONSTRAINT mensagem_anexos_ordem_check CHECK ((ordem > 0));
++
++ALTER TABLE mensagem_anexos ADD CONSTRAINT mensagem_anexos_pkey PRIMARY KEY (id_mensagem, ordem);
++
++ALTER TABLE mensagens ADD CONSTRAINT mensagens_canal_id_uq UNIQUE (id_canal, id);
++
++ALTER TABLE mensagens ADD CONSTRAINT mensagens_pai_distinto CHECK ((id_pai IS DISTINCT FROM id));
++
++ALTER TABLE mensagens ADD CONSTRAINT mensagens_pkey PRIMARY KEY (id);
++
++ALTER TABLE resolucoes_mensagens ADD CONSTRAINT resolucoes_mensagens_pkey PRIMARY KEY (id_mensagem);
++
++ALTER TABLE canais ADD CONSTRAINT canais_id_espaco_fkey FOREIGN KEY (id_espaco) REFERENCES espacos(id) ON DELETE CASCADE;
++
++ALTER TABLE cursos ADD CONSTRAINT cursos_espaco_fk FOREIGN KEY (id_espaco) REFERENCES espacos(id) ON DELETE SET NULL;
++
++ALTER TABLE espacos ADD CONSTRAINT espacos_categoria_fk FOREIGN KEY (categoria) REFERENCES categorias(slug);
++
++ALTER TABLE espacos ADD CONSTRAINT espacos_id_proprietario_fkey FOREIGN KEY (id_proprietario) REFERENCES utilizadores(id) ON DELETE CASCADE;
++
++ALTER TABLE membros_espacos ADD CONSTRAINT membros_espacos_id_espaco_fkey FOREIGN KEY (id_espaco) REFERENCES espacos(id) ON DELETE CASCADE;
++
++ALTER TABLE membros_espacos ADD CONSTRAINT membros_espacos_id_utilizador_fkey FOREIGN KEY (id_utilizador) REFERENCES utilizadores(id) ON DELETE CASCADE;
++
++ALTER TABLE mensagem_anexos ADD CONSTRAINT mensagem_anexos_id_mensagem_fkey FOREIGN KEY (id_mensagem) REFERENCES mensagens(id) ON DELETE CASCADE;
++
++ALTER TABLE mensagens ADD CONSTRAINT mensagens_id_canal_fkey FOREIGN KEY (id_canal) REFERENCES canais(id) ON DELETE CASCADE;
++
++ALTER TABLE mensagens ADD CONSTRAINT mensagens_id_utilizador_fkey FOREIGN KEY (id_utilizador) REFERENCES utilizadores(id) ON DELETE CASCADE;
++
++ALTER TABLE mensagens ADD CONSTRAINT mensagens_pai_no_canal_fk FOREIGN KEY (id_canal, id_pai) REFERENCES mensagens(id_canal, id) ON DELETE SET NULL (id_pai);
++
++ALTER TABLE resolucoes_mensagens ADD CONSTRAINT resolucoes_mensagens_id_mensagem_fkey FOREIGN KEY (id_mensagem) REFERENCES mensagens(id) ON DELETE CASCADE;
++
++ALTER TABLE resolucoes_mensagens ADD CONSTRAINT resolucoes_mensagens_id_utilizador_fkey FOREIGN KEY (id_utilizador) REFERENCES utilizadores(id);
++
++CREATE INDEX membros_espacos_curso_idx ON membros_espacos USING btree (id_espaco, id_utilizador);
++
++CREATE INDEX idx_mensagens_canal ON mensagens USING btree (id_canal);
++
++CREATE INDEX mensagens_canal_data_idx ON mensagens USING btree (id_canal, criado_em, id);
++
++CREATE TRIGGER espacos_categoria_valida BEFORE INSERT OR UPDATE OF categoria ON espacos FOR EACH ROW EXECUTE FUNCTION nexo_associar_categoria();
++
++CREATE VIEW channels AS
++ SELECT id,
++    id_espaco AS "spaceId",
++    nome AS name,
++    tipo AS type,
++    topico AS topic,
++    indice_ordem AS "orderIndex",
++    (tipo = 'voice'::text)::integer AS "isVoice",
++    esta_bloqueado::integer AS "isLocked",
++    modo_acesso AS "accessMode",
++    modo_voz AS "voiceMode",
++    questao_orientadora AS "guidingQuestion",
++    diretrizes AS guidelines
++   FROM canais;
++
++CREATE VIEW memberships AS
++ SELECT id,
++    id_utilizador AS "userId",
++    id_espaco AS "spaceId",
++    papel AS role,
++    aderiu_em AS "joinedAt"
++   FROM membros_espacos;
++
++CREATE VIEW messages AS
++ SELECT id,
++    id_canal AS "channelId",
++    id_utilizador AS "userId",
++    conteudo AS content,
++    id_pai AS "parentId",
++    ( SELECT jsonb_agg(a.anexo ORDER BY a.ordem)::text AS jsonb_agg
++           FROM mensagem_anexos a
++          WHERE a.id_mensagem = mensagens.id) AS attachments,
++    esta_afixado::integer AS "isPinned",
++    criado_em AS "createdAt",
++    atualizado_em AS "updatedAt"
++   FROM mensagens;
++
++CREATE VIEW spaces AS
++ SELECT id,
++    nome AS name,
++    slug,
++    descricao AS description,
++    url_icone AS "iconUrl",
++    url_banner AS "bannerUrl",
++    e_privado::integer AS "isPrivate",
++    categoria AS category,
++    id_proprietario AS "ownerId",
++    ( SELECT count(*)::integer AS count
++           FROM membros_espacos membro
++          WHERE membro.id_espaco = espacos.id) AS "memberCount",
++    criado_em AS "createdAt"
++   FROM espacos;
++
++CREATE VIEW consulta_canais AS
++ SELECT id,
++    "spaceId" AS "idEspaco",
++    name,
++    type,
++    topic,
++    "orderIndex" AS "indiceOrdem",
++    "isVoice" AS "eVoz",
++    "isLocked" AS "estaBloqueado",
++    "accessMode" AS "modoAcesso",
++    "voiceMode" AS "modoVoz",
++    "guidingQuestion" AS "perguntaOrientadora",
++    guidelines
++   FROM channels;
++
++CREATE VIEW consulta_espacos AS
++ SELECT id,
++    name,
++    slug,
++    description,
++    "iconUrl" AS "urlIcone",
++    "bannerUrl" AS "urlCapa",
++    "isPrivate" AS "ePrivado",
++    category,
++    "ownerId" AS "idProprietario",
++    "memberCount" AS "totalMembros",
++    "createdAt" AS "criadoEm"
++   FROM spaces;
++
++CREATE VIEW consulta_membros_espacos AS
++ SELECT id,
++    "userId" AS "idUtilizador",
++    "spaceId" AS "idEspaco",
++    role,
++    "joinedAt" AS "aderiuEm"
++   FROM memberships;
++
++CREATE VIEW consulta_mensagens AS
++ SELECT id,
++    "channelId" AS "idCanal",
++    "userId" AS "idUtilizador",
++    content,
++    "parentId" AS "idPai",
++    attachments,
++    "isPinned" AS "estaAfixada",
++    "createdAt" AS "criadoEm",
++    "updatedAt" AS "atualizadoEm"
++   FROM messages;
+diff --git a/backend/src/middleware/channelAccess.js b/backend/src/middleware/channelAccess.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..f746b0a1f5071b0a926e560c704f5232b580e96c
+--- /dev/null
++++ b/backend/src/middleware/channelAccess.js
+@@ -0,0 +1,13 @@
++const { consultarUm } = require('../database/connection.js');
++const { podeAcessoEspaco } = require('../services/courseAccess.js');
++
++async function podeAcessoCanal(utilizador, canalId) {
++  if (typeof canalId !== 'string' || !utilizador?.id) return false;
++  const canal = await consultarUm('SELECT "idEspaco" FROM consulta_canais WHERE id = $1', [
++    canalId,
++  ]);
++
++  return Boolean(canal && (await podeAcessoEspaco(utilizador, canal.idEspaco)));
++}
++
++exports.podeAcessoCanal = podeAcessoCanal;
+diff --git a/backend/src/models/space.js b/backend/src/models/space.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..dbbeb7511fe7ece111ef39c403fd2ee73af355b2
+--- /dev/null
++++ b/backend/src/models/space.js
+@@ -0,0 +1,171 @@
++const { executar, consultarUm, consultarTodos } = require('../database/connection.js');
++const Espaco = {
++  inserirCanais(parametros = []) {
++    return executar(
++      "INSERT INTO canais(id,id_espaco,nome,tipo,topico,questao_orientadora) VALUES($1,$2,$3,CASE WHEN $6::boolean THEN 'voice' ELSE $4 END,$5,$7)",
++      parametros,
++    );
++  },
++  procurarCanaisPorId(parametros = []) {
++    return consultarUm('SELECT * FROM consulta_canais WHERE id=$1', parametros);
++  },
++  procurarCanaisPorIdAndEspacoId(parametros = []) {
++    return consultarUm('SELECT id FROM consulta_canais WHERE id=$1 AND "idEspaco"=$2', parametros);
++  },
++  atualizarCanal(parametros = []) {
++    return executar(
++      "UPDATE canais SET nome=$1,tipo=CASE WHEN $4::boolean THEN 'voice' ELSE $2 END,topico=$3,questao_orientadora=$5 WHERE id=$6 AND id_espaco=$7",
++      parametros,
++    );
++  },
++  eliminarCanaisPorIdAndEspacoId(parametros = []) {
++    return executar('DELETE FROM canais WHERE id=$1 AND id_espaco=$2', parametros);
++  },
++  pesquisar(filtros = {}) {
++    const { category: categoria, search: pesquisar } = filtros;
++    let sql = `SELECT s.*,
++             u.id as owner_id, u.name as owner_name, u.username as owner_username, u."urlAvatar" as "owner_avatarUrl",
++             (SELECT COUNT(*) FROM consulta_membros_espacos WHERE "idEspaco" = s.id) as "membersCount",
++             (SELECT COUNT(*) FROM consulta_canais WHERE "idEspaco" = s.id) as "channelsCount",
++             (SELECT COUNT(*) FROM consulta_cursos WHERE "idEspaco" = s.id) as "coursesCount"
++      FROM consulta_espacos s
++      JOIN consulta_utilizadores u ON s."idProprietario" = u.id
++      WHERE 1=1
++        AND NOT EXISTS (
++          SELECT 1 FROM consulta_cursos c
++          WHERE c."idEspaco" = s.id
++            AND (c."estaPublicado" <> 1 OR (c."estadoAprovacao" IS NOT NULL AND c."estadoAprovacao" <> 'APPROVED'))
++        )`;
++    const parametros = [];
++    if (categoria && categoria !== 'all') {
++      sql += ` AND s.category = $1`;
++      parametros.push(categoria);
++    }
++
++    if (pesquisar) {
++      sql += ` AND (s.name LIKE $${parametros.length + 1} OR s.description LIKE $${parametros.length + 2})`;
++      parametros.push(`%${pesquisar}%`, `%${pesquisar}%`);
++    }
++
++    sql += ` ORDER BY "membersCount" DESC`;
++
++    return consultarTodos(sql, parametros);
++  },
++  procurarMemPorEspacoIdAndUtilizadorId(parametros = []) {
++    return consultarUm(
++      'SELECT role FROM consulta_membros_espacos WHERE "idEspaco" = $1 AND "idUtilizador" = $2',
++      parametros,
++    );
++  },
++  contarEspacoPorIdAndSlug(parametros = []) {
++    return consultarUm(
++      `SELECT s.*,
++              u.id as owner_id, u.name as owner_name, u.username as owner_username, u."urlAvatar" as "owner_avatarUrl", CASE WHEN NOT EXISTS (SELECT 1 FROM perfis privacy WHERE privacy.id_utilizador = u.id AND (privacy.e_publico = false OR privacy.mostrar_biografia = false)) THEN u.bio ELSE NULL END as owner_bio,
++              (SELECT COUNT(*) FROM consulta_membros_espacos WHERE "idEspaco" = s.id) as "membersCount",
++              (SELECT COUNT(*) FROM consulta_canais WHERE "idEspaco" = s.id) as "channelsCount"
++       FROM consulta_espacos s
++       JOIN consulta_utilizadores u ON s."idProprietario" = u.id
++       WHERE s.id = $1 OR s.slug = $2`,
++      parametros,
++    );
++  },
++  procurarCursoRegistoPorIdAndSlug(parametros = []) {
++    return consultarUm(
++      `SELECT c.*, u.id as owner_id, u.name as owner_name, u.username as owner_username, u."urlAvatar" as "owner_avatarUrl", CASE WHEN NOT EXISTS (SELECT 1 FROM perfis privacy WHERE privacy.id_utilizador = u.id AND (privacy.e_publico = false OR privacy.mostrar_biografia = false)) THEN u.bio ELSE NULL END as owner_bio
++         FROM consulta_cursos c
++         JOIN consulta_utilizadores u ON c."idFormador" = u.id
++         WHERE c.id = $1 OR c.slug = $2`,
++      parametros,
++    );
++  },
++  contarAdesoesPorId(parametros = []) {
++    return consultarUm(
++      `SELECT s.*,
++                    u.id as owner_id, u.name as owner_name, u.username as owner_username, u."urlAvatar" as "owner_avatarUrl", CASE WHEN NOT EXISTS (SELECT 1 FROM perfis privacy WHERE privacy.id_utilizador = u.id AND (privacy.e_publico = false OR privacy.mostrar_biografia = false)) THEN u.bio ELSE NULL END as owner_bio,
++                    (SELECT COUNT(*) FROM consulta_membros_espacos WHERE "idEspaco" = s.id) as "membersCount",
++                    (SELECT COUNT(*) FROM consulta_canais WHERE "idEspaco" = s.id) as "channelsCount"
++             FROM consulta_espacos s
++             JOIN consulta_utilizadores u ON s."idProprietario" = u.id
++             WHERE s.id = $1`,
++      parametros,
++    );
++  },
++  listarCanaisPorEspacoId(parametros = []) {
++    return consultarTodos(
++      'SELECT * FROM consulta_canais WHERE "idEspaco" = $1 ORDER BY "indiceOrdem" ASC',
++      parametros,
++    );
++  },
++  listarCursosPorEspacoId(parametros = []) {
++    return consultarTodos(
++      'SELECT id, title, slug, "urlMiniatura", difficulty, "duracaoHoras", price, "eGratuito" FROM consulta_cursos WHERE "idEspaco" = $1',
++      parametros,
++    );
++  },
++  listarMembrosPorEspacoIdAndId(parametros = []) {
++    return consultarTodos(
++      `SELECT u.id as user_id, u.name, u.username, u."urlAvatar", u.role as user_role,
++              COALESCE(m.role, 'MEMBER') as role,
++              COALESCE(m.id, 'mem-' || u.id) as id
++       FROM (
++         SELECT "idUtilizador" FROM consulta_membros_espacos WHERE "idEspaco" = $1
++         UNION
++         SELECT e."idUtilizador" FROM consulta_inscricoes e 
++         JOIN consulta_cursos c ON e."idCurso" = c.id 
++         WHERE c."idEspaco" = $2
++       ) t
++       JOIN consulta_utilizadores u ON t."idUtilizador" = u.id
++       LEFT JOIN consulta_membros_espacos m ON m."idUtilizador" = u.id AND m."idEspaco" = $3
++       ORDER BY (CASE WHEN u.id = $4 THEN 0 ELSE 1 END), u.name ASC
++       LIMIT 50`,
++      parametros,
++    );
++  },
++  procurarEspacoPorIdAndSlug(parametros = []) {
++    return consultarUm(
++      'SELECT id, name, "ePrivado", "idProprietario" FROM consulta_espacos WHERE id = $1 OR slug = $2',
++      parametros,
++    );
++  },
++  procurarPendenteCursoPorEspacoId(parametros = []) {
++    return consultarUm(
++      `SELECT id FROM consulta_cursos
++      WHERE "idEspaco" = $1
++        AND ("estaPublicado" <> 1 OR ("estadoAprovacao" IS NOT NULL AND "estadoAprovacao" <> 'APPROVED'))
++      LIMIT 1`,
++      parametros,
++    );
++  },
++  listarCursosPorEspacoIdParaEnviarEspacoPorIdAderir(parametros = []) {
++    return consultarTodos(
++      'SELECT * FROM consulta_cursos WHERE "idEspaco" = $1 AND "eGratuito" = 0 AND price > 0',
++      parametros,
++    );
++  },
++  procurarExistentePorEspacoIdAndUtilizadorId(parametros = []) {
++    return consultarUm(
++      'SELECT id FROM consulta_membros_espacos WHERE "idEspaco" = $1 AND "idUtilizador" = $2',
++      parametros,
++    );
++  },
++  inserirAdesoes(parametros = []) {
++    return executar(
++      "INSERT INTO membros_espacos (id, id_utilizador, id_espaco, papel, aderiu_em) VALUES ($1, $2, $3, 'MEMBER', $4)",
++      parametros,
++    );
++  },
++  listarAssociadoCursosPorEspacoIdAndId(parametros = []) {
++    return consultarTodos(
++      'SELECT id FROM consulta_cursos WHERE ("idEspaco" = $1 OR id = $2) AND "eGratuito" = 1 AND "estaPublicado" = 1 AND ("estadoAprovacao" = \'APPROVED\' OR "estadoAprovacao" IS NULL)',
++      parametros,
++    );
++  },
++  inserirInscricoes(parametros = []) {
++    return executar(
++      'INSERT INTO inscricoes (id, id_utilizador, id_curso, inscrito_em) VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING',
++      parametros,
++    );
++  },
++};
++
++module.exports = Espaco;
+diff --git a/backend/src/routes/space.routes.js b/backend/src/routes/space.routes.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..1ef13816c18e0fea5ecf8188f76fb3cc86674a72
+--- /dev/null
++++ b/backend/src/routes/space.routes.js
+@@ -0,0 +1,56 @@
++const { Router } = require('express');
++const {
++  autenticar: autenticar,
++  autenticacaoOpcional: opcionalAutenticacao,
++} = require('../middleware/authentication.js');
++const {
++  enviarEspacoPorIdCanais,
++  atualizarEspacoPorIdCanaisPorCanalId,
++  eliminarEspacoPorIdCanaisPorCanalId,
++  obterEspaco,
++  obterEspacoPorId,
++  enviarEspacoPorIdAderir,
++} = require('../controllers/space.controller.js');
++const { assincronoTratador } = require('../middleware/asyncHandler.js');
++
++function canalBody(pedido, resposta, seguinte) {
++  const body = pedido.body;
++  if (
++    typeof body.name !== 'string' ||
++    !body.name.trim() ||
++    body.name.length > 80 ||
++    !['text', 'voice', 'announcement', 'qa', 'project'].includes(body.type) ||
++    (body.topic != null && (typeof body.topic !== 'string' || body.topic.length > 1000)) ||
++    (body.perguntaOrientadora != null &&
++      (typeof body.perguntaOrientadora !== 'string' || body.perguntaOrientadora.length > 2000))
++  )
++    return resposta.status(400).json({
++      error: 'Dados de canal inválidos.',
++    });
++
++  return seguinte();
++}
++
++const router = Router();
++
++router.post(
++  ['/:id/canais', '/:id/channels'],
++  autenticar,
++  canalBody,
++  assincronoTratador(enviarEspacoPorIdCanais),
++);
++router.put(
++  ['/:id/canais/:idCanal', '/:id/channels/:idCanal'],
++  autenticar,
++  canalBody,
++  assincronoTratador(atualizarEspacoPorIdCanaisPorCanalId),
++);
++router.delete(
++  ['/:id/canais/:idCanal', '/:id/channels/:idCanal'],
++  autenticar,
++  assincronoTratador(eliminarEspacoPorIdCanaisPorCanalId),
++);
++router.get('/', opcionalAutenticacao, assincronoTratador(obterEspaco));
++router.get('/:id', opcionalAutenticacao, assincronoTratador(obterEspacoPorId));
++router.post(['/:id/aderir', '/:id/join'], autenticar, assincronoTratador(enviarEspacoPorIdAderir));
++module.exports = router;
+diff --git a/backend/src/services/courseCommunity.js b/backend/src/services/courseCommunity.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..2f59a5781d3477577946abd36b371ff09b31ccc2
+--- /dev/null
++++ b/backend/src/services/courseCommunity.js
+@@ -0,0 +1,64 @@
++const { randomUUID } = require('node:crypto');
++const { consultarUm, executar, transacao, bloquearTransacao } = require('../database/connection');
++const { podeGerirCurso } = require('./courseAccess');
++
++async function garantirCursoCommunity(utilizador, cursoId) {
++  return transacao(async () => {
++    await bloquearTransacao(`course-community:${cursoId}`);
++
++    const curso = await consultarUm('SELECT * FROM consulta_cursos WHERE id = $1', [cursoId]);
++    if (!curso)
++      throw Object.assign(new Error('Curso não encontrado.'), {
++        status: 404,
++      });
++    if (!(await podeGerirCurso(utilizador, curso)))
++      throw Object.assign(new Error('Sem permissão para configurar a comunidade.'), {
++        status: 403,
++      });
++    if (
++      curso.idEspaco &&
++      !(await consultarUm(
++        'SELECT id FROM consulta_cursos WHERE "idEspaco" = $1 AND id <> $2 LIMIT 1',
++        [curso.idEspaco, curso.id],
++      ))
++    )
++      return curso.idEspaco;
++    const espacoId = randomUUID();
++    const agora = new Date().toISOString();
++
++    await executar(
++      `INSERT INTO espacos (id,nome,slug,descricao,url_icone,url_banner,e_privado,categoria,id_proprietario,criado_em)
++       VALUES ($1,$2,$3,$4,$5,$6,true,$7,$8,$9)`,
++      [
++        espacoId,
++        `Comunidade ${curso.title}`,
++        `comunidade-${espacoId}`,
++        curso.description,
++        curso.urlMiniatura,
++        curso.urlCapa,
++        curso.category,
++        curso.idFormador,
++        agora,
++      ],
++    );
++    await executar('UPDATE cursos SET id_espaco = $1, atualizado_em = $2 WHERE id = $3', [
++      espacoId,
++      agora,
++      curso.id,
++    ]);
++    await executar(
++      "INSERT INTO membros_espacos(id,id_utilizador,id_espaco,papel,aderiu_em) VALUES($1,$2,$3,'OWNER',$4) ON CONFLICT DO NOTHING",
++      [randomUUID(), curso.idFormador, espacoId, agora],
++    );
++    await executar(
++      `INSERT INTO membros_espacos(id,id_utilizador,id_espaco,papel,aderiu_em)
++       SELECT 'member-' || $1 || '-' || id_utilizador, id_utilizador, $1, 'MEMBER', $2
++       FROM inscricoes WHERE id_curso = $3 AND id_utilizador <> $4 ON CONFLICT DO NOTHING`,
++      [espacoId, agora, curso.id, curso.idFormador],
++    );
++
++    return espacoId;
++  });
++}
++
++exports.garantirCursoCommunity = garantirCursoCommunity;

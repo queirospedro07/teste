@@ -1,0 +1,43 @@
+{
+  "name": "nexo-server",
+  "version": "1.0.0",
+  "description": "NEXO: API REST com Express, PostgreSQL e Socket.IO",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "migrate": "node src/database/migrate.js",
+    "admin:create": "node create-admin.js",
+    "account:promote": "node promote-admin.js",
+    "production:check": "node check-production.js",
+    "test:database": "node --test test/database-normalization.test.js"
+  },
+  "engines": {
+    "node": "24.x"
+  },
+  "keywords": [
+    "nexo",
+    "e-learning",
+    "community",
+    "sql",
+    "gamification"
+  ],
+  "author": "NEXO Team",
+  "license": "MIT",
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
+    "express": "^4.21.1",
+    "express-rate-limit": "^8.7.0",
+    "express-validator": "^7.3.2",
+    "helmet": "^8.3.0",
+    "jsonwebtoken": "^9.0.2",
+    "nodemailer": "^10.6.2",
+    "pdfkit": "^0.21.0",
+    "pg": "^8.23.1",
+    "socket.io": "^4.8.4"
+  },
+  "devDependencies": {
+    "embedded-postgres": "18.7.0-beta.19"
+  }
+}

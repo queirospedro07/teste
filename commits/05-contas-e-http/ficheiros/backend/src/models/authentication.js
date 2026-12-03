@@ -1,0 +1,44 @@
+const { consultarUm } = require('../database/connection.js');
+const Autenticacao = {
+  procurarPalavraPassePorId(id) {
+    return consultarUm('SELECT hash_palavra_passe AS hash FROM utilizadores WHERE id = $1', [id]);
+  },
+  procurarUtilizador(parametros = []) {
+    return consultarUm(
+      `SELECT id, email, nome_utilizador AS username, hash_palavra_passe AS "hashPalavraPasse",
+               nome AS name, papel AS role, (papel = 'CREATOR' OR (papel = 'ADMIN' AND admin_formador = true)) AS "eFormador", url_avatar AS "urlAvatar", biografia AS bio,
+               localizacao AS location, esta_suspenso AS "estaSuspenso", versao_sessao AS "versaoSessao"
+        FROM utilizadores
+        WHERE LOWER(email) = $1 OR LOWER(nome_utilizador) = $2`,
+      parametros,
+    );
+  },
+  procurarUtilizadorPorId(parametros = []) {
+    return consultarUm(
+      `SELECT id, email, nome_utilizador AS username, nome AS name, papel AS role, (papel = 'CREATOR' OR (papel = 'ADMIN' AND admin_formador = true)) AS "eFormador",
+              url_avatar AS "urlAvatar", biografia AS bio, localizacao AS location,
+              esta_suspenso AS "estaSuspenso"
+       FROM utilizadores
+       WHERE id = $1`,
+      parametros,
+    );
+  },
+  procurarPerfisPorIdUtilizador(parametros = []) {
+    return consultarUm(
+      'SELECT * FROM consulta_perfis WHERE "idUtilizador" = $1',
+      parametros,
+    );
+  },
+  procurarUtilizadorPorPapelAndId(parametros = []) {
+    return consultarUm(
+      `SELECT id, email, nome_utilizador AS username, nome AS name, papel AS role, (papel = 'CREATOR' OR (papel = 'ADMIN' AND admin_formador = true)) AS "eFormador",
+              url_avatar AS "urlAvatar", versao_sessao AS "versaoSessao"
+     FROM utilizadores
+       WHERE papel = $1 AND esta_suspenso = false AND id = $2
+     LIMIT 1`,
+      parametros,
+    );
+  },
+};
+
+module.exports = Autenticacao;

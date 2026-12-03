@@ -1,0 +1,6146 @@
+From d6e75811f08947b48500399dda7dad595861f935 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Tiago=20Martins=20=28Simula=C3=A7=C3=A3o=29?=
+ <tiago.martins@example.invalid>
+Date: Sat, 14 Nov 2026 10:15:00 +0000
+Subject: [PATCH] =?UTF-8?q?Construir=20a=20explora=C3=A7=C3=A3o,=20o=20det?=
+ =?UTF-8?q?alhe=20e=20a=20inscri=C3=A7=C3=A3o?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Levar o catálogo à interface com resultados de pesquisa, detalhe, conteúdo, preço e inscrição. A inscrição gratuita abre o leitor e o acesso pago segue as regras disponíveis no ambiente.
+---
+ .../src/components/CourseCard/CourseCard.css  |  221 +++
+ .../src/components/CourseCard/CourseCard.jsx  |  109 +
+ .../CourseEnrollmentDialog.css                |  604 ++++++
+ .../CourseEnrollmentDialog.jsx                |  149 ++
+ .../CourseEnrollmentDialog/index.js           |    3 +
+ .../components/CourseReview/CourseReview.css  |   19 +
+ .../components/CourseReview/CourseReview.jsx  |   34 +
+ .../CourseDetailsPage/CourseDetailsPage.css   | 1754 +++++++++++++++++
+ .../CourseDetailsPage/CourseDetailsPage.jsx   |  832 ++++++++
+ frontend/src/pages/CourseDetailsPage/index.js |    3 +
+ .../DiscoverSpacesPage/DiscoverSpacesPage.css | 1087 ++++++++++
+ .../DiscoverSpacesPage/DiscoverSpacesPage.jsx |  283 +++
+ .../src/pages/DiscoverSpacesPage/index.js     |    3 +
+ .../SearchResultsPage/SearchResultsPage.css   |  663 +++++++
+ .../SearchResultsPage/SearchResultsPage.jsx   |  237 +++
+ frontend/src/pages/SearchResultsPage/index.js |    3 +
+ 16 files changed, 6004 insertions(+)
+ create mode 100644 frontend/src/components/CourseCard/CourseCard.css
+ create mode 100644 frontend/src/components/CourseCard/CourseCard.jsx
+ create mode 100644 frontend/src/components/CourseEnrollmentDialog/CourseEnrollmentDialog.css
+ create mode 100644 frontend/src/components/CourseEnrollmentDialog/CourseEnrollmentDialog.jsx
+ create mode 100644 frontend/src/components/CourseEnrollmentDialog/index.js
+ create mode 100644 frontend/src/components/CourseReview/CourseReview.css
+ create mode 100644 frontend/src/components/CourseReview/CourseReview.jsx
+ create mode 100644 frontend/src/pages/CourseDetailsPage/CourseDetailsPage.css
+ create mode 100644 frontend/src/pages/CourseDetailsPage/CourseDetailsPage.jsx
+ create mode 100644 frontend/src/pages/CourseDetailsPage/index.js
+ create mode 100644 frontend/src/pages/DiscoverSpacesPage/DiscoverSpacesPage.css
+ create mode 100644 frontend/src/pages/DiscoverSpacesPage/DiscoverSpacesPage.jsx
+ create mode 100644 frontend/src/pages/DiscoverSpacesPage/index.js
+ create mode 100644 frontend/src/pages/SearchResultsPage/SearchResultsPage.css
+ create mode 100644 frontend/src/pages/SearchResultsPage/SearchResultsPage.jsx
+ create mode 100644 frontend/src/pages/SearchResultsPage/index.js
+
+diff --git a/frontend/src/components/CourseCard/CourseCard.css b/frontend/src/components/CourseCard/CourseCard.css
+new file mode 100644
+index 0000000000000000000000000000000000000000..f738dfac25fcfbe9703436bc9691714ac96fbd61
+--- /dev/null
++++ b/frontend/src/components/CourseCard/CourseCard.css
+@@ -0,0 +1,221 @@
++@layer components {
++  .cartao-curso-panel-17 {
++    overflow: hidden;
++    border-radius: 1rem;
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(255 255 255 / var(--nexo-bg-opacity, 1));
++    --nexo-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
++    --nexo-shadow-colored: 0 1px 2px 0 var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++    transition-property: box-shadow;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 150ms;
++  }
++
++  .cartao-curso-panel-17:hover {
++    --nexo-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
++    --nexo-shadow-colored:
++      0 4px 6px -1px var(--nexo-shadow-color), 0 2px 4px -2px var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++  }
++
++  .cartao-curso-link {
++    position: relative;
++    display: block;
++    height: 10rem;
++    overflow: hidden;
++  }
++
++  .cartao-curso-image {
++    height: 100%;
++    width: 100%;
++    object-fit: cover;
++  }
++
++  .cartao-curso-panel-18 {
++    position: absolute;
++    left: 0.75rem;
++    right: 0.75rem;
++    top: 0.75rem;
++    display: flex;
++    align-items: center;
++    justify-content: space-between;
++    gap: 0.5rem;
++  }
++
++  .cartao-curso-label-4 {
++    border-radius: 0.375rem;
++    background-color: rgb(0 0 0 / 0.7);
++    padding-left: 0.5rem;
++    padding-right: 0.5rem;
++    padding-top: 0.25rem;
++    padding-bottom: 0.25rem;
++    font-size: 10px;
++    font-weight: 500;
++    --nexo-text-opacity: 1;
++    color: rgb(255 255 255 / var(--nexo-text-opacity, 1));
++  }
++
++  .cartao-curso-label-5 {
++    border-radius: 0.375rem;
++    background-color: rgb(255 255 255 / 0.9);
++    padding-left: 0.5rem;
++    padding-right: 0.5rem;
++    padding-top: 0.25rem;
++    padding-bottom: 0.25rem;
++    font-size: 10px;
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++  }
++
++  .cartao-curso-panel-19 {
++    padding: 1rem;
++  }
++
++  .cartao-curso-panel-20 {
++    margin-bottom: 0.5rem;
++    display: flex;
++    align-items: center;
++    gap: 0.25rem;
++    font-size: 11px;
++    --nexo-text-opacity: 1;
++    color: rgb(115 115 115 / var(--nexo-text-opacity, 1));
++  }
++
++  .cartao-curso-graduation-cap {
++    height: 0.875rem;
++    width: 0.875rem;
++  }
++
++  .cartao-curso-link-2 {
++    display: block;
++  }
++
++  .cartao-curso-subheading {
++    overflow: hidden;
++    display: -webkit-box;
++    -webkit-box-orient: vertical;
++    -webkit-line-clamp: 2;
++    font-size: 1rem;
++    line-height: 1.5rem;
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++    transition-property: color, background-color, border-color, text-decoration-color, fill, stroke;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 150ms;
++  }
++
++  .cartao-curso-subheading:hover {
++    --nexo-text-opacity: 1;
++    color: rgb(37 99 235 / var(--nexo-text-opacity, 1));
++  }
++
++  .cartao-curso-description-4 {
++    margin-top: 0.5rem;
++    overflow: hidden;
++    display: -webkit-box;
++    -webkit-box-orient: vertical;
++    -webkit-line-clamp: 3;
++    font-size: 0.875rem;
++    line-height: 1.25rem;
++    --nexo-text-opacity: 1;
++    color: rgb(82 82 82 / var(--nexo-text-opacity, 1));
++  }
++
++  .cartao-curso-panel-21 {
++    margin-top: 1rem;
++    display: flex;
++    align-items: center;
++    justify-content: space-between;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    --nexo-text-opacity: 1;
++    color: rgb(115 115 115 / var(--nexo-text-opacity, 1));
++  }
++
++  .cartao-curso-panel-22 {
++    display: flex;
++    align-items: center;
++    gap: 0.25rem;
++  }
++
++  .cartao-curso-star {
++    height: 0.875rem;
++    width: 0.875rem;
++    fill: #fbbf24;
++    --nexo-text-opacity: 1;
++    color: rgb(251 191 36 / var(--nexo-text-opacity, 1));
++  }
++
++  .cartao-curso-link-3 {
++    margin-top: 1rem;
++    display: inline-flex;
++    align-items: center;
++    gap: 0.5rem;
++    border-radius: 0.5rem;
++    padding-left: 0.75rem;
++    padding-right: 0.75rem;
++    padding-top: 0.5rem;
++    padding-bottom: 0.5rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 500;
++  }
++
++  .cartao-curso-link-4 {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(5 150 105 / var(--nexo-bg-opacity, 1));
++    --nexo-text-opacity: 1;
++    color: rgb(255 255 255 / var(--nexo-text-opacity, 1));
++  }
++
++  .cartao-curso-link-4:hover {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(16 185 129 / var(--nexo-bg-opacity, 1));
++  }
++
++  .cartao-curso-link-5 {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(28 28 28 / var(--nexo-bg-opacity, 1));
++    --nexo-text-opacity: 1;
++    color: rgb(255 255 255 / var(--nexo-text-opacity, 1));
++  }
++
++  .cartao-curso-user {
++    height: 1rem;
++    width: 1rem;
++    --nexo-text-opacity: 1;
++    color: rgb(99 102 241 / var(--nexo-text-opacity, 1));
++  }
++}
++@layer overrides {
++  .cartao-curso-panel-17 {
++    display: flex;
++    flex-direction: column;
++  }
++  .cartao-curso-panel-19 {
++    flex: 1;
++    display: flex;
++    flex-direction: column;
++    align-items: flex-start;
++  }
++  .cartao-curso-panel-21 {
++    width: 100%;
++    margin-top: auto;
++    padding-top: 1rem;
++  }
++  .cartao-curso-label-5 del {
++    margin-right: 6px;
++    font-weight: 400;
++    opacity: 0.65;
++  }
++}
+diff --git a/frontend/src/components/CourseCard/CourseCard.jsx b/frontend/src/components/CourseCard/CourseCard.jsx
+new file mode 100644
+index 0000000000000000000000000000000000000000..ccee07a358a1dd544ae040d8bc768716aeba373e
+--- /dev/null
++++ b/frontend/src/components/CourseCard/CourseCard.jsx
+@@ -0,0 +1,109 @@
++import { Link } from 'react-router-dom';
++import {
++  LuArrowRight as ArrowRight,
++  LuStar as Star,
++  LuClock as Clock,
++  LuGraduationCap as GraduationCap,
++  LuCircleCheck as CheckCircle2,
++} from 'react-icons/lu';
++import { formatarCursoPreco, formatarCategoria } from '../../utils/formatting';
++import { podeGerirEsteCurso, temInscricaoCurso } from '../../utils/permissions';
++import './CourseCard.css';
++
++export function CartaoCurso({ curso, utilizador, onEntrar }) {
++  const podeGerir = podeGerirEsteCurso(utilizador, curso);
++  const temAcesso = temInscricaoCurso(curso) || podeGerir;
++
++  return (
++    <div className="cartao-curso-panel-17">
++      <Link
++        to={`/cursos/${curso.slug || curso.id}`}
++        className="cartao-curso-link"
++      >
++        <img
++          src={curso.urlMiniatura || '/images/curso-sem-capa.svg'}
++          alt={curso.title}
++          className="cartao-curso-image"
++        />
++        <div className="cartao-curso-panel-18">
++          <span className="cartao-curso-label-4">{formatarCategoria(curso.category)}</span>
++          <span className="cartao-curso-label-5">
++            {!curso.eGratuito && Number(curso.precoReferencia) > Number(curso.price) && (
++              <del>{formatarCursoPreco({ ...curso, price: curso.precoReferencia })}</del>
++            )}
++            {formatarCursoPreco(curso)}
++          </span>
++        </div>
++      </Link>
++
++      <div className="cartao-curso-panel-19">
++        <div className="cartao-curso-panel-20">
++          <GraduationCap className="cartao-curso-graduation-cap" />
++          <span>{curso.difficulty || 'Geral'}</span>
++        </div>
++
++        <Link
++          to={`/cursos/${curso.slug || curso.id}`}
++          className="cartao-curso-link-2"
++        >
++          <h3 className="cartao-curso-subheading">{curso.title}</h3>
++        </Link>
++
++        <p className="cartao-curso-description-4">{curso.description}</p>
++
++        <div className="cartao-curso-panel-21">
++          <div className="cartao-curso-panel-22">
++            <Star className="cartao-curso-star" />
++            <span>{curso.averageRating || 'Sem avaliações'}</span>
++          </div>
++          <div className="cartao-curso-panel-22">
++            <Clock className="cartao-curso-graduation-cap" />
++            <span>{curso.duracaoHoras || '0'}h</span>
++          </div>
++        </div>
++
++        <div className="cartao-curso-acoes">
++          {onEntrar && (
++            <Link
++              to={`/cursos/${curso.slug || curso.id}`}
++              className="cartao-curso-detalhes"
++            >
++              Ver detalhes
++            </Link>
++          )}
++          {!temAcesso && onEntrar ? (
++            <button
++              type="button"
++              onClick={() => onEntrar(curso)}
++              className="cartao-curso-link-3 cartao-curso-link-5"
++            >
++              Entrar no curso
++              <ArrowRight className="cartao-curso-graduation-cap" />
++            </button>
++          ) : (
++            <Link
++              to={
++                temAcesso
++                  ? `/aprender/${curso.slug || curso.id}`
++                  : `/cursos/${curso.slug || curso.id}`
++              }
++              className={`cartao-curso-link-3 ${temAcesso ? 'cartao-curso-link-4' : 'cartao-curso-link-5'}`}
++            >
++              {temAcesso ? (
++                <>
++                  <CheckCircle2 className="cartao-curso-graduation-cap" />
++                  {podeGerir ? 'Abrir curso' : 'Continuar curso'}
++                </>
++              ) : (
++                <>
++                  Ver curso
++                  <ArrowRight className="cartao-curso-graduation-cap" />
++                </>
++              )}
++            </Link>
++          )}
++        </div>
++      </div>
++    </div>
++  );
++}
+diff --git a/frontend/src/components/CourseEnrollmentDialog/CourseEnrollmentDialog.css b/frontend/src/components/CourseEnrollmentDialog/CourseEnrollmentDialog.css
+new file mode 100644
+index 0000000000000000000000000000000000000000..b5c3a12d3f92baa4eb3a0c9deeaa3118fe17df5b
+--- /dev/null
++++ b/frontend/src/components/CourseEnrollmentDialog/CourseEnrollmentDialog.css
+@@ -0,0 +1,604 @@
++@layer components {
++  .course-enroll-modal-panel {
++    position: fixed;
++    inset: 0px;
++    z-index: 9999;
++    overflow-y: auto;
++  }
++
++  .course-enroll-modal-panel-2 {
++    position: fixed;
++    inset: 0px;
++    background-color: rgb(0 0 0 / 0.8);
++    transition-property: opacity;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 150ms;
++  }
++
++  .course-enroll-modal-panel-3 {
++    display: flex;
++    min-height: 100%;
++    align-items: center;
++    justify-content: center;
++    padding: 1rem;
++    text-align: center;
++  }
++
++  @media (min-width: 640px) {
++    .course-enroll-modal-panel-3 {
++      padding: 1.5rem;
++    }
++  }
++
++  .course-enroll-modal-panel-4 {
++    position: relative;
++    z-index: 10;
++    margin-top: 1.5rem;
++    margin-bottom: 1.5rem;
++    display: flex;
++    max-height: 88vh;
++    width: 100%;
++    max-width: 36rem;
++    animation: fadeIn 0.15s ease-out forwards;
++    flex-direction: column;
++    overflow: hidden;
++    border-radius: 1rem;
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(255 255 255 / var(--nexo-bg-opacity, 1));
++    text-align: left;
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++    --nexo-shadow: 0 25px 50px -12px rgb(0 0 0 / 0.25);
++    --nexo-shadow-colored: 0 25px 50px -12px var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++  }
++
++  .course-enroll-modal-button {
++    position: absolute;
++    top: 1rem;
++    right: 1rem;
++    z-index: 20;
++    cursor: pointer;
++    border-radius: 0.75rem;
++    background-color: rgb(0 0 0 / 0.6);
++    padding: 0.5rem;
++    --nexo-text-opacity: 1;
++    color: rgb(255 255 255 / var(--nexo-text-opacity, 1));
++    transition-property: color, background-color, border-color, text-decoration-color, fill, stroke;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 150ms;
++  }
++
++  .course-enroll-modal-button:hover {
++    background-color: rgb(0 0 0 / 0.8);
++  }
++
++  .course-enroll-modal-x {
++    height: 1rem;
++    width: 1rem;
++  }
++
++  .course-enroll-modal-panel-5 {
++    position: relative;
++    height: 12rem;
++    width: 100%;
++    flex-shrink: 0;
++    overflow: hidden;
++    --nexo-bg-opacity: 1;
++    background-color: rgb(28 28 28 / var(--nexo-bg-opacity, 1));
++  }
++
++  @media (min-width: 640px) {
++    .course-enroll-modal-panel-5 {
++      height: 13rem;
++    }
++  }
++
++  .course-enroll-modal-image {
++    height: 100%;
++    width: 100%;
++    object-fit: cover;
++    opacity: 0.9;
++  }
++
++  .course-enroll-modal-panel-6 {
++    position: absolute;
++    inset: 0px;
++    background-image: linear-gradient(to top, var(--nexo-gradient-stops));
++    --nexo-gradient-from: #000 var(--nexo-gradient-from-position);
++    --nexo-gradient-to: rgb(0 0 0 / 0) var(--nexo-gradient-to-position);
++    --nexo-gradient-stops: var(--nexo-gradient-from), var(--nexo-gradient-to);
++    --nexo-gradient-to: rgb(0 0 0 / 0) var(--nexo-gradient-to-position);
++    --nexo-gradient-stops:
++      var(--nexo-gradient-from), rgb(0 0 0 / 0.4) var(--nexo-gradient-via-position),
++      var(--nexo-gradient-to);
++    --nexo-gradient-to: transparent var(--nexo-gradient-to-position);
++  }
++
++  .course-enroll-modal-panel-7 {
++    position: absolute;
++    top: 1rem;
++    left: 1rem;
++    display: flex;
++    align-items: center;
++    gap: 0.5rem;
++  }
++
++  .course-enroll-modal-label {
++    display: flex;
++    align-items: center;
++    gap: 0.375rem;
++    border-radius: 0.5rem;
++    border-width: 1px;
++    border-color: rgb(255 255 255 / 0.1);
++    background-color: rgb(0 0 0 / 0.7);
++    padding-left: 0.75rem;
++    padding-right: 0.75rem;
++    padding-top: 0.25rem;
++    padding-bottom: 0.25rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(255 255 255 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-enroll-modal-graduation-cap {
++    height: 0.875rem;
++    width: 0.875rem;
++    --nexo-text-opacity: 1;
++    color: rgb(96 165 250 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-enroll-modal-label-2 {
++    border-radius: 0.5rem;
++    --nexo-bg-opacity: 1;
++    background-color: rgb(5 150 105 / var(--nexo-bg-opacity, 1));
++    padding-left: 0.75rem;
++    padding-right: 0.75rem;
++    padding-top: 0.25rem;
++    padding-bottom: 0.25rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 650;
++    text-transform: uppercase;
++    letter-spacing: 0.05em;
++    --nexo-text-opacity: 1;
++    color: rgb(255 255 255 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-enroll-modal-panel-8 {
++    position: absolute;
++    bottom: 1rem;
++    left: 1rem;
++    right: 1rem;
++    display: flex;
++    align-items: center;
++    justify-content: space-between;
++  }
++
++  .course-enroll-modal-panel-9 {
++    display: flex;
++    align-items: center;
++    gap: 0.5rem;
++  }
++
++  .course-enroll-modal-label-3 {
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(255 255 255 / var(--nexo-text-opacity, 1));
++    --nexo-drop-shadow: drop-shadow(0 1px 1px rgb(0 0 0 / 0.05));
++    filter: var(--nexo-blur) var(--nexo-brightness) var(--nexo-contrast) var(--nexo-grayscale)
++      var(--nexo-hue-rotate) var(--nexo-invert) var(--nexo-saturate) var(--nexo-sepia)
++      var(--nexo-drop-shadow);
++  }
++
++  .course-enroll-modal-label-4 {
++    display: flex;
++    align-items: center;
++    gap: 0.25rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 500;
++    color: rgb(255 255 255 / 0.9);
++  }
++
++  .course-enroll-modal-clock {
++    height: 0.875rem;
++    width: 0.875rem;
++    --nexo-text-opacity: 1;
++    color: rgb(212 212 212 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-enroll-modal-panel-10 {
++    display: flex;
++    flex: 1 1 0%;
++    flex-direction: column;
++    gap: 1.5rem;
++    overflow-y: auto;
++    padding: 1.5rem;
++  }
++
++  @media (min-width: 640px) {
++    .course-enroll-modal-panel-10 {
++      padding: 1.75rem;
++    }
++  }
++
++  .course-enroll-modal-panel-11 {
++    display: flex;
++    align-items: center;
++    justify-content: space-between;
++    gap: 0.75rem;
++  }
++
++  .course-enroll-modal-heading {
++    font-size: 1.25rem;
++    line-height: 1.75rem;
++    font-weight: 650;
++    line-height: 1.375;
++    letter-spacing: -0.025em;
++    --nexo-text-opacity: 1;
++    color: rgb(23 23 23 / var(--nexo-text-opacity, 1));
++  }
++
++  @media (min-width: 640px) {
++    .course-enroll-modal-heading {
++      font-size: 1.5rem;
++      line-height: 2rem;
++    }
++  }
++
++  .course-enroll-modal-panel-12 {
++    border-radius: 0.75rem;
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(243 243 243 / var(--nexo-bg-opacity, 1));
++    padding-left: 0.75rem;
++    padding-right: 0.75rem;
++    padding-top: 0.375rem;
++    padding-bottom: 0.375rem;
++    text-align: right;
++  }
++
++  .course-enroll-modal-panel-13 {
++    font-size: 10px;
++    font-weight: 600;
++    text-transform: uppercase;
++    letter-spacing: 0.14em;
++    --nexo-text-opacity: 1;
++    color: rgb(115 115 115 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-enroll-modal-panel-14 {
++    font-size: 1.125rem;
++    line-height: 1.75rem;
++    font-weight: 700;
++    --nexo-text-opacity: 1;
++    color: rgb(23 23 23 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-enroll-modal-description {
++    margin-top: 0.5rem;
++    overflow: hidden;
++    display: -webkit-box;
++    -webkit-box-orient: vertical;
++    -webkit-line-clamp: 2;
++    font-size: 0.875rem;
++    line-height: 1.25rem;
++    line-height: 1.625;
++    --nexo-text-opacity: 1;
++    color: rgb(82 82 82 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-enroll-modal-panel-15 {
++    display: grid;
++    grid-template-columns: repeat(2, minmax(0, 1fr));
++    gap: 0.75rem;
++    border-radius: 0.75rem;
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(243 243 243 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(250 250 250 / var(--nexo-bg-opacity, 1));
++    padding: 1rem;
++  }
++
++  .course-enroll-modal-panel-16 {
++    display: flex;
++    align-items: center;
++    gap: 0.625rem;
++  }
++
++  .course-enroll-modal-panel-17 {
++    display: flex;
++    height: 2rem;
++    width: 2rem;
++    flex-shrink: 0;
++    align-items: center;
++    justify-content: center;
++    border-radius: 0.5rem;
++    --nexo-bg-opacity: 1;
++    background-color: rgb(219 234 254 / var(--nexo-bg-opacity, 1));
++    --nexo-text-opacity: 1;
++    color: rgb(37 99 235 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-enroll-modal-description-2 {
++    font-size: 11px;
++    font-weight: 450;
++    --nexo-text-opacity: 1;
++    color: rgb(115 115 115 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-enroll-modal-description-3 {
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-enroll-modal-panel-18 {
++    display: flex;
++    height: 2rem;
++    width: 2rem;
++    flex-shrink: 0;
++    align-items: center;
++    justify-content: center;
++    border-radius: 0.5rem;
++    --nexo-bg-opacity: 1;
++    background-color: rgb(243 232 255 / var(--nexo-bg-opacity, 1));
++    --nexo-text-opacity: 1;
++    color: rgb(147 51 234 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-enroll-modal-panel-19 {
++    border-radius: 0.75rem;
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(253 230 138 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(255 251 235 / var(--nexo-bg-opacity, 1));
++    padding: 0.875rem;
++  }
++
++  .course-enroll-modal-panel-20 {
++    display: flex;
++    align-items: flex-start;
++    gap: 0.75rem;
++  }
++
++  .course-enroll-modal-panel-21 {
++    margin-top: 0.125rem;
++    border-radius: 0.5rem;
++    --nexo-bg-opacity: 1;
++    background-color: rgb(254 243 199 / var(--nexo-bg-opacity, 1));
++    padding: 0.375rem;
++    --nexo-text-opacity: 1;
++    color: rgb(180 83 9 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-enroll-modal-panel-22 {
++    flex: 1 1 0%;
++  }
++
++  .course-enroll-modal-description-4 {
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 700;
++    text-transform: uppercase;
++    letter-spacing: 0.12em;
++    --nexo-text-opacity: 1;
++    color: rgb(180 83 9 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-enroll-modal-description-5 {
++    margin-top: 0.25rem;
++    font-size: 0.875rem;
++    line-height: 1.25rem;
++    --nexo-text-opacity: 1;
++    color: rgb(64 64 64 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-enroll-modal-label-5 {
++    font-weight: 600;
++  }
++
++  .course-enroll-modal-field-label {
++    margin-top: 0.75rem;
++    display: flex;
++    cursor: pointer;
++    align-items: flex-start;
++    gap: 0.5rem;
++    font-size: 0.875rem;
++    line-height: 1.25rem;
++    --nexo-text-opacity: 1;
++    color: rgb(64 64 64 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-enroll-modal-field {
++    margin-top: 0.125rem;
++    height: 1rem;
++    width: 1rem;
++    border-radius: 0.25rem;
++    --nexo-border-opacity: 1;
++    border-color: rgb(212 212 212 / var(--nexo-border-opacity, 1));
++    --nexo-text-opacity: 1;
++    color: rgb(217 119 6 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-enroll-modal-field:focus {
++    --nexo-ring-opacity: 1;
++    --nexo-ring-color: rgb(245 158 11 / var(--nexo-ring-opacity, 1));
++  }
++
++  .course-enroll-modal-panel-23 > :not([hidden]) ~ :not([hidden]) {
++    --nexo-space-y-reverse: 0;
++    margin-top: calc(0.5rem * calc(1 - var(--nexo-space-y-reverse)));
++    margin-bottom: calc(0.5rem * var(--nexo-space-y-reverse));
++  }
++
++  .course-enroll-modal-panel-23 {
++    font-size: 0.75rem;
++    line-height: 1rem;
++  }
++
++  .course-enroll-modal-description-6 {
++    font-size: 11px;
++    font-weight: 600;
++    text-transform: uppercase;
++    letter-spacing: 0.05em;
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-enroll-modal-panel-24 {
++    display: flex;
++    align-items: center;
++    gap: 0.625rem;
++    --nexo-text-opacity: 1;
++    color: rgb(64 64 64 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-enroll-modal-check-circle2 {
++    height: 1rem;
++    width: 1rem;
++    flex-shrink: 0;
++    --nexo-text-opacity: 1;
++    color: rgb(16 185 129 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-enroll-modal-panel-25 {
++    display: flex;
++    flex-direction: column-reverse;
++    align-items: center;
++    gap: 0.75rem;
++    padding-top: 0.5rem;
++  }
++
++  @media (min-width: 640px) {
++    .course-enroll-modal-panel-25 {
++      flex-direction: row;
++    }
++  }
++
++  .course-enroll-modal-button-2 {
++    width: 100%;
++    flex: 1 1 0%;
++    cursor: pointer;
++    justify-content: center;
++    --nexo-border-opacity: 1;
++    border-color: rgb(212 212 212 / var(--nexo-border-opacity, 1));
++    font-weight: 500;
++    --nexo-text-opacity: 1;
++    color: rgb(64 64 64 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-enroll-modal-button-2:hover {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(243 243 243 / var(--nexo-bg-opacity, 1));
++  }
++
++  @media (min-width: 640px) {
++    .course-enroll-modal-button-2 {
++      width: auto;
++    }
++  }
++
++  .course-enroll-modal-external-link {
++    margin-right: 0.5rem;
++    height: 1rem;
++    width: 1rem;
++    --nexo-text-opacity: 1;
++    color: rgb(115 115 115 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-enroll-modal-button-3 {
++    width: 100%;
++    flex: 1 1 0%;
++    cursor: pointer;
++    justify-content: center;
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(255 255 255 / var(--nexo-text-opacity, 1));
++    --nexo-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
++    --nexo-shadow-colored:
++      0 10px 15px -3px var(--nexo-shadow-color), 0 4px 6px -4px var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++  }
++
++  .course-enroll-modal-button-3:disabled {
++    cursor: not-allowed;
++    opacity: 0.5;
++  }
++
++  @media (min-width: 640px) {
++    .course-enroll-modal-button-3 {
++      width: auto;
++    }
++  }
++
++  .course-enroll-modal-button-4 {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(5 150 105 / var(--nexo-bg-opacity, 1));
++    --nexo-shadow-color: rgb(5 150 105 / 0.25);
++    --nexo-shadow: var(--nexo-shadow-colored);
++  }
++
++  .course-enroll-modal-button-4:hover {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(16 185 129 / var(--nexo-bg-opacity, 1));
++  }
++
++  .course-enroll-modal-button-5 {
++    background-image: linear-gradient(to right, var(--nexo-gradient-stops));
++    --nexo-gradient-from: #2563eb var(--nexo-gradient-from-position);
++    --nexo-gradient-to: rgb(37 99 235 / 0) var(--nexo-gradient-to-position);
++    --nexo-gradient-stops: var(--nexo-gradient-from), var(--nexo-gradient-to);
++    --nexo-gradient-to: #4f46e5 var(--nexo-gradient-to-position);
++    --nexo-shadow-color: rgb(37 99 235 / 0.25);
++    --nexo-shadow: var(--nexo-shadow-colored);
++  }
++
++  .course-enroll-modal-button-5:hover {
++    --nexo-gradient-from: #3b82f6 var(--nexo-gradient-from-position);
++    --nexo-gradient-to: rgb(59 130 246 / 0) var(--nexo-gradient-to-position);
++    --nexo-gradient-stops: var(--nexo-gradient-from), var(--nexo-gradient-to);
++    --nexo-gradient-to: #6366f1 var(--nexo-gradient-to-position);
++  }
++
++  .course-enroll-modal-arrow-right {
++    margin-left: 0.5rem;
++    height: 1rem;
++    width: 1rem;
++  }
++}
++
++@layer overrides {
++
++  div.course-enroll-modal-panel.inset-0[class~='bg-black/80'],
++  div.course-enroll-modal-panel-2.inset-0[class~='bg-black/80'] {
++    background-color: rgb(15 23 42 / 0.56);
++    backdrop-filter: blur(5px);
++    -webkit-backdrop-filter: blur(5px);
++    animation: modal-backdrop-in 180ms ease-out both;
++  }
++}
++
++@layer components {
++  .course-enroll-modal-dynamic-1 {
++    object-position: var(--course-enroll-modal-object-position);
++  }
++}
+diff --git a/frontend/src/components/CourseEnrollmentDialog/CourseEnrollmentDialog.jsx b/frontend/src/components/CourseEnrollmentDialog/CourseEnrollmentDialog.jsx
+new file mode 100644
+index 0000000000000000000000000000000000000000..f00d90dbaeba78aa974994bd1df1cd9a399e6418
+--- /dev/null
++++ b/frontend/src/components/CourseEnrollmentDialog/CourseEnrollmentDialog.jsx
+@@ -0,0 +1,149 @@
++import { useState } from 'react';
++import { useNavigate, Link } from 'react-router-dom';
++import { LuArrowRight } from 'react-icons/lu';
++import { podeGerirEsteCurso, temInscricaoCurso } from '../../utils/permissions';
++import { formatarCursoPreco } from '../../utils/formatting';
++import { PagamentoSimulacaoJanela } from '../PaymentSimulationDialog';
++import { Janela } from '../Dialog';
++import { Botao } from '../Button';
++import { useAutenticacao } from '../../contexts/AuthContext';
++import { useAvisos } from '../Alerts';
++import { api } from '../../services/api';
++import './CourseEnrollmentDialog.css';
++
++export const CursoInscreverJanela = ({
++  isOpen: isAbrir,
++  onClose: onFechar,
++  course: curso,
++  onEnrollSuccess: onInscreverSucesso,
++  isSpace: isEspaco = false,
++}) => {
++  const navigate = useNavigate();
++  const { user: utilizador } = useAutenticacao();
++  const { toast: aviso } = useAvisos();
++  const [isSubmitting, definirIsSubmitting] = useState(false);
++  const temAcesso = temInscricaoCurso(curso) || podeGerirEsteCurso(utilizador, curso);
++  if (!isAbrir || !curso) return null;
++  const isGratuito = curso.eGratuito || Number(curso.price || 0) <= 0;
++  const cursoIdentificador = curso.slug || curso.id;
++  const cursoTitulo = curso.title || curso.name || 'Curso';
++  const tratarConfirmarInscrever = async () => {
++    if (isSubmitting) return;
++    if (temAcesso) {
++      onFechar();
++      navigate(`/aprender/${cursoIdentificador}`);
++
++      return;
++    }
++
++    if (!utilizador) {
++      aviso({
++        title: 'Sessão Necessária',
++        message: 'Por favor inicie sessão ou crie conta para se inscrever.',
++        type: 'info',
++      });
++      onFechar();
++      navigate('/entrar');
++
++      return;
++    }
++
++    definirIsSubmitting(true);
++    try {
++      if (
++        isEspaco &&
++        !String(curso.id).startsWith('course-') &&
++        !String(curso.id).startsWith('demo-course-')
++      ) {
++        await api.post(`/espacos/${curso.id}/aderir`).then(({ data: dados }) => dados);
++      } else {
++        await api.post(`/cursos/${curso.id}/inscrever`).then(({ data: dados }) => dados);
++      }
++
++      window.dispatchEvent(new Event('nexo_courses_visibility_changed'));
++      aviso({
++        title: 'Matrícula Confirmada!',
++        message: `Já faz parte do curso "${cursoTitulo}". Bons estudos!`,
++        type: 'success',
++      });
++      onFechar();
++      if (onInscreverSucesso) {
++        onInscreverSucesso(curso.id);
++      } else {
++        navigate(`/aprender/${cursoIdentificador}`);
++      }
++    } catch (erro) {
++      aviso({
++        title: 'Erro na Inscrição',
++        message: erro.message || 'Não foi possível confirmar a matrícula. Tente novamente.',
++        type: 'error',
++      });
++    } finally {
++      definirIsSubmitting(false);
++    }
++  };
++
++  if (utilizador && !temAcesso && !isGratuito)
++    return (
++      <PagamentoSimulacaoJanela
++        course={curso}
++        onClose={onFechar}
++        onSuccess={() => {
++          onFechar();
++          if (onInscreverSucesso) onInscreverSucesso(curso.id);
++          else navigate(`/aprender/${cursoIdentificador}`);
++        }}
++      />
++    );
++
++  return (
++    <Janela
++      isOpen={isAbrir}
++      title={temAcesso ? 'Abrir curso' : 'Entrar no curso'}
++      maxWidth="md"
++      onClose={onFechar}
++    >
++      <div className="inscricao-resumo">
++        <img
++          src={curso.urlMiniatura || curso.urlCapa || '/images/curso-sem-capa.svg'}
++          alt=""
++        />
++        <div>
++          <h4>{cursoTitulo}</h4>
++          <p>{curso.creator?.name || curso.owner?.name || 'Formação NEXO'}</p>
++          <strong>{formatarCursoPreco(curso)}</strong>
++        </div>
++      </div>
++      {curso.description && <p className="inscricao-descricao">{curso.description}</p>}
++      <p className="inscricao-info">
++        {temAcesso
++          ? 'Já tem acesso a este curso. Pode continuar as suas aulas.'
++          : 'Confirme a inscrição para aceder às aulas e aos recursos do curso.'}
++      </p>
++      <div className="inscricao-acoes">
++        <Link
++          to={`/cursos/${cursoIdentificador}`}
++          onClick={onFechar}
++        >
++          Ver detalhes do curso
++        </Link>
++        <Botao
++          type="button"
++          size="md"
++          isLoading={isSubmitting}
++          disabled={isSubmitting}
++          onClick={tratarConfirmarInscrever}
++        >
++          {temAcesso
++            ? 'Continuar curso'
++            : isGratuito
++              ? 'Entrar no curso gratuitamente'
++              : 'Entrar no curso'}
++          <LuArrowRight aria-hidden="true" />
++        </Botao>
++      </div>
++    </Janela>
++  );
++};
++
++export default CursoInscreverJanela;
+diff --git a/frontend/src/components/CourseEnrollmentDialog/index.js b/frontend/src/components/CourseEnrollmentDialog/index.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..1e1342915fdcf475fcfd7aa34019e41da1205b10
+--- /dev/null
++++ b/frontend/src/components/CourseEnrollmentDialog/index.js
+@@ -0,0 +1,3 @@
++export * from './CourseEnrollmentDialog';
++
++export { default } from './CourseEnrollmentDialog';
+diff --git a/frontend/src/components/CourseReview/CourseReview.css b/frontend/src/components/CourseReview/CourseReview.css
+new file mode 100644
+index 0000000000000000000000000000000000000000..6199ed05db8a8efb2d8ec9847540ee4a0dd5cbb8
+--- /dev/null
++++ b/frontend/src/components/CourseReview/CourseReview.css
+@@ -0,0 +1,19 @@
++@layer components {
++  .course-feedback {
++    padding: 1rem;
++    margin: 0.75rem 0;
++    border: 1px solid var(--border-color);
++    border-radius: 0.75rem;
++    background: var(--bg-secondary);
++    color: var(--text-primary);
++    font-size: 0.875rem;
++    line-height: 1.6;
++  }
++  .course-feedback p {
++    margin-top: 0.5rem;
++  }
++  .course-feedback__notes {
++    white-space: pre-wrap;
++    overflow-wrap: anywhere;
++  }
++}
+diff --git a/frontend/src/components/CourseReview/CourseReview.jsx b/frontend/src/components/CourseReview/CourseReview.jsx
+new file mode 100644
+index 0000000000000000000000000000000000000000..b0afb54c26add52770e851bed188f8320dc820d0
+--- /dev/null
++++ b/frontend/src/components/CourseReview/CourseReview.jsx
+@@ -0,0 +1,34 @@
++import './CourseReview.css';
++import { publicationLabels } from '../../constants/coursePublishing';
++
++export function CursoParecer({ course: curso }) {
++  return (
++    <section
++      className="course-feedback"
++      aria-label="Estado de publicação"
++    >
++      <strong>
++        {publicationLabels[curso.estadoAprovacao] || 'Rascunho'}
++        {curso.estadoAprovacao === 'APPROVED' && curso.estaPublicado ? ' · Publicado' : ''}
++      </strong>
++      {curso.estadoAprovacao === 'PENDING' && (
++        <p>O curso foi enviado à administração. A decisão aparecerá aqui e nas notificações.</p>
++      )}
++      {curso.notasAdministracao && (
++        <div>
++          <p>
++            <b>Feedback da administração</b>
++            {curso.revistoEm ? ` · ${new Date(curso.revistoEm).toLocaleString('pt-PT')}` : ''}
++          </p>
++          <p className="course-feedback__notes">{curso.notasAdministracao}</p>
++        </div>
++      )}
++      {curso.estadoAprovacao === 'REJECTED' && (
++        <p>Edite o curso, guarde as correções e volte a enviá-lo para revisão.</p>
++      )}
++      {curso.estadoAprovacao === 'DRAFT' && (
++        <p>O rascunho está guardado. Envie-o para revisão quando estiver pronto.</p>
++      )}
++    </section>
++  );
++}
+diff --git a/frontend/src/pages/CourseDetailsPage/CourseDetailsPage.css b/frontend/src/pages/CourseDetailsPage/CourseDetailsPage.css
+new file mode 100644
+index 0000000000000000000000000000000000000000..30df342ef81f93ff99da2d3abe544cda4d6751be
+--- /dev/null
++++ b/frontend/src/pages/CourseDetailsPage/CourseDetailsPage.css
+@@ -0,0 +1,1754 @@
++@layer pages {
++  .course-details-panel {
++    margin-left: auto;
++    margin-right: auto;
++    max-width: 72rem;
++    padding-top: 6rem;
++    padding-bottom: 6rem;
++    text-align: center;
++  }
++
++  .course-details-panel-2 {
++    margin-left: auto;
++    margin-right: auto;
++    margin-bottom: 1rem;
++    height: 2.5rem;
++    width: 2.5rem;
++    animation: spin 1s linear infinite;
++    border-radius: 9999px;
++    border-width: 4px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(37 99 235 / var(--nexo-border-opacity, 1));
++    border-top-color: transparent;
++  }
++
++  .course-details-description {
++    font-size: 1rem;
++    line-height: 1.5rem;
++    font-weight: 450;
++    --nexo-text-opacity: 1;
++    color: rgb(115 115 115 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-details-panel-3 {
++    margin-left: auto;
++    margin-right: auto;
++    max-width: 56rem;
++    border-radius: 1rem;
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(255 255 255 / var(--nexo-bg-opacity, 1));
++    padding: 3rem;
++    padding-top: 5rem;
++    padding-bottom: 5rem;
++    text-align: center;
++    --nexo-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
++    --nexo-shadow-colored: 0 1px 2px var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++  }
++
++  .course-details-heading {
++    margin-bottom: 0.5rem;
++    font-size: 1.5rem;
++    line-height: 2rem;
++    font-weight: 650;
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-details-description-2 {
++    margin-bottom: 1.5rem;
++    --nexo-text-opacity: 1;
++    color: rgb(115 115 115 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-details-button {
++    font-weight: 600;
++  }
++
++  .course-details-panel-4 {
++    margin-left: auto;
++    margin-right: auto;
++    display: flex;
++    max-width: 80rem;
++    animation: fadeIn 0.15s ease-out forwards;
++    flex-direction: column;
++    gap: 2rem;
++    padding-bottom: 5rem;
++  }
++
++  .course-details-panel-5 {
++    display: flex;
++    align-items: center;
++    justify-content: space-between;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 500;
++    --nexo-text-opacity: 1;
++    color: rgb(115 115 115 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-details-panel-6 {
++    display: flex;
++    align-items: center;
++    gap: 0.5rem;
++  }
++
++  .course-details-link {
++    display: flex;
++    align-items: center;
++    gap: 0.375rem;
++    transition-property: color, background-color, border-color, text-decoration-color, fill, stroke;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 150ms;
++  }
++
++  .course-details-link:hover {
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-details-arrow-left {
++    height: 0.875rem;
++    width: 0.875rem;
++  }
++
++  .course-details-label {
++    max-width: 20rem;
++    overflow: hidden;
++    text-overflow: ellipsis;
++    white-space: nowrap;
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++  }
++
++  @media (min-width: 640px) {
++    .course-details-label {
++      max-width: 28rem;
++    }
++  }
++
++  .course-details-panel-7 {
++    position: relative;
++    overflow: hidden;
++    border-radius: 1rem;
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(255 255 255 / var(--nexo-bg-opacity, 1));
++    padding: 1.5rem;
++    --nexo-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
++    --nexo-shadow-colored: 0 1px 2px var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++  }
++
++  @media (min-width: 640px) {
++    .course-details-panel-7 {
++      padding: 2.5rem;
++    }
++  }
++
++  .course-details-panel-8 {
++    display: grid;
++    grid-template-columns: repeat(1, minmax(0, 1fr));
++    align-items: flex-start;
++    gap: 2rem;
++  }
++
++  @media (min-width: 1024px) {
++    .course-details-panel-8 {
++      grid-template-columns: repeat(12, minmax(0, 1fr));
++      gap: 2.5rem;
++    }
++  }
++
++  .course-details-panel-9 {
++    display: flex;
++    flex-direction: column;
++    gap: 1.25rem;
++  }
++
++  @media (min-width: 1024px) {
++    .course-details-panel-9 {
++      grid-column: span 7 / span 7;
++    }
++  }
++
++  .course-details-panel-10 {
++    display: flex;
++    flex-wrap: wrap;
++    align-items: center;
++    gap: 0.5rem;
++  }
++
++  .course-details-label-2 {
++    border-radius: 9999px;
++    border-width: 1px;
++    border-color: rgb(59 130 246 / 0.2);
++    background-color: rgb(59 130 246 / 0.1);
++    padding-left: 0.75rem;
++    padding-right: 0.75rem;
++    padding-top: 0.25rem;
++    padding-bottom: 0.25rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(37 99 235 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-details-label-3 {
++    border-radius: 9999px;
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(243 243 243 / var(--nexo-bg-opacity, 1));
++    padding-left: 0.75rem;
++    padding-right: 0.75rem;
++    padding-top: 0.25rem;
++    padding-bottom: 0.25rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 500;
++    --nexo-text-opacity: 1;
++    color: rgb(64 64 64 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-details-label-4 {
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 500;
++    text-transform: uppercase;
++    letter-spacing: 0.05em;
++    --nexo-text-opacity: 1;
++    color: rgb(150 150 150 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-details-title {
++    font-size: 1.5rem;
++    line-height: 2rem;
++    font-weight: 700;
++    line-height: 1.25;
++    letter-spacing: -0.025em;
++    --nexo-text-opacity: 1;
++    color: rgb(23 23 23 / var(--nexo-text-opacity, 1));
++  }
++
++  @media (min-width: 640px) {
++    .course-details-title {
++      font-size: 2.25rem;
++      line-height: 2.5rem;
++    }
++  }
++
++  @media (min-width: 1024px) {
++    .course-details-title {
++      font-size: 3rem;
++      line-height: 1;
++    }
++  }
++
++  .course-details-description-3 {
++    font-size: 1rem;
++    line-height: 1.5rem;
++    line-height: 1.625;
++    --nexo-text-opacity: 1;
++    color: rgb(82 82 82 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-details-panel-11 {
++    display: flex;
++    flex-wrap: wrap;
++    align-items: center;
++    gap: 1rem;
++    border-top-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(243 243 243 / var(--nexo-border-opacity, 1));
++    padding-top: 0.75rem;
++    font-size: 0.875rem;
++    line-height: 1.25rem;
++    --nexo-text-opacity: 1;
++    color: rgb(82 82 82 / var(--nexo-text-opacity, 1));
++  }
++
++  @media (min-width: 640px) {
++    .course-details-panel-11 {
++      gap: 1.5rem;
++    }
++  }
++
++  .course-details-label-5 {
++    display: flex;
++    align-items: center;
++    gap: 0.375rem;
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(245 158 11 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-details-star {
++    height: 1rem;
++    width: 1rem;
++    fill: #fbbf24;
++    --nexo-text-opacity: 1;
++    color: rgb(251 191 36 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-details-label-6 {
++    display: flex;
++    align-items: center;
++    gap: 0.375rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 500;
++    --nexo-text-opacity: 1;
++    color: rgb(150 150 150 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-details-star-2 {
++    height: 1rem;
++    width: 1rem;
++    --nexo-text-opacity: 1;
++    color: rgb(212 212 212 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-details-label-7 {
++    --nexo-text-opacity: 1;
++    color: rgb(212 212 212 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-details-label-8 {
++    display: flex;
++    align-items: center;
++    gap: 0.375rem;
++    font-weight: 450;
++  }
++
++  .course-details-users {
++    height: 1rem;
++    width: 1rem;
++    --nexo-text-opacity: 1;
++    color: rgb(150 150 150 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-details-link-2 {
++    display: flex;
++    cursor: pointer;
++    align-items: center;
++    gap: 1rem;
++    border-top-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(243 243 243 / var(--nexo-border-opacity, 1));
++    padding-top: 0.75rem;
++    transition-property: opacity;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 150ms;
++  }
++
++  .course-details-link-2:hover {
++    opacity: 0.9;
++  }
++
++  .course-details-label-9 {
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 600;
++    text-transform: uppercase;
++    letter-spacing: 0.05em;
++    --nexo-text-opacity: 1;
++    color: rgb(150 150 150 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-details-description-4 {
++    font-size: 1rem;
++    line-height: 1.5rem;
++    font-weight: 650;
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++    transition-property: color, background-color, border-color, text-decoration-color, fill, stroke;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 150ms;
++  }
++
++  .group\/instructor:hover .course-details-description-4 {
++    --nexo-text-opacity: 1;
++    color: rgb(59 130 246 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-details-description-5 {
++    overflow: hidden;
++    display: -webkit-box;
++    -webkit-box-orient: vertical;
++    -webkit-line-clamp: 1;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    --nexo-text-opacity: 1;
++    color: rgb(115 115 115 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-details-panel-12 {
++    width: 100%;
++  }
++
++  @media (min-width: 1024px) {
++    .course-details-panel-12 {
++      grid-column: span 5 / span 5;
++    }
++  }
++
++  .course-details-panel-13 {
++    position: sticky;
++    top: 1.5rem;
++    overflow: hidden;
++    border-radius: 1rem;
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    background-color: rgb(250 250 250 / 0.6);
++    --nexo-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
++    --nexo-shadow-colored:
++      0 10px 15px -3px var(--nexo-shadow-color), 0 4px 6px -4px var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++  }
++
++  .course-details-panel-14 {
++    position: relative;
++    aspect-ratio: 16 / 9;
++    width: 100%;
++    overflow: hidden;
++    --nexo-bg-opacity: 1;
++    background-color: rgb(23 23 23 / var(--nexo-bg-opacity, 1));
++  }
++
++  .course-details-image {
++    height: 100%;
++    width: 100%;
++    object-fit: cover;
++  }
++
++  .course-details-panel-15 {
++    display: flex;
++    flex-direction: column;
++    gap: 1.25rem;
++    padding: 1.5rem;
++  }
++
++  .course-details-panel-16 {
++    display: flex;
++    align-items: center;
++    justify-content: space-between;
++  }
++
++  .course-details-panel-17 {
++    display: flex;
++    flex-direction: column;
++    gap: 0.25rem;
++  }
++
++  .course-details-label-10 {
++    display: inline-flex;
++    align-items: center;
++    gap: 0.375rem;
++    border-radius: 0.5rem;
++    border-width: 1px;
++    border-color: rgb(59 130 246 / 0.2);
++    background-color: rgb(59 130 246 / 0.1);
++    padding-left: 0.75rem;
++    padding-right: 0.75rem;
++    padding-top: 0.25rem;
++    padding-bottom: 0.25rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 700;
++    text-transform: uppercase;
++    letter-spacing: 0.05em;
++    --nexo-text-opacity: 1;
++    color: rgb(37 99 235 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-details-sparkles {
++    height: 1rem;
++    width: 1rem;
++    --nexo-text-opacity: 1;
++    color: rgb(59 130 246 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-details-label-11 {
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 450;
++    --nexo-text-opacity: 1;
++    color: rgb(115 115 115 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-details-label-12 {
++    display: inline-flex;
++    align-items: center;
++    gap: 0.375rem;
++    border-radius: 0.5rem;
++    border-width: 1px;
++    border-color: rgb(16 185 129 / 0.2);
++    background-color: rgb(16 185 129 / 0.1);
++    padding-left: 0.75rem;
++    padding-right: 0.75rem;
++    padding-top: 0.25rem;
++    padding-bottom: 0.25rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 700;
++    text-transform: uppercase;
++    letter-spacing: 0.05em;
++    --nexo-text-opacity: 1;
++    color: rgb(5 150 105 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-details-check-circle2 {
++    height: 1rem;
++    width: 1rem;
++    --nexo-text-opacity: 1;
++    color: rgb(16 185 129 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-details-panel-18 {
++    display: flex;
++    align-items: baseline;
++    gap: 0.5rem;
++  }
++
++  .course-details-label-13 {
++    font-size: 1.875rem;
++    line-height: 2.25rem;
++    font-weight: 700;
++    --nexo-text-opacity: 1;
++    color: rgb(23 23 23 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-details-label-14 {
++    font-size: 0.875rem;
++    line-height: 1.25rem;
++    font-weight: 450;
++    --nexo-text-opacity: 1;
++    color: rgb(150 150 150 / var(--nexo-text-opacity, 1));
++    text-decoration-line: line-through;
++  }
++
++  .course-details-panel-19 {
++    display: flex;
++    flex-direction: column;
++    gap: 0.625rem;
++  }
++
++  .course-details-link-3 {
++    width: 100%;
++  }
++
++  .course-details-button-2 {
++    display: flex;
++    width: 100%;
++    cursor: pointer;
++    align-items: center;
++    justify-content: center;
++    gap: 0.5rem;
++    border-radius: 0.75rem;
++    --nexo-bg-opacity: 1;
++    background-color: rgb(37 99 235 / var(--nexo-bg-opacity, 1));
++    padding-top: 0.875rem;
++    padding-bottom: 0.875rem;
++    padding-left: 1rem;
++    padding-right: 1rem;
++    font-size: 0.875rem;
++    line-height: 1.25rem;
++    font-weight: 700;
++    --nexo-text-opacity: 1;
++    color: rgb(255 255 255 / var(--nexo-text-opacity, 1));
++    --nexo-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
++    --nexo-shadow-colored:
++      0 4px 6px -1px var(--nexo-shadow-color), 0 2px 4px -2px var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++    transition-property: all;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 150ms;
++  }
++
++  .course-details-button-2:hover {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(59 130 246 / var(--nexo-bg-opacity, 1));
++  }
++
++  .course-details-play {
++    height: 1rem;
++    width: 1rem;
++    fill: currentColor;
++  }
++
++  .course-details-arrow-right {
++    margin-left: 0.25rem;
++    height: 1rem;
++    width: 1rem;
++  }
++
++  .course-details-button-3 {
++    display: flex;
++    width: 100%;
++    cursor: pointer;
++    align-items: center;
++    justify-content: center;
++    gap: 0.5rem;
++    border-radius: 0.75rem;
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(243 243 243 / var(--nexo-bg-opacity, 1));
++    padding-top: 0.625rem;
++    padding-bottom: 0.625rem;
++    padding-left: 1rem;
++    padding-right: 1rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++    transition-property: all;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 150ms;
++  }
++
++  .course-details-button-3:hover {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(229 229 229 / var(--nexo-bg-opacity, 1));
++  }
++
++  .course-details-button-4 {
++    display: flex;
++    width: 100%;
++    cursor: pointer;
++    align-items: center;
++    justify-content: center;
++    gap: 0.5rem;
++    border-radius: 0.75rem;
++    --nexo-bg-opacity: 1;
++    background-color: rgb(5 150 105 / var(--nexo-bg-opacity, 1));
++    padding-top: 0.875rem;
++    padding-bottom: 0.875rem;
++    padding-left: 1rem;
++    padding-right: 1rem;
++    font-size: 0.875rem;
++    line-height: 1.25rem;
++    font-weight: 700;
++    --nexo-text-opacity: 1;
++    color: rgb(255 255 255 / var(--nexo-text-opacity, 1));
++    --nexo-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
++    --nexo-shadow-colored:
++      0 4px 6px -1px var(--nexo-shadow-color), 0 2px 4px -2px var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++    transition-property: all;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 150ms;
++  }
++
++  .course-details-button-4:hover {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(16 185 129 / var(--nexo-bg-opacity, 1));
++  }
++
++  .course-details-check-circle2-2 {
++    height: 1rem;
++    width: 1rem;
++    flex-shrink: 0;
++  }
++
++  .course-details-button-5 {
++    display: flex;
++    width: 100%;
++    cursor: pointer;
++    align-items: center;
++    justify-content: center;
++    gap: 0.5rem;
++    border-radius: 0.75rem;
++    background-image: linear-gradient(to right, var(--nexo-gradient-stops));
++    --nexo-gradient-from: #2563eb var(--nexo-gradient-from-position);
++    --nexo-gradient-to: rgb(37 99 235 / 0) var(--nexo-gradient-to-position);
++    --nexo-gradient-stops: var(--nexo-gradient-from), var(--nexo-gradient-to);
++    --nexo-gradient-to: #4f46e5 var(--nexo-gradient-to-position);
++    padding-top: 0.875rem;
++    padding-bottom: 0.875rem;
++    padding-left: 1rem;
++    padding-right: 1rem;
++    font-size: 0.875rem;
++    line-height: 1.25rem;
++    font-weight: 700;
++    --nexo-text-opacity: 1;
++    color: rgb(255 255 255 / var(--nexo-text-opacity, 1));
++    --nexo-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
++    --nexo-shadow-colored:
++      0 10px 15px -3px var(--nexo-shadow-color), 0 4px 6px -4px var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++    --nexo-shadow-color: rgb(37 99 235 / 0.25);
++    --nexo-shadow: var(--nexo-shadow-colored);
++    transition-property: all;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 150ms;
++  }
++
++  .course-details-button-5:hover {
++    --nexo-gradient-from: #3b82f6 var(--nexo-gradient-from-position);
++    --nexo-gradient-to: rgb(59 130 246 / 0) var(--nexo-gradient-to-position);
++    --nexo-gradient-stops: var(--nexo-gradient-from), var(--nexo-gradient-to);
++    --nexo-gradient-to: #6366f1 var(--nexo-gradient-to-position);
++  }
++
++  .course-details-arrow-right-2 {
++    height: 1rem;
++    width: 1rem;
++  }
++
++  .course-details-button-6 {
++    display: flex;
++    width: 100%;
++    cursor: pointer;
++    align-items: center;
++    justify-content: center;
++    gap: 0.5rem;
++    border-radius: 0.75rem;
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(243 243 243 / var(--nexo-bg-opacity, 1));
++    padding-top: 0.5rem;
++    padding-bottom: 0.5rem;
++    padding-left: 0.75rem;
++    padding-right: 0.75rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++    transition-property: all;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 150ms;
++  }
++
++  .course-details-button-6:hover {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(229 229 229 / var(--nexo-bg-opacity, 1));
++  }
++
++  .course-details-sparkles-2 {
++    height: 0.875rem;
++    width: 0.875rem;
++    --nexo-text-opacity: 1;
++    color: rgb(59 130 246 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-details-panel-20 {
++    display: flex;
++    flex-direction: column;
++    gap: 0.75rem;
++    border-top-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    padding-top: 0.75rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    --nexo-text-opacity: 1;
++    color: rgb(82 82 82 / var(--nexo-text-opacity, 1));
++  }
++
++  @media (min-width: 640px) {
++    .course-details-panel-20 {
++      font-size: 0.875rem;
++      line-height: 1.25rem;
++    }
++  }
++
++  .course-details-panel-21 {
++    display: flex;
++    align-items: center;
++    gap: 0.625rem;
++  }
++
++  .course-details-check-circle2-3 {
++    height: 1rem;
++    width: 1rem;
++    flex-shrink: 0;
++    --nexo-text-opacity: 1;
++    color: rgb(5 150 105 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-details-panel-22 {
++    display: flex;
++    align-items: center;
++    gap: 0.5rem;
++    overflow-x: auto;
++    border-bottom-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    padding-bottom: 0.5rem;
++  }
++
++  .course-details-button-7 {
++    display: flex;
++    flex-shrink: 0;
++    cursor: pointer;
++    align-items: center;
++    gap: 0.5rem;
++    border-radius: 0.75rem;
++    padding-left: 1rem;
++    padding-right: 1rem;
++    padding-top: 0.625rem;
++    padding-bottom: 0.625rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 600;
++    transition-property: all;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 150ms;
++  }
++
++  @media (min-width: 640px) {
++    .course-details-button-7 {
++      font-size: 0.875rem;
++      line-height: 1.25rem;
++    }
++  }
++
++  .course-details-button-8 {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(23 23 23 / var(--nexo-bg-opacity, 1));
++    --nexo-text-opacity: 1;
++    color: rgb(255 255 255 / var(--nexo-text-opacity, 1));
++    --nexo-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
++    --nexo-shadow-colored: 0 1px 2px var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++  }
++
++  .course-details-button-9 {
++    --nexo-text-opacity: 1;
++    color: rgb(82 82 82 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-details-button-9:hover {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(243 243 243 / var(--nexo-bg-opacity, 1));
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-details-panel-23 {
++    display: grid;
++    grid-template-columns: repeat(1, minmax(0, 1fr));
++    gap: 2rem;
++  }
++
++  @media (min-width: 1024px) {
++    .course-details-panel-23 {
++      grid-template-columns: repeat(3, minmax(0, 1fr));
++    }
++  }
++
++  .course-details-panel-24 {
++    display: flex;
++    flex-direction: column;
++    gap: 1.5rem;
++  }
++
++  @media (min-width: 1024px) {
++    .course-details-panel-24 {
++      grid-column: span 2 / span 2;
++    }
++  }
++
++  .course-details-panel-25 {
++    border-radius: 1rem;
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(255 255 255 / var(--nexo-bg-opacity, 1));
++    padding: 1.75rem;
++    --nexo-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
++    --nexo-shadow-colored: 0 1px 2px var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++  }
++
++  @media (min-width: 640px) {
++    .course-details-panel-25 {
++      padding: 2rem;
++    }
++  }
++
++  .course-details-subheading {
++    margin-bottom: 1rem;
++    font-size: 1.25rem;
++    line-height: 1.75rem;
++    font-weight: 700;
++    --nexo-text-opacity: 1;
++    color: rgb(23 23 23 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-details-description-6 {
++    white-space: pre-line;
++    font-size: 1rem;
++    line-height: 1.5rem;
++    line-height: 1.625;
++    --nexo-text-opacity: 1;
++    color: rgb(82 82 82 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-details-panel-26 {
++    border-radius: 1rem;
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(250 250 250 / var(--nexo-bg-opacity, 1));
++    padding: 1.75rem;
++  }
++
++  @media (min-width: 640px) {
++    .course-details-panel-26 {
++      padding: 2rem;
++    }
++  }
++
++  .course-details-caption {
++    margin-bottom: 1.25rem;
++    display: flex;
++    align-items: center;
++    gap: 0.5rem;
++    font-size: 1.125rem;
++    line-height: 1.75rem;
++    font-weight: 700;
++    --nexo-text-opacity: 1;
++    color: rgb(23 23 23 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-details-sparkles-3 {
++    height: 1.25rem;
++    width: 1.25rem;
++    --nexo-text-opacity: 1;
++    color: rgb(37 99 235 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-details-panel-27 {
++    display: grid;
++    grid-template-columns: repeat(1, minmax(0, 1fr));
++    gap: 1rem;
++    font-size: 0.875rem;
++    line-height: 1.25rem;
++    --nexo-text-opacity: 1;
++    color: rgb(64 64 64 / var(--nexo-text-opacity, 1));
++  }
++
++  @media (min-width: 640px) {
++    .course-details-panel-27 {
++      grid-template-columns: repeat(2, minmax(0, 1fr));
++    }
++  }
++
++  .course-details-panel-28 {
++    display: flex;
++    align-items: flex-start;
++    gap: 0.75rem;
++    border-radius: 0.75rem;
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(243 243 243 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(255 255 255 / var(--nexo-bg-opacity, 1));
++    padding: 0.875rem;
++  }
++
++  .course-details-check-circle2-4 {
++    margin-top: 0.125rem;
++    height: 1.25rem;
++    width: 1.25rem;
++    flex-shrink: 0;
++    --nexo-text-opacity: 1;
++    color: rgb(16 185 129 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-details-label-15 {
++    line-height: 1.375;
++  }
++
++  .course-details-caption-2 {
++    margin-bottom: 1rem;
++    font-size: 1.125rem;
++    line-height: 1.75rem;
++    font-weight: 700;
++    --nexo-text-opacity: 1;
++    color: rgb(23 23 23 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-details-list {
++    list-style-type: disc;
++  }
++
++  .course-details-list > :not([hidden]) ~ :not([hidden]) {
++    --nexo-space-y-reverse: 0;
++    margin-top: calc(0.625rem * calc(1 - var(--nexo-space-y-reverse)));
++    margin-bottom: calc(0.625rem * var(--nexo-space-y-reverse));
++  }
++
++  .course-details-list {
++    padding-left: 1.25rem;
++    font-size: 0.875rem;
++    line-height: 1.25rem;
++    --nexo-text-opacity: 1;
++    color: rgb(82 82 82 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-details-list-item {
++    line-height: 1.625;
++  }
++
++  .course-details-panel-29 {
++    display: flex;
++    flex-direction: column;
++    gap: 1.5rem;
++  }
++
++  .course-details-panel-30 {
++    display: flex;
++    flex-direction: column;
++    gap: 1rem;
++    border-radius: 1rem;
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(255 255 255 / var(--nexo-bg-opacity, 1));
++    padding: 1.5rem;
++    --nexo-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
++    --nexo-shadow-colored: 0 1px 2px var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++  }
++
++  .course-details-panel-31 {
++    display: flex;
++    height: 3rem;
++    width: 3rem;
++    align-items: center;
++    justify-content: center;
++    border-radius: 0.75rem;
++    background-color: rgb(245 158 11 / 0.1);
++    --nexo-text-opacity: 1;
++    color: rgb(245 158 11 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-details-award {
++    height: 1.5rem;
++    width: 1.5rem;
++  }
++
++  .course-details-caption-3 {
++    font-size: 1rem;
++    line-height: 1.5rem;
++    font-weight: 650;
++    --nexo-text-opacity: 1;
++    color: rgb(23 23 23 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-details-description-7 {
++    margin-top: 0.25rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    line-height: 1.625;
++    --nexo-text-opacity: 1;
++    color: rgb(115 115 115 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-details-panel-32 {
++    display: flex;
++    flex-direction: column;
++    gap: 0.75rem;
++    border-radius: 1rem;
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(255 255 255 / var(--nexo-bg-opacity, 1));
++    padding: 1.5rem;
++    --nexo-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
++    --nexo-shadow-colored: 0 1px 2px var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++  }
++
++  .course-details-panel-33 {
++    display: flex;
++    align-items: center;
++    gap: 0.75rem;
++  }
++
++  .course-details-caption-4 {
++    font-size: 0.875rem;
++    line-height: 1.25rem;
++    font-weight: 650;
++    --nexo-text-opacity: 1;
++    color: rgb(23 23 23 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-details-description-8 {
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 500;
++    --nexo-text-opacity: 1;
++    color: rgb(37 99 235 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-details-description-9 {
++    font-size: 0.75rem;
++    line-height: 1rem;
++    line-height: 1.625;
++    --nexo-text-opacity: 1;
++    color: rgb(82 82 82 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-details-panel-34 {
++    display: flex;
++    max-width: 56rem;
++    flex-direction: column;
++    gap: 1rem;
++  }
++
++  .course-details-panel-35 {
++    display: flex;
++    align-items: center;
++    justify-content: space-between;
++    padding-bottom: 0.5rem;
++  }
++
++  .course-details-label-16 {
++    font-size: 0.875rem;
++    line-height: 1.25rem;
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(82 82 82 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-details-button-10 {
++    cursor: pointer;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(37 99 235 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-details-button-10:hover {
++    text-decoration-line: underline;
++  }
++
++  .course-details-panel-36 {
++    border-radius: 1rem;
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(255 255 255 / var(--nexo-bg-opacity, 1));
++    padding: 3rem;
++    text-align: center;
++  }
++
++  .course-details-book-open {
++    margin-left: auto;
++    margin-right: auto;
++    margin-bottom: 0.75rem;
++    height: 2.5rem;
++    width: 2.5rem;
++    --nexo-text-opacity: 1;
++    color: rgb(150 150 150 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-details-caption-5 {
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-details-description-10 {
++    margin-top: 0.25rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    --nexo-text-opacity: 1;
++    color: rgb(115 115 115 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-details-panel-37 {
++    overflow: hidden;
++    border-radius: 1rem;
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(255 255 255 / var(--nexo-bg-opacity, 1));
++    --nexo-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
++    --nexo-shadow-colored: 0 1px 2px var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++    transition-property: all;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 150ms;
++  }
++
++  .course-details-button-11 {
++    display: flex;
++    width: 100%;
++    cursor: pointer;
++    align-items: center;
++    justify-content: space-between;
++    --nexo-bg-opacity: 1;
++    background-color: rgb(255 255 255 / var(--nexo-bg-opacity, 1));
++    padding: 1.25rem;
++    text-align: left;
++    transition-property: color, background-color, border-color, text-decoration-color, fill, stroke;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 150ms;
++  }
++
++  .course-details-button-11:hover {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(250 250 250 / var(--nexo-bg-opacity, 1));
++  }
++
++  .course-details-panel-38 {
++    display: flex;
++    min-width: 0px;
++    align-items: center;
++    gap: 0.875rem;
++  }
++
++  .course-details-panel-39 {
++    display: flex;
++    height: 2rem;
++    width: 2rem;
++    flex-shrink: 0;
++    align-items: center;
++    justify-content: center;
++    border-radius: 0.75rem;
++    background-color: rgb(59 130 246 / 0.1);
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 700;
++    --nexo-text-opacity: 1;
++    color: rgb(37 99 235 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-details-panel-40 {
++    min-width: 0px;
++  }
++
++  .course-details-caption-6 {
++    overflow: hidden;
++    text-overflow: ellipsis;
++    white-space: nowrap;
++    font-size: 1rem;
++    line-height: 1.5rem;
++    font-weight: 650;
++    --nexo-text-opacity: 1;
++    color: rgb(23 23 23 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-details-description-11 {
++    margin-top: 0.125rem;
++    overflow: hidden;
++    text-overflow: ellipsis;
++    white-space: nowrap;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    --nexo-text-opacity: 1;
++    color: rgb(115 115 115 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-details-panel-41 {
++    margin-left: 1rem;
++    display: flex;
++    flex-shrink: 0;
++    align-items: center;
++    gap: 0.75rem;
++  }
++
++  .course-details-label-17 {
++    border-radius: 0.5rem;
++    --nexo-bg-opacity: 1;
++    background-color: rgb(243 243 243 / var(--nexo-bg-opacity, 1));
++    padding-left: 0.625rem;
++    padding-right: 0.625rem;
++    padding-top: 0.25rem;
++    padding-bottom: 0.25rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 500;
++    --nexo-text-opacity: 1;
++    color: rgb(115 115 115 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-details-chevron-up {
++    height: 1rem;
++    width: 1rem;
++    --nexo-text-opacity: 1;
++    color: rgb(115 115 115 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-details-panel-42 > :not([hidden]) ~ :not([hidden]) {
++    --nexo-divide-y-reverse: 0;
++    border-top-width: calc(1px * calc(1 - var(--nexo-divide-y-reverse)));
++    border-bottom-width: calc(1px * var(--nexo-divide-y-reverse));
++    --nexo-divide-opacity: 1;
++    border-color: rgb(243 243 243 / var(--nexo-divide-opacity, 1));
++  }
++
++  .course-details-panel-42 {
++    border-top-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(243 243 243 / var(--nexo-border-opacity, 1));
++    background-color: rgb(250 250 250 / 0.5);
++  }
++
++  .course-details-panel-43 {
++    display: flex;
++    align-items: center;
++    justify-content: space-between;
++    padding: 1rem;
++    font-size: 0.875rem;
++    line-height: 1.25rem;
++    transition-property: color, background-color, border-color, text-decoration-color, fill, stroke;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 150ms;
++  }
++
++  .course-details-panel-43:hover {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(255 255 255 / var(--nexo-bg-opacity, 1));
++  }
++
++  @media (min-width: 640px) {
++    .course-details-panel-43 {
++      padding-left: 1.5rem;
++      padding-right: 1.5rem;
++    }
++  }
++
++  .course-details-panel-44 {
++    display: flex;
++    height: 1.5rem;
++    width: 1.5rem;
++    flex-shrink: 0;
++    align-items: center;
++    justify-content: center;
++    border-radius: 0.5rem;
++    --nexo-bg-opacity: 1;
++    background-color: rgb(229 229 229 / var(--nexo-bg-opacity, 1));
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(64 64 64 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-details-label-18 {
++    display: block;
++    overflow: hidden;
++    text-overflow: ellipsis;
++    white-space: nowrap;
++    font-weight: 500;
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-details-panel-45 {
++    margin-top: 0.125rem;
++    display: flex;
++    align-items: center;
++    gap: 0.5rem;
++  }
++
++  .course-details-label-19 {
++    border-radius: 0.25rem;
++    background-color: rgb(245 158 11 / 0.1);
++    padding-left: 0.5rem;
++    padding-right: 0.5rem;
++    padding-top: 0.125rem;
++    padding-bottom: 0.125rem;
++    font-size: 10px;
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(245 158 11 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-details-label-20 {
++    border-radius: 0.25rem;
++    background-color: rgb(16 185 129 / 0.1);
++    padding-left: 0.5rem;
++    padding-right: 0.5rem;
++    padding-top: 0.125rem;
++    padding-bottom: 0.125rem;
++    font-size: 10px;
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(16 185 129 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-details-label-21 {
++    font-size: 10px;
++    font-weight: 500;
++    --nexo-text-opacity: 1;
++    color: rgb(150 150 150 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-details-label-22 {
++    margin-left: 0.75rem;
++    flex-shrink: 0;
++    font-family: var(--font-sans);
++    font-size: 0.75rem;
++    line-height: 1rem;
++    --nexo-text-opacity: 1;
++    color: rgb(115 115 115 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-details-panel-46 {
++    display: flex;
++    max-width: 56rem;
++    flex-direction: column;
++    gap: 1.5rem;
++  }
++
++  .course-details-panel-47 {
++    border-radius: 1rem;
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(255 255 255 / var(--nexo-bg-opacity, 1));
++    padding: 1.5rem;
++    --nexo-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
++    --nexo-shadow-colored: 0 1px 2px var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++  }
++
++  @media (min-width: 640px) {
++    .course-details-panel-47 {
++      padding: 1.75rem;
++    }
++  }
++
++  .course-details-caption-7 {
++    margin-bottom: 1rem;
++    font-size: 1rem;
++    line-height: 1.5rem;
++    font-weight: 650;
++    --nexo-text-opacity: 1;
++    color: rgb(23 23 23 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-details-form {
++    display: flex;
++    flex-direction: column;
++    gap: 1rem;
++  }
++
++  .course-details-label-23 {
++    font-size: 0.875rem;
++    line-height: 1.25rem;
++    font-weight: 500;
++    --nexo-text-opacity: 1;
++    color: rgb(64 64 64 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-details-panel-48 {
++    display: flex;
++    align-items: center;
++    gap: 0.25rem;
++  }
++
++  .course-details-button-12 {
++    cursor: pointer;
++    padding: 0.25rem;
++    transition-property: transform;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 150ms;
++  }
++
++  .course-details-button-12:hover {
++    --nexo-scale-x: 1.1;
++    --nexo-scale-y: 1.1;
++    transform: translate(var(--nexo-translate-x), var(--nexo-translate-y))
++      rotate(var(--nexo-rotate)) skewX(var(--nexo-skew-x)) skewY(var(--nexo-skew-y))
++      scaleX(var(--nexo-scale-x)) scaleY(var(--nexo-scale-y));
++  }
++
++  .course-details-star-3 {
++    height: 1.25rem;
++    width: 1.25rem;
++  }
++
++  .course-details-star-4 {
++    fill: #fbbf24;
++    --nexo-text-opacity: 1;
++    color: rgb(251 191 36 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-details-star-5 {
++    --nexo-text-opacity: 1;
++    color: rgb(212 212 212 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-details-textarea {
++    width: 100%;
++    border-radius: 0.75rem;
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(250 250 250 / var(--nexo-bg-opacity, 1));
++    padding: 0.75rem;
++    font-size: 0.875rem;
++    line-height: 1.25rem;
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++    transition-property: all;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 150ms;
++  }
++
++  .course-details-textarea::placeholder {
++    --nexo-text-opacity: 1;
++    color: rgb(150 150 150 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-details-textarea:focus {
++    --nexo-border-opacity: 1;
++    border-color: rgb(59 130 246 / var(--nexo-border-opacity, 1));
++    outline: 2px solid transparent;
++    outline-offset: 2px;
++  }
++
++  .course-details-button-13 {
++    align-self: flex-end;
++    font-weight: 600;
++  }
++
++  .course-details-panel-49 {
++    border-radius: 1rem;
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(255 255 255 / var(--nexo-bg-opacity, 1));
++    padding: 1.5rem;
++    text-align: center;
++  }
++
++  .course-details-description-12 {
++    margin-bottom: 0.75rem;
++    font-size: 0.875rem;
++    line-height: 1.25rem;
++    --nexo-text-opacity: 1;
++    color: rgb(82 82 82 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-details-panel-50 {
++    border-radius: 1rem;
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(255 255 255 / var(--nexo-bg-opacity, 1));
++    padding-top: 3rem;
++    padding-bottom: 3rem;
++    text-align: center;
++    font-size: 0.875rem;
++    line-height: 1.25rem;
++    font-weight: 450;
++    --nexo-text-opacity: 1;
++    color: rgb(115 115 115 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-details-label-24 {
++    font-size: 0.875rem;
++    line-height: 1.25rem;
++    font-weight: 650;
++    --nexo-text-opacity: 1;
++    color: rgb(23 23 23 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-details-label-25 {
++    margin-left: 0.5rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    --nexo-text-opacity: 1;
++    color: rgb(150 150 150 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-details-panel-51 {
++    display: flex;
++    align-items: center;
++    gap: 0.125rem;
++    --nexo-text-opacity: 1;
++    color: rgb(251 191 36 / var(--nexo-text-opacity, 1));
++  }
++
++  .course-details-description-13 {
++    font-size: 0.875rem;
++    line-height: 1.25rem;
++    line-height: 1.625;
++    --nexo-text-opacity: 1;
++    color: rgb(82 82 82 / var(--nexo-text-opacity, 1));
++  }
++}
++
++@layer overrides {
++  .course-details-progression {
++    padding: 1rem;
++    border: 1px solid var(--interface-linha);
++    border-radius: 0.65rem;
++  }
++
++  .course-details-progression h2 {
++    margin-bottom: 0.3rem;
++    font-weight: 650;
++  }
++
++  .course-details-progression p {
++    color: var(--text-secondary);
++    font-size: 0.875rem;
++  }
++
++  :root .interface-interna .course-details-panel-7 {
++    padding: clamp(1rem, 3.2vw, 2.5rem);
++    border-color: var(--interface-linha);
++    box-shadow: none;
++  }
++
++  :root .interface-interna .course-details-title {
++    font-size: clamp(1.95rem, 4.2vw, 3.5rem);
++    line-height: 1.07;
++    letter-spacing: -0.035em;
++    overflow-wrap: anywhere;
++    text-wrap: balance;
++  }
++
++  .course-details-format {
++    display: inline-flex;
++    align-items: center;
++    gap: 0.35rem;
++    padding: 0.25rem 0.55rem;
++    border: 1px solid var(--interface-linha);
++    border-radius: 0.35rem;
++    color: var(--interface-texto);
++    font-size: 0.75rem;
++    font-weight: 550;
++    white-space: nowrap;
++  }
++
++  .course-details-format[data-community='true'] {
++    border-color: transparent;
++    background: var(--interface-selecao);
++    color: #0057d1;
++  }
++
++  .course-details-format svg,
++  .course-details-community-link svg {
++    width: 0.9rem;
++    height: 0.9rem;
++  }
++
++  .course-details-community {
++    display: grid;
++    grid-template-columns: auto minmax(0, 1fr) auto;
++    align-items: start;
++    gap: 1rem;
++    padding: clamp(1rem, 3vw, 1.75rem);
++    border: 1px solid var(--interface-linha);
++    border-radius: 0.85rem;
++    background: var(--interface-superficie);
++  }
++
++  .course-details-community > svg {
++    width: 1.4rem;
++    height: 1.4rem;
++    color: var(--interface-azul);
++  }
++
++  .course-details-community h2 {
++    font-size: clamp(1.2rem, 2.4vw, 1.55rem);
++    font-weight: 650;
++    overflow-wrap: anywhere;
++  }
++
++  .course-details-community p {
++    margin-top: 0.35rem;
++    color: var(--text-secondary);
++    font-size: 0.9rem;
++    line-height: 1.6;
++    overflow-wrap: anywhere;
++  }
++
++  .course-details-community-link {
++    display: inline-flex;
++    align-items: center;
++    gap: 0.35rem;
++    min-height: 2.75rem;
++    color: #0057d1;
++    font-size: 0.85rem;
++    text-align: start;
++  }
++
++  .course-details-panel-22 > button {
++    min-height: 2.75rem;
++  }
++
++  @media (max-width: 640px) {
++    .course-details-panel-22 {
++      flex-wrap: wrap;
++      overflow: visible;
++    }
++
++    .course-details-community {
++      grid-template-columns: auto minmax(0, 1fr);
++    }
++
++    .course-details-community .button-base-styles {
++      grid-column: 2;
++      justify-self: start;
++      white-space: normal;
++    }
++  }
++}
++
++@layer pages {
++  .course-details-dynamic-1 {
++    object-position: var(--course-details-object-position);
++  }
++}
+diff --git a/frontend/src/pages/CourseDetailsPage/CourseDetailsPage.jsx b/frontend/src/pages/CourseDetailsPage/CourseDetailsPage.jsx
+new file mode 100644
+index 0000000000000000000000000000000000000000..515c141b129175fe6afe566f9a7806ecfc330362
+--- /dev/null
++++ b/frontend/src/pages/CourseDetailsPage/CourseDetailsPage.jsx
+@@ -0,0 +1,832 @@
++import { podeGerirEsteCurso, temInscricaoCurso } from '../../utils/permissions';
++import './CourseDetailsPage.css';
++import { useState, useEffect } from 'react';
++import { useParams, Link } from 'react-router-dom';
++import {
++  LuStar as Star,
++  LuClock as Clock,
++  LuUsers as Users,
++  LuCircleCheck as CheckCircle2,
++  LuPlay as Play,
++  LuChevronDown as ChevronDown,
++  LuChevronUp as ChevronUp,
++  LuSparkles as Sparkles,
++  LuArrowRight as ArrowRight,
++  LuBookOpen as BookOpen,
++  LuAward as Award,
++  LuArrowLeft as ArrowLeft,
++  LuLayers as Layers,
++} from 'react-icons/lu';
++import { Botao } from '../../components/Button';
++import { Distintivo } from '../../components/Badge';
++import { Avatar } from '../../components/Avatar';
++import { CursoInscreverJanela } from '../../components/CourseEnrollmentDialog';
++import { SEO } from '../../components/SEO';
++import { EsqueletoPagina } from '../../components/Skeleton';
++import { useAutenticacao } from '../../contexts/AuthContext';
++import { useAvisos } from '../../components/Alerts';
++
++import { api } from '../../services/api';
++import { formatarCursoPreco, formatarCategoria } from '../../utils/formatting';
++import { progressaoDoCurso } from '../../utils/courseProgression';
++
++export const CursoDetalhesPagina = () => {
++  const { id } = useParams();
++  const { user: utilizador } = useAutenticacao();
++  const { toast: aviso } = useAvisos();
++
++  const [curso, definirCurso] = useState(null);
++  const [carregamento, definirCarregamento] = useState(true);
++  const [abrirModuloIndice, definirAbrirModuloIndice] = useState(null);
++  const [mostrarInscreverJanela, definirMostrarInscreverJanela] = useState(false);
++  const [ativoSeparador, definirAtivoSeparador] = useState(() => {
++    try {
++      const guardado = localStorage.getItem('nexo_course_details_tab');
++
++      return guardado && guardado !== 'resources' ? guardado : 'overview';
++    } catch {
++      return 'overview';
++    }
++  });
++  const tratarSelecionarSeparador = (separadorId) => {
++    definirAtivoSeparador(separadorId);
++    try {
++      localStorage.setItem('nexo_course_details_tab', separadorId);
++    } catch {}
++  };
++
++  const isInstructorOfThisCurso = Boolean(
++    utilizador &&
++    (utilizador.id === curso?.creator?.id ||
++      utilizador.id === curso?.idFormador ||
++      utilizador.id === curso?.instructorId),
++  );
++  const isFormadorOrAdministracao = podeGerirEsteCurso(utilizador, curso);
++  const outcomes = Array.isArray(curso?.learningOutcomes) ? curso.learningOutcomes : [];
++  const reqs = Array.isArray(curso?.requirements) ? curso.requirements : [];
++  const [reverClassificacao, definirReverClassificacao] = useState(5);
++  const [reverComentario, definirReverComentario] = useState('');
++  const [isSubmittingRever, definirIsSubmittingRever] = useState(false);
++  const carregarCurso = async () => {
++    if (!id) return;
++    try {
++      let dados = null;
++      try {
++        dados = await api.get(`/cursos/${id}`).then(({ data: dados2 }) => dados2);
++      } catch {
++        try {
++          const espacoDados = await api.get(`/espacos/${id}`).then(({ data: dados2 }) => dados2);
++          if (espacoDados) {
++            dados = {
++              id: espacoDados.id,
++              title: espacoDados.name,
++              slug: espacoDados.slug,
++              description: espacoDados.description,
++              urlMiniatura: espacoDados.urlCapa || espacoDados.urlIcone,
++              urlCapa: espacoDados.urlCapa,
++              category: espacoDados.category || 'Geral',
++              difficulty: 'Iniciante',
++              duracaoHoras: 10,
++              language: 'Português (Portugal)',
++              price: 0,
++              eGratuito: true,
++              creator: espacoDados.owner,
++              studentsCount: espacoDados.membersCount || 1,
++              modules: [],
++              space: espacoDados,
++            };
++          }
++        } catch (evento2) {
++          console.error(evento2);
++        }
++      }
++
++      definirCurso(dados);
++    } catch (erro) {
++      console.error(erro);
++    } finally {
++      definirCarregamento(false);
++    }
++  };
++
++  useEffect(() => {
++    carregarCurso();
++  }, [id, utilizador?.id]);
++
++  const tratarInscreverSucesso = () => {
++    definirMostrarInscreverJanela(false);
++    definirCurso((anterior) =>
++      anterior
++        ? {
++            ...anterior,
++            isEnrolled: true,
++            isMember: true,
++          }
++        : anterior,
++    );
++    window.dispatchEvent(new Event('nexo_courses_visibility_changed'));
++    carregarCurso();
++  };
++
++  const tratarReverSubmeter = async (evento) => {
++    evento.preventDefault();
++    if (!reverComentario.trim()) return;
++    definirIsSubmittingRever(true);
++    try {
++      await api
++        .post(`/cursos/${curso.id}/avaliacoes`, {
++          rating: reverClassificacao,
++          comment: reverComentario,
++        })
++        .then(({ data: dados }) => dados);
++      aviso({
++        title: 'Avaliação Registada',
++        message: 'Obrigado pela sua contribuição pedagógica!',
++        type: 'success',
++      });
++      definirReverComentario('');
++      carregarCurso();
++    } catch (erro) {
++      aviso({
++        title: 'Erro ao avaliar',
++        message: erro.message || 'Não foi possível publicar a sua avaliação.',
++        type: 'error',
++      });
++    } finally {
++      definirIsSubmittingRever(false);
++    }
++  };
++
++  if (carregamento) {
++    return <EsqueletoPagina variant="course" label="A carregar os detalhes do curso" />;
++  }
++
++  if (!curso) {
++    return (
++      <div className="course-details-panel-3">
++        <h2 className="course-details-heading">Curso Não Encontrado</h2>
++        <p className="course-details-description-2">
++          O curso solicitado não existe ou foi temporariamente arquivado.
++        </p>
++        <Link to="/explorar">
++          <Botao
++            as="span"
++            variant="secondary"
++            size="md"
++            className="course-details-button"
++          >
++            Explorar Outros Cursos
++          </Botao>
++        </Link>
++      </div>
++    );
++  }
++
++  const isEnrolled = temInscricaoCurso(curso);
++  const utilizadorProgresso = Math.round(
++    curso?.userProgress ?? curso?.userEnrollment?.percentagemProgresso ?? 0,
++  );
++  const totalAulas = (curso.modules || []).reduce((acc, m) => acc + (m.lessons?.length || 0), 0);
++  const temCommunity = Boolean(curso.hasCommunity ?? curso.space?.id);
++  const totalMateriais = curso.documentsCount ?? (curso.documents || curso.resources || []).length;
++  const progressao = progressaoDoCurso(curso.modoProgressao);
++  const separadores = [
++    { id: 'overview', label: 'Visão geral', icon: BookOpen },
++    { id: 'curriculum', label: 'Programa', icon: Layers },
++    ...(temCommunity ? [{ id: 'community', label: 'Comunidade', icon: Users }] : []),
++    { id: 'reviews', label: `Avaliações (${curso.reviews?.length || 0})`, icon: Star },
++  ];
++  const separadorAtual = separadores.some(({ id: chave }) => chave === ativoSeparador) ? ativoSeparador : 'overview';
++
++  const dificuldadeMap = {
++    Beginner: 'Iniciante',
++    Intermediate: 'Intermédio',
++    Advanced: 'Avançado',
++  };
++
++  return (
++    <>
++      <SEO
++        title={`${curso.title} — Curso na NEXO`}
++        description={
++          curso.description ||
++          `Consulta o programa e as condições de acesso ao curso ${curso.title} no NEXO.`
++        }
++        canonical={`/cursos/${curso.id}`}
++        ogImage={curso.urlMiniatura || '/nexo_wordmark.png'}
++      />
++
++      <div className="course-details-panel-4">
++
++        <div className="course-details-panel-5">
++          <div className="course-details-panel-6">
++            <Link
++              to="/explorar"
++              className="course-details-link"
++            >
++              <ArrowLeft className="course-details-arrow-left" />
++              <span>Catálogo de Cursos</span>
++            </Link>
++            <span>/</span>
++            <span className="course-details-label">{curso.title}</span>
++          </div>
++        </div>
++
++
++        <div className="course-details-panel-7">
++          <div className="course-details-panel-8">
++
++            <div className="course-details-panel-9">
++              <div className="course-details-panel-10">
++                <span className="course-details-label-2">{formatarCategoria(curso.category)}</span>
++                <span className="course-details-label-3">
++                  Nível {dificuldadeMap[curso.difficulty] || curso.difficulty || 'Geral'}
++                </span>
++                <span className="course-details-label-4">{curso.language || 'Português (pt-PT)'}</span>
++                <span className="course-details-format" data-community={temCommunity}>
++                  {temCommunity ? <Users aria-hidden="true" /> : <BookOpen aria-hidden="true" />}
++                  {temCommunity ? 'Com comunidade' : 'Sem comunidade'}
++                </span>
++              </div>
++
++              <h1 className="course-details-title">{curso.title}</h1>
++
++              <p className="course-details-description-3">{curso.description}</p>
++
++
++              <div className="course-details-panel-11">
++                {curso.reviews && curso.reviews.length > 0 ? (
++                  <span className="course-details-label-5">
++                    <Star className="course-details-star" />
++                    {(
++                      curso.reviews.reduce((acc, r) => acc + (r.rating || 5), 0) /
++                      curso.reviews.length
++                    ).toFixed(1)}{' '}
++                    ({curso.reviews.length}{' '}
++                    {curso.reviews.length === 1 ? 'avaliação' : 'avaliações'})
++                  </span>
++                ) : (
++                  <span className="course-details-label-6">
++                    <Star className="course-details-star-2" />
++                    <span>Sem avaliações</span>
++                  </span>
++                )}
++                <span className="course-details-label-7">•</span>
++                <span className="course-details-label-8">
++                  <Users className="course-details-users" />
++                  {curso.studentsCount || 0} alunos inscritos
++                </span>
++                {Number(curso.duracaoHoras) > 0 && <>
++                  <span className="course-details-label-7">•</span>
++                  <span className="course-details-label-8">
++                    <Clock className="course-details-users" /> {curso.duracaoHoras} h
++                  </span>
++                </>}
++                <span className="course-details-label-7">•</span>
++                <span className="course-details-label-8">
++                  <Layers className="course-details-users" />
++                  {curso.modules?.length || 0} módulos ({totalAulas} aulas)
++                </span>
++              </div>
++
++
++              <Link
++                to={`/perfil/${curso.creator?.username || curso.creator?.id || ''}`}
++                className="course-details-link-2 group/instructor"
++                title={
++                  curso.creator?.name
++                    ? `Ver perfil do formador ${curso.creator.name}`
++                    : 'Ver perfil do formador'
++                }
++              >
++                <Avatar
++                  src={curso.creator?.urlAvatar}
++                  name={curso.creator?.name || 'Formador'}
++                  size="lg"
++                />
++                <div>
++                  <div className="course-details-panel-6">
++                    <span className="course-details-label-9">Formador Oficial</span>
++                    <Distintivo
++                      variant="outline"
++                      size="sm"
++                    >
++                      Verificado
++                    </Distintivo>
++                  </div>
++                  <p className="course-details-description-4">
++                    {curso.creator?.name || 'Especialista Convidado'}
++                  </p>
++                  <p className="course-details-description-5">
++                    {curso.creator?.bio ||
++                      'Profissional especialista da indústria e instrutor oficial na NEXO.'}
++                  </p>
++                </div>
++              </Link>
++            </div>
++
++
++            <div className="course-details-panel-12">
++              <div className="course-details-panel-13">
++
++                <div className="course-details-panel-14">
++                  <img
++                    src={curso.urlCapa || curso.urlMiniatura || '/images/curso-sem-capa.svg'}
++                    alt={curso.title}
++                    className="course-details-image course-details-dynamic-1"
++                    style={{
++                      '--course-details-object-position':
++                        curso.posicaoCapa || curso.thumbnailPosition || 'center',
++                    }}
++                  />
++                </div>
++
++
++                <div className="course-details-panel-15">
++                  <div className="course-details-panel-16">
++                    {isFormadorOrAdministracao ? (
++                      <div className="course-details-panel-17">
++                        <span className="course-details-label-10">
++                          <Sparkles className="course-details-sparkles" />
++                          {isInstructorOfThisCurso
++                            ? 'Acesso de Formador (Autor)'
++                            : utilizador?.role === 'ADMIN'
++                              ? 'Acesso de Administrador'
++                              : 'Acesso de Formador'}
++                        </span>
++                        <span className="course-details-label-11">
++                          Acesso de gestão deste curso
++                        </span>
++                      </div>
++                    ) : isEnrolled ? (
++                      <div className="course-details-panel-17">
++                        <span className="course-details-label-12">
++                          <CheckCircle2 className="course-details-check-circle2" />
++                          Inscrição ativa
++                        </span>
++                        <span className="course-details-label-11">
++                          Progresso: {utilizadorProgresso}% concluído
++                        </span>
++                      </div>
++                    ) : (
++                      <div className="course-details-panel-18">
++                        <span className="course-details-label-13">{formatarCursoPreco(curso)}</span>
++                        {!curso.eGratuito &&
++                          Number(curso.precoReferencia) > Number(curso.price) && (
++                            <del className="curso-preco-anterior">
++                              {formatarCursoPreco({ ...curso, price: curso.precoReferencia })}
++                            </del>
++                          )}
++                      </div>
++                    )}
++                  </div>
++
++
++                  {isFormadorOrAdministracao ? (
++                    <div className="course-details-panel-19">
++                      <Link
++                        to={`/aprender/${curso.id}`}
++                        className="course-details-link-3 course-details-button-2"
++                      >
++                        <Play className="course-details-play" />
++                        <span>Abrir curso</span>
++                        <ArrowRight className="course-details-arrow-right" />
++                      </Link>
++
++                      <Link
++                        to={`/formador/cursos/${curso.id}/editar`}
++                        className="course-details-link-3 course-details-button-3"
++                      >
++                        <Sparkles className="course-details-sparkles" />
++                        <span>Gerir curso</span>
++                      </Link>
++                    </div>
++                  ) : isEnrolled ? (
++                    <div className="course-details-panel-19">
++                      <Link
++                        to={`/aprender/${curso.id}`}
++                        className="course-details-link-3 course-details-button-4"
++                      >
++                        <CheckCircle2 className="course-details-check-circle2-2" />
++                        <span>Continuar a aprender</span>
++                        <ArrowRight className="course-details-arrow-right" />
++                      </Link>
++
++                      {isFormadorOrAdministracao && (
++                        <Link
++                          to={`/formador/cursos/${curso.id}/editar`}
++                          className="course-details-link-3 course-details-button-3"
++                        >
++                          <Sparkles className="course-details-sparkles" />
++                          <span>Editar este Curso no Estúdio</span>
++                        </Link>
++                      )}
++                    </div>
++                  ) : (
++                    <div className="course-details-panel-19">
++                      <button
++                        onClick={() => definirMostrarInscreverJanela(true)}
++                        className="course-details-button-5"
++                      >
++                        <span>
++                          {curso.eGratuito
++                            ? 'Inscrever-me gratuitamente'
++                            : 'Ver inscrição'}
++                        </span>
++                        <ArrowRight className="course-details-arrow-right-2" />
++                      </button>
++
++                      {isFormadorOrAdministracao && (
++                        <Link
++                          to={`/formador/cursos/${curso.id}/editar`}
++                          className="course-details-link-3 course-details-button-6"
++                        >
++                          <Sparkles className="course-details-sparkles-2" />
++                          <span>Editar este Curso no Estúdio</span>
++                        </Link>
++                      )}
++                    </div>
++                  )}
++
++
++                  <div className="course-details-panel-20">
++                    <div className="course-details-panel-21">
++                      <CheckCircle2 className="course-details-check-circle2-3" />
++                      <span>{temCommunity ? 'Aulas e espaço privado da turma' : 'Aulas organizadas em módulos'}</span>
++                    </div>
++                    {totalMateriais > 0 && <div className="course-details-panel-21">
++                      <CheckCircle2 className="course-details-check-circle2-3" />
++                      <span>{totalMateriais} {totalMateriais === 1 ? 'material de apoio' : 'materiais de apoio'} para descarregar</span>
++                    </div>}
++                  </div>
++                </div>
++              </div>
++            </div>
++          </div>
++        </div>
++
++
++        <nav className="course-details-panel-22 no-scrollbar" aria-label="Informações do curso">
++          {separadores.map((separador) => {
++            const Icon = separador.icon;
++            const isAtivo = separadorAtual === separador.id;
++
++            return (
++              <button
++                key={separador.id}
++                type="button"
++                aria-pressed={isAtivo}
++                onClick={() => tratarSelecionarSeparador(separador.id)}
++                className={`course-details-button-7 ${isAtivo ? 'course-details-button-8' : 'course-details-button-9'}`}
++              >
++                <Icon className="course-details-arrow-right-2" />
++                <span>{separador.label}</span>
++              </button>
++            );
++          })}
++        </nav>
++
++
++        <div>
++
++          {separadorAtual === 'overview' && (
++            <div className="course-details-panel-23">
++              <div className="course-details-panel-24">
++
++                <div className="course-details-panel-25">
++                  <h3 className="course-details-subheading">Sobre o curso</h3>
++                  <p className="course-details-description-6">{curso.description}</p>
++                </div>
++
++
++                <div className="course-details-panel-26">
++                  <h4 className="course-details-caption">
++                    <Sparkles className="course-details-sparkles-3" />
++                    Competências que vai dominar:
++                  </h4>
++                  <div className="course-details-panel-27">
++                    {outcomes.length === 0 && (
++                      <p>O formador ainda não definiu os objetivos deste curso.</p>
++                    )}
++                    {outcomes.map((item, idx) => (
++                      <div
++                        key={idx}
++                        className="course-details-panel-28 subtle-shadow"
++                      >
++                        <CheckCircle2 className="course-details-check-circle2-4" />
++                        <span className="course-details-label-15">{item}</span>
++                      </div>
++                    ))}
++                  </div>
++                </div>
++
++
++                <div className="course-details-panel-25">
++                  <h4 className="course-details-caption-2">Requisitos e Pré-requisitos</h4>
++                  <ul className="course-details-list">
++                    {reqs.length === 0 && <li>Sem requisitos indicados pelo formador.</li>}
++                    {reqs.map((rItem, idx) => (
++                      <li
++                        key={idx}
++                        className="course-details-list-item"
++                      >
++                        {rItem}
++                      </li>
++                    ))}
++                  </ul>
++                </div>
++              </div>
++
++
++              <div className="course-details-panel-29">
++
++                <div className="course-details-panel-30">
++                  <div className="course-details-panel-31">
++                    <Award className="course-details-award" />
++                  </div>
++                  <div>
++                    <h4 className="course-details-caption-3">Certificado de Mérito NEXO</h4>
++                    <p className="course-details-description-7">
++                      Conclua 100% das aulas e quizzes do curso para emitir o seu certificado
++                      oficial com código hash criptográfico de validação pública.
++                    </p>
++                  </div>
++                </div>
++
++
++                {temCommunity && (
++                  <div className="course-details-panel-32">
++                    <div className="course-details-panel-33">
++                      <Avatar
++                        src={curso.space?.logoUrl || curso.space?.urlIcone}
++                        name={curso.space?.name || 'Comunidade do curso'}
++                        size="md"
++                      />
++                      <div>
++                        <h4 className="course-details-caption-4">{curso.space?.name || 'Comunidade do curso'}</h4>
++                        <p className="course-details-description-8">Espaço privado da turma</p>
++                      </div>
++                    </div>
++                    <button className="course-details-community-link" type="button" onClick={() => tratarSelecionarSeparador('community')}>
++                      Conhecer a comunidade <ArrowRight aria-hidden="true" />
++                    </button>
++                  </div>
++                )}
++              </div>
++            </div>
++          )}
++
++
++          {separadorAtual === 'community' && (
++            <section className="course-details-community" aria-labelledby="course-community-title">
++              <Users aria-hidden="true" />
++              <div>
++                <h2 id="course-community-title">{curso.space?.name || 'Comunidade do curso'}</h2>
++                <p>{curso.space?.description || 'Um espaço privado para conversar com a turma, partilhar trabalhos e tirar dúvidas.'}</p>
++              </div>
++              {isEnrolled || isFormadorOrAdministracao ? (
++                <Botao as={Link} to={`/aprender/${curso.id}?vista=comunidade`}>Abrir comunidade</Botao>
++              ) : (
++                <Botao variant="secondary" onClick={() => definirMostrarInscreverJanela(true)}>Ver inscrição</Botao>
++              )}
++            </section>
++          )}
++
++          {separadorAtual === 'curriculum' && (
++            <div className="course-details-panel-34">
++              <div className="course-details-progression">
++                <h2>{progressao.titulo}</h2>
++                <p>{progressao.aluno}</p>
++              </div>
++              <div className="course-details-panel-35">
++                <span className="course-details-label-16">
++                  {curso.modules?.length || 0} módulos no total • {totalAulas} aulas programadas
++                </span>
++                <button
++                  onClick={() => definirAbrirModuloIndice(abrirModuloIndice === -1 ? null : -1)}
++                  className="course-details-button-10"
++                >
++                  {abrirModuloIndice === -1 ? 'Recolher Todos' : 'Expandir Todos'}
++                </button>
++              </div>
++
++              {!curso.modules || curso.modules.length === 0 ? (
++                <div className="course-details-panel-36">
++                  <BookOpen className="course-details-book-open" />
++                  <h4 className="course-details-caption-5">Estrutura Curricular em Atualização</h4>
++                  <p className="course-details-description-10">
++                    O formador está a finalizar os ficheiros deste currículo.
++                  </p>
++                </div>
++              ) : (
++                curso.modules.map((mod, indice) => {
++                  const isAbrir = abrirModuloIndice === indice || abrirModuloIndice === -1;
++                  const modDuracao = (mod.lessons || []).reduce(
++                    (acc, l) => acc + (l.duracaoMinutos || 10),
++                    0,
++                  );
++
++                  return (
++                    <div
++                      key={mod.id || indice}
++                      className="course-details-panel-37"
++                    >
++                      <button
++                        onClick={() =>
++                          definirAbrirModuloIndice(abrirModuloIndice === indice ? null : indice)
++                        }
++                        className="course-details-button-11"
++                      >
++                        <div className="course-details-panel-38">
++                          <div className="course-details-panel-39">{indice + 1}</div>
++                          <div className="course-details-panel-40">
++                            <h4 className="course-details-caption-6">{mod.title}</h4>
++                            {mod.description && (
++                              <p className="course-details-description-11">{mod.description}</p>
++                            )}
++                            {progressao.id !== 'sequential' && mod.modoDesbloqueio === 'sequential' && (
++                              <p className="course-details-description-11">Aulas por ordem</p>
++                            )}
++                          </div>
++                        </div>
++
++                        <div className="course-details-panel-41">
++                          <span className="course-details-label-17">
++                            {mod.lessons?.length || 0} aulas • {modDuracao}m
++                          </span>
++                          {isAbrir ? (
++                            <ChevronUp className="course-details-chevron-up" />
++                          ) : (
++                            <ChevronDown className="course-details-chevron-up" />
++                          )}
++                        </div>
++                      </button>
++
++                      {isAbrir && (
++                        <div className="course-details-panel-42">
++                          {mod.lessons?.map((les, lIdx) => (
++                            <div
++                              key={les.id || lIdx}
++                              className="course-details-panel-43"
++                            >
++                              <div className="course-details-panel-38">
++                                <div className="course-details-panel-44">{lIdx + 1}</div>
++                                <div className="course-details-panel-40">
++                                  <span className="course-details-label-18">{les.title}</span>
++                                  <div className="course-details-panel-45">
++                                    {les.type === 'quiz' ? (
++                                      <span className="course-details-label-19">
++                                        Questionario Avaliativo
++                                      </span>
++                                    ) : les.type === 'code' ? (
++                                      <span className="course-details-label-20">
++                                        Desafio Prático de Código
++                                      </span>
++                                    ) : (
++                                      <span className="course-details-label-21">
++                                        Aula em Vídeo HD
++                                      </span>
++                                    )}
++                                  </div>
++                                </div>
++                              </div>
++
++                              <span className="course-details-label-22">
++                                {les.duracaoMinutos || 12} min
++                              </span>
++                            </div>
++                          ))}
++                        </div>
++                      )}
++                    </div>
++                  );
++                })
++              )}
++            </div>
++          )}
++
++
++          {separadorAtual === 'reviews' && (
++            <div className="course-details-panel-46">
++              {utilizador ? (
++                <div className="course-details-panel-47">
++                  <h4 className="course-details-caption-7">Publicar a sua Avaliação</h4>
++                  <form
++                    onSubmit={tratarReverSubmeter}
++                    className="course-details-form"
++                  >
++                    <div className="course-details-panel-33">
++                      <span className="course-details-label-23">Classificação:</span>
++                      <div className="course-details-panel-48">
++                        {[1, 2, 3, 4, 5].map((star) => (
++                          <button
++                            type="button"
++                            key={star}
++                            onClick={() => definirReverClassificacao(star)}
++                            className="course-details-button-12"
++                          >
++                            <Star
++                              className={`course-details-star-3 ${star <= reverClassificacao ? 'course-details-star-4' : 'course-details-star-5'}`}
++                            />
++                          </button>
++                        ))}
++                      </div>
++                    </div>
++                    <textarea
++                      rows={3}
++                      placeholder="Partilhe a sua experiência de aprendizagem sobre este curso..."
++                      value={reverComentario}
++                      onChange={(evento) => definirReverComentario(evento.target.value)}
++                      className="course-details-textarea"
++                    />
++                    <Botao
++                      type="submit"
++                      variant="primary"
++                      size="md"
++                      isLoading={isSubmittingRever}
++                      className="course-details-button-13"
++                    >
++                      Submeter Avaliação
++                    </Botao>
++                  </form>
++                </div>
++              ) : (
++                <div className="course-details-panel-49">
++                  <p className="course-details-description-12">
++                    Inicie sessão para poder partilhar a sua avaliação sobre este curso.
++                  </p>
++                  <Link to="/entrar">
++                    <Botao
++                      as="span"
++                      variant="outline"
++                      size="sm"
++                      className="course-details-button"
++                    >
++                      Iniciar Sessão
++                    </Botao>
++                  </Link>
++                </div>
++              )}
++
++              <div className="course-details-form">
++                {!curso.reviews || curso.reviews.length === 0 ? (
++                  <div className="course-details-panel-50">
++                    Ainda não existem avaliações para este curso. Seja o primeiro a partilhar a sua
++                    opinião!
++                  </div>
++                ) : (
++                  curso.reviews.map((r) => (
++                    <div
++                      key={r.id}
++                      className="course-details-panel-32"
++                    >
++                      <div className="course-details-panel-16">
++                        <div className="course-details-panel-33">
++                          <Avatar
++                            src={r.user?.urlAvatar}
++                            name={r.user?.name}
++                            username={r.user?.username}
++                            size="sm"
++                          />
++                          <div>
++                            <span className="course-details-label-24">
++                              {r.user?.name || 'Aluno NEXO'}
++                            </span>
++                            <span className="course-details-label-25">
++                              @{r.user?.username || 'aluno'}
++                            </span>
++                          </div>
++                        </div>
++                        <div className="course-details-panel-51">
++                          {Array.from({
++                            length: r.rating || 5,
++                          }).map((_, i) => (
++                            <Star
++                              key={i}
++                              className="course-details-play"
++                            />
++                          ))}
++                        </div>
++                      </div>
++                      <p className="course-details-description-13">{r.comment}</p>
++                    </div>
++                  ))
++                )}
++              </div>
++            </div>
++          )}
++        </div>
++
++
++        <CursoInscreverJanela
++          isOpen={mostrarInscreverJanela}
++          course={curso}
++          onClose={() => definirMostrarInscreverJanela(false)}
++          onEnrollSuccess={tratarInscreverSucesso}
++        />
++      </div>
++    </>
++  );
++};
++
++export default CursoDetalhesPagina;
+diff --git a/frontend/src/pages/CourseDetailsPage/index.js b/frontend/src/pages/CourseDetailsPage/index.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..631360dabfaf96588925dcd4074fb81181f3f541
+--- /dev/null
++++ b/frontend/src/pages/CourseDetailsPage/index.js
+@@ -0,0 +1,3 @@
++export { default } from './CourseDetailsPage.jsx';
++
++export * from './CourseDetailsPage.jsx';
+diff --git a/frontend/src/pages/DiscoverSpacesPage/DiscoverSpacesPage.css b/frontend/src/pages/DiscoverSpacesPage/DiscoverSpacesPage.css
+new file mode 100644
+index 0000000000000000000000000000000000000000..4bef6cb64158094de7a99c7ce154690132267b2c
+--- /dev/null
++++ b/frontend/src/pages/DiscoverSpacesPage/DiscoverSpacesPage.css
+@@ -0,0 +1,1087 @@
++@layer pages {
++  .discover-spaces-panel {
++    margin-left: auto;
++    margin-right: auto;
++    display: flex;
++    max-width: 80rem;
++    animation: fadeIn 0.15s ease-out forwards;
++    flex-direction: column;
++    gap: 2.5rem;
++    padding-bottom: 4rem;
++  }
++
++  .discover-spaces-panel-2 {
++    display: flex;
++    flex-direction: column;
++    justify-content: space-between;
++    gap: 1.5rem;
++    border-bottom-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    padding-bottom: 1.5rem;
++  }
++
++  @media (min-width: 640px) {
++    .discover-spaces-panel-2 {
++      flex-direction: row;
++      align-items: center;
++    }
++  }
++
++  .discover-spaces-panel-3 {
++    margin-bottom: 0.5rem;
++    display: flex;
++    align-items: center;
++    gap: 0.5rem;
++  }
++
++  .discover-spaces-title {
++    font-size: 1.875rem;
++    line-height: 2.25rem;
++    font-weight: 650;
++    letter-spacing: -0.025em;
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++  }
++
++  @media (min-width: 640px) {
++    .discover-spaces-title {
++      font-size: 2.25rem;
++      line-height: 2.5rem;
++    }
++  }
++
++  .discover-spaces-description {
++    margin-top: 0.25rem;
++    font-size: 1rem;
++    line-height: 1.5rem;
++    --nexo-text-opacity: 1;
++    color: rgb(82 82 82 / var(--nexo-text-opacity, 1));
++  }
++
++  .discover-spaces-plus {
++    height: 1rem;
++    width: 1rem;
++  }
++
++  .discover-spaces-button {
++    font-weight: 500;
++  }
++
++  .discover-spaces-panel-4,
++  .discover-spaces-panel-5 {
++    display: flex;
++    flex-direction: column;
++    gap: 1rem;
++  }
++
++  @media (min-width: 1024px) {
++    .discover-spaces-panel-5 {
++      flex-direction: row;
++    }
++  }
++
++  .discover-spaces-panel-6 {
++    position: relative;
++    flex: 1 1 0%;
++  }
++
++  .discover-spaces-search {
++    position: absolute;
++    left: 1rem;
++    top: 50%;
++    height: 1.25rem;
++    width: 1.25rem;
++    --nexo-translate-y: -50%;
++    transform: translate(var(--nexo-translate-x), var(--nexo-translate-y))
++      rotate(var(--nexo-rotate)) skewX(var(--nexo-skew-x)) skewY(var(--nexo-skew-y))
++      scaleX(var(--nexo-scale-x)) scaleY(var(--nexo-scale-y));
++    --nexo-text-opacity: 1;
++    color: rgb(150 150 150 / var(--nexo-text-opacity, 1));
++  }
++
++  .discover-spaces-field {
++    width: 100%;
++    border-radius: 1rem;
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(255 255 255 / var(--nexo-bg-opacity, 1));
++    padding-top: 0.875rem;
++    padding-bottom: 0.875rem;
++    padding-left: 3rem;
++    padding-right: 1rem;
++    font-size: 0.875rem;
++    line-height: 1.25rem;
++    font-weight: 450;
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++    --nexo-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
++    --nexo-shadow-colored: 0 1px 2px var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++    transition-property: all;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 150ms;
++  }
++
++  .discover-spaces-field::placeholder {
++    --nexo-text-opacity: 1;
++    color: rgb(150 150 150 / var(--nexo-text-opacity, 1));
++  }
++
++  .discover-spaces-field:focus {
++    --nexo-border-opacity: 1;
++    border-color: rgb(23 23 23 / var(--nexo-border-opacity, 1));
++    outline: 2px solid transparent;
++    outline-offset: 2px;
++  }
++
++  .discover-spaces-panel-7 {
++    display: flex;
++    flex-wrap: wrap;
++    align-items: center;
++    gap: 0.75rem;
++  }
++
++  .discover-spaces-panel-8 {
++    display: flex;
++    flex-shrink: 0;
++    align-items: center;
++    gap: 0.25rem;
++    border-radius: 1rem;
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(243 243 243 / var(--nexo-bg-opacity, 1));
++    padding: 0.25rem;
++  }
++
++  .discover-spaces-button-2 {
++    cursor: pointer;
++    border-radius: 0.75rem;
++    padding-left: 0.75rem;
++    padding-right: 0.75rem;
++    padding-top: 0.375rem;
++    padding-bottom: 0.375rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 500;
++    transition-property: all;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 150ms;
++  }
++
++  .discover-spaces-button-3 {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(28 28 28 / var(--nexo-bg-opacity, 1));
++    --nexo-text-opacity: 1;
++    color: rgb(255 255 255 / var(--nexo-text-opacity, 1));
++    --nexo-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
++    --nexo-shadow-colored: 0 1px 2px var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++  }
++
++  .discover-spaces-button-4 {
++    --nexo-text-opacity: 1;
++    color: rgb(82 82 82 / var(--nexo-text-opacity, 1));
++  }
++
++  .discover-spaces-button-4:hover {
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++  }
++
++  .discover-spaces-button-5 {
++    display: flex;
++    cursor: pointer;
++    align-items: center;
++    gap: 0.25rem;
++    border-radius: 0.75rem;
++    padding-left: 0.75rem;
++    padding-right: 0.75rem;
++    padding-top: 0.375rem;
++    padding-bottom: 0.375rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 500;
++    transition-property: all;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 150ms;
++  }
++
++  .discover-spaces-users {
++    height: 0.75rem;
++    width: 0.75rem;
++  }
++
++  .discover-spaces-panel-9 {
++    display: flex;
++    align-items: center;
++    gap: 0.5rem;
++    overflow-x: auto;
++    padding-bottom: 0.25rem;
++  }
++
++  .discover-spaces-button-6 {
++    cursor: pointer;
++    white-space: nowrap;
++    border-radius: 0.75rem;
++    padding-left: 1rem;
++    padding-right: 1rem;
++    padding-top: 0.5rem;
++    padding-bottom: 0.5rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 500;
++    transition-property: all;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 150ms;
++  }
++
++  .discover-spaces-button-7 {
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(255 255 255 / var(--nexo-bg-opacity, 1));
++    --nexo-text-opacity: 1;
++    color: rgb(82 82 82 / var(--nexo-text-opacity, 1));
++  }
++
++  .discover-spaces-button-7:hover {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(250 250 250 / var(--nexo-bg-opacity, 1));
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++  }
++
++  .discover-spaces-panel-10 {
++    padding-top: 6rem;
++    padding-bottom: 6rem;
++    text-align: center;
++  }
++
++  .discover-spaces-panel-11 {
++    margin-left: auto;
++    margin-right: auto;
++    margin-bottom: 1rem;
++    height: 2.5rem;
++    width: 2.5rem;
++    animation: spin 1s linear infinite;
++    border-radius: 9999px;
++    border-width: 4px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(28 28 28 / var(--nexo-border-opacity, 1));
++    border-top-color: transparent;
++  }
++
++  .discover-spaces-description-2 {
++    font-size: 1rem;
++    line-height: 1.5rem;
++    font-weight: 450;
++    --nexo-text-opacity: 1;
++    color: rgb(115 115 115 / var(--nexo-text-opacity, 1));
++  }
++
++  .discover-spaces-panel-12 {
++    margin-left: auto;
++    margin-right: auto;
++    max-width: 36rem;
++    border-radius: 0.75rem;
++    border-width: 1px;
++    border-style: dashed;
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(255 255 255 / var(--nexo-bg-opacity, 1));
++    padding: 2.5rem;
++    padding-top: 5rem;
++    padding-bottom: 5rem;
++    text-align: center;
++  }
++
++  .discover-spaces-panel-13 {
++    margin-left: auto;
++    margin-right: auto;
++    margin-bottom: 1rem;
++    display: flex;
++    height: 4rem;
++    width: 4rem;
++    align-items: center;
++    justify-content: center;
++    border-radius: 1rem;
++    --nexo-bg-opacity: 1;
++    background-color: rgb(243 243 243 / var(--nexo-bg-opacity, 1));
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++  }
++
++  .discover-spaces-book-open {
++    height: 2rem;
++    width: 2rem;
++  }
++
++  .discover-spaces-subheading {
++    font-size: 1.25rem;
++    line-height: 1.75rem;
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++  }
++
++  .discover-spaces-description-3 {
++    margin-top: 0.5rem;
++    margin-bottom: 1.5rem;
++    font-size: 0.875rem;
++    line-height: 1.25rem;
++    --nexo-text-opacity: 1;
++    color: rgb(115 115 115 / var(--nexo-text-opacity, 1));
++  }
++
++  .discover-spaces-panel-14 {
++    display: grid;
++    grid-template-columns: repeat(1, minmax(0, 1fr));
++    gap: 2rem;
++  }
++
++  @media (min-width: 768px) {
++    .discover-spaces-panel-14 {
++      grid-template-columns: repeat(2, minmax(0, 1fr));
++    }
++  }
++
++  @media (min-width: 1024px) {
++    .discover-spaces-panel-14 {
++      grid-template-columns: repeat(3, minmax(0, 1fr));
++    }
++  }
++
++  .discover-spaces-panel-15 {
++    display: flex;
++    flex-direction: column;
++    justify-content: space-between;
++    overflow: hidden;
++    border-radius: 0.75rem;
++    border-width: 1px;
++    border-color: rgb(229 229 229 / 0.9);
++    --nexo-bg-opacity: 1;
++    background-color: rgb(255 255 255 / var(--nexo-bg-opacity, 1));
++    --nexo-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
++    --nexo-shadow-colored: 0 1px 2px var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++    transition-property: color, background-color, border-color, text-decoration-color, fill, stroke;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 150ms;
++  }
++
++  .discover-spaces-panel-15:hover {
++    --nexo-border-opacity: 1;
++    border-color: rgb(212 212 212 / var(--nexo-border-opacity, 1));
++    --nexo-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
++    --nexo-shadow-colored: 0 1px 2px 0 var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++  }
++
++  .discover-spaces-link {
++    position: relative;
++    display: block;
++    aspect-ratio: 16 / 9;
++    width: 100%;
++    cursor: pointer;
++    overflow: hidden;
++    --nexo-bg-opacity: 1;
++    background-color: rgb(28 28 28 / var(--nexo-bg-opacity, 1));
++  }
++
++  .discover-spaces-image {
++    height: 100%;
++    width: 100%;
++    object-fit: cover;
++    opacity: 0.9;
++    transition-property: all;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 300ms;
++  }
++
++  .group\/thumb:hover .discover-spaces-image {
++    --nexo-scale-x: 1.05;
++    --nexo-scale-y: 1.05;
++    transform: translate(var(--nexo-translate-x), var(--nexo-translate-y))
++      rotate(var(--nexo-rotate)) skewX(var(--nexo-skew-x)) skewY(var(--nexo-skew-y))
++      scaleX(var(--nexo-scale-x)) scaleY(var(--nexo-scale-y));
++  }
++
++  .ui-group:hover .discover-spaces-image {
++    opacity: 1;
++  }
++
++  .discover-spaces-panel-16 {
++    pointer-events: none;
++    position: absolute;
++    inset: 0px;
++    background-image: linear-gradient(to top, var(--nexo-gradient-stops));
++    --nexo-gradient-from: rgb(0 0 0 / 0.85) var(--nexo-gradient-from-position);
++    --nexo-gradient-to: rgb(0 0 0 / 0) var(--nexo-gradient-to-position);
++    --nexo-gradient-stops: var(--nexo-gradient-from), var(--nexo-gradient-to);
++    --nexo-gradient-to: rgb(0 0 0 / 0) var(--nexo-gradient-to-position);
++    --nexo-gradient-stops:
++      var(--nexo-gradient-from), rgb(0 0 0 / 0.2) var(--nexo-gradient-via-position),
++      var(--nexo-gradient-to);
++    --nexo-gradient-to: rgb(0 0 0 / 0.6) var(--nexo-gradient-to-position);
++  }
++
++  .discover-spaces-panel-17 {
++    pointer-events: none;
++    position: absolute;
++    left: 0.875rem;
++    right: 0.875rem;
++    top: 0.875rem;
++    display: flex;
++    align-items: center;
++    justify-content: space-between;
++  }
++
++  .discover-spaces-panel-18 {
++    display: flex;
++    flex-wrap: wrap;
++    align-items: center;
++    gap: 0.375rem;
++  }
++
++  .discover-spaces-label {
++    display: flex;
++    align-items: center;
++    gap: 0.25rem;
++    border-radius: 0.75rem;
++    border-width: 1px;
++    border-color: rgb(255 255 255 / 0.2);
++    background-color: rgb(0 0 0 / 0.6);
++    padding-left: 0.75rem;
++    padding-right: 0.75rem;
++    padding-top: 0.25rem;
++    padding-bottom: 0.25rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(255 255 255 / var(--nexo-text-opacity, 1));
++    --nexo-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
++    --nexo-shadow-colored:
++      0 10px 15px -3px var(--nexo-shadow-color), 0 4px 6px -4px var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++    --nexo-backdrop-blur: blur(12px);
++    -webkit-backdrop-filter: var(--nexo-backdrop-blur) var(--nexo-backdrop-brightness)
++      var(--nexo-backdrop-contrast) var(--nexo-backdrop-grayscale) var(--nexo-backdrop-hue-rotate)
++      var(--nexo-backdrop-invert) var(--nexo-backdrop-opacity) var(--nexo-backdrop-saturate)
++      var(--nexo-backdrop-sepia);
++    backdrop-filter: var(--nexo-backdrop-blur) var(--nexo-backdrop-brightness)
++      var(--nexo-backdrop-contrast) var(--nexo-backdrop-grayscale) var(--nexo-backdrop-hue-rotate)
++      var(--nexo-backdrop-invert) var(--nexo-backdrop-opacity) var(--nexo-backdrop-saturate)
++      var(--nexo-backdrop-sepia);
++  }
++
++  .discover-spaces-graduation-cap {
++    height: 0.875rem;
++    width: 0.875rem;
++    --nexo-text-opacity: 1;
++    color: rgb(96 165 250 / var(--nexo-text-opacity, 1));
++  }
++
++  .discover-spaces-label-2 {
++    display: flex;
++    align-items: center;
++    gap: 0.25rem;
++    border-radius: 0.75rem;
++    border-width: 1px;
++    border-color: rgb(255 255 255 / 0.15);
++    background-color: rgb(0 0 0 / 0.6);
++    padding-left: 0.625rem;
++    padding-right: 0.625rem;
++    padding-top: 0.25rem;
++    padding-bottom: 0.25rem;
++    font-size: 11px;
++    font-weight: 500;
++    --nexo-text-opacity: 1;
++    color: rgb(228 228 231 / var(--nexo-text-opacity, 1));
++    --nexo-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
++    --nexo-shadow-colored:
++      0 10px 15px -3px var(--nexo-shadow-color), 0 4px 6px -4px var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++    --nexo-backdrop-blur: blur(12px);
++    -webkit-backdrop-filter: var(--nexo-backdrop-blur) var(--nexo-backdrop-brightness)
++      var(--nexo-backdrop-contrast) var(--nexo-backdrop-grayscale) var(--nexo-backdrop-hue-rotate)
++      var(--nexo-backdrop-invert) var(--nexo-backdrop-opacity) var(--nexo-backdrop-saturate)
++      var(--nexo-backdrop-sepia);
++    backdrop-filter: var(--nexo-backdrop-blur) var(--nexo-backdrop-brightness)
++      var(--nexo-backdrop-contrast) var(--nexo-backdrop-grayscale) var(--nexo-backdrop-hue-rotate)
++      var(--nexo-backdrop-invert) var(--nexo-backdrop-opacity) var(--nexo-backdrop-saturate)
++      var(--nexo-backdrop-sepia);
++  }
++
++  .discover-spaces-users-2 {
++    height: 0.75rem;
++    width: 0.75rem;
++    --nexo-text-opacity: 1;
++    color: rgb(52 211 153 / var(--nexo-text-opacity, 1));
++  }
++
++  .discover-spaces-book-open-2 {
++    height: 0.75rem;
++    width: 0.75rem;
++    --nexo-text-opacity: 1;
++    color: rgb(96 165 250 / var(--nexo-text-opacity, 1));
++  }
++
++  .discover-spaces-label-3 {
++    display: flex;
++    align-items: center;
++    gap: 0.25rem;
++    border-radius: 0.75rem;
++    border-width: 1px;
++    border-color: rgb(52 211 153 / 0.3);
++    background-color: rgb(5 150 105 / 0.95);
++    padding-left: 0.75rem;
++    padding-right: 0.75rem;
++    padding-top: 0.25rem;
++    padding-bottom: 0.25rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 650;
++    --nexo-text-opacity: 1;
++    color: rgb(255 255 255 / var(--nexo-text-opacity, 1));
++    --nexo-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
++    --nexo-shadow-colored:
++      0 10px 15px -3px var(--nexo-shadow-color), 0 4px 6px -4px var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++    --nexo-backdrop-blur: blur(12px);
++    -webkit-backdrop-filter: var(--nexo-backdrop-blur) var(--nexo-backdrop-brightness)
++      var(--nexo-backdrop-contrast) var(--nexo-backdrop-grayscale) var(--nexo-backdrop-hue-rotate)
++      var(--nexo-backdrop-invert) var(--nexo-backdrop-opacity) var(--nexo-backdrop-saturate)
++      var(--nexo-backdrop-sepia);
++    backdrop-filter: var(--nexo-backdrop-blur) var(--nexo-backdrop-brightness)
++      var(--nexo-backdrop-contrast) var(--nexo-backdrop-grayscale) var(--nexo-backdrop-hue-rotate)
++      var(--nexo-backdrop-invert) var(--nexo-backdrop-opacity) var(--nexo-backdrop-saturate)
++      var(--nexo-backdrop-sepia);
++  }
++
++  .discover-spaces-check {
++    height: 0.875rem;
++    width: 0.875rem;
++    stroke-width: 3;
++  }
++
++  .discover-spaces-label-4 {
++    border-radius: 0.75rem;
++    border-width: 1px;
++    border-color: rgb(52 211 153 / 0.3);
++    background-color: rgb(16 185 129 / 0.9);
++    padding-left: 0.75rem;
++    padding-right: 0.75rem;
++    padding-top: 0.25rem;
++    padding-bottom: 0.25rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 650;
++    text-transform: uppercase;
++    letter-spacing: 0.05em;
++    --nexo-text-opacity: 1;
++    color: rgb(255 255 255 / var(--nexo-text-opacity, 1));
++    --nexo-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
++    --nexo-shadow-colored:
++      0 10px 15px -3px var(--nexo-shadow-color), 0 4px 6px -4px var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++    --nexo-backdrop-blur: blur(12px);
++    -webkit-backdrop-filter: var(--nexo-backdrop-blur) var(--nexo-backdrop-brightness)
++      var(--nexo-backdrop-contrast) var(--nexo-backdrop-grayscale) var(--nexo-backdrop-hue-rotate)
++      var(--nexo-backdrop-invert) var(--nexo-backdrop-opacity) var(--nexo-backdrop-saturate)
++      var(--nexo-backdrop-sepia);
++    backdrop-filter: var(--nexo-backdrop-blur) var(--nexo-backdrop-brightness)
++      var(--nexo-backdrop-contrast) var(--nexo-backdrop-grayscale) var(--nexo-backdrop-hue-rotate)
++      var(--nexo-backdrop-invert) var(--nexo-backdrop-opacity) var(--nexo-backdrop-saturate)
++      var(--nexo-backdrop-sepia);
++  }
++
++  .discover-spaces-label-5 {
++    border-radius: 0.75rem;
++    border-width: 1px;
++    border-color: rgb(255 255 255 / 0.2);
++    background-color: rgb(28 28 28 / 0.9);
++    padding-left: 0.75rem;
++    padding-right: 0.75rem;
++    padding-top: 0.25rem;
++    padding-bottom: 0.25rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 650;
++    --nexo-text-opacity: 1;
++    color: rgb(255 255 255 / var(--nexo-text-opacity, 1));
++    --nexo-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
++    --nexo-shadow-colored:
++      0 10px 15px -3px var(--nexo-shadow-color), 0 4px 6px -4px var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++    --nexo-backdrop-blur: blur(12px);
++    -webkit-backdrop-filter: var(--nexo-backdrop-blur) var(--nexo-backdrop-brightness)
++      var(--nexo-backdrop-contrast) var(--nexo-backdrop-grayscale) var(--nexo-backdrop-hue-rotate)
++      var(--nexo-backdrop-invert) var(--nexo-backdrop-opacity) var(--nexo-backdrop-saturate)
++      var(--nexo-backdrop-sepia);
++    backdrop-filter: var(--nexo-backdrop-blur) var(--nexo-backdrop-brightness)
++      var(--nexo-backdrop-contrast) var(--nexo-backdrop-grayscale) var(--nexo-backdrop-hue-rotate)
++      var(--nexo-backdrop-invert) var(--nexo-backdrop-opacity) var(--nexo-backdrop-saturate)
++      var(--nexo-backdrop-sepia);
++  }
++
++  .discover-spaces-panel-19 {
++    pointer-events: none;
++    position: absolute;
++    left: 0.875rem;
++    right: 0.875rem;
++    bottom: 0.75rem;
++    display: flex;
++    align-items: center;
++    justify-content: space-between;
++  }
++
++  .discover-spaces-panel-20 {
++    display: flex;
++    align-items: center;
++    gap: 0.375rem;
++    border-radius: 0.75rem;
++    border-width: 1px;
++    border-color: rgb(255 255 255 / 0.15);
++    background-color: rgb(0 0 0 / 0.7);
++    padding-left: 0.625rem;
++    padding-right: 0.625rem;
++    padding-top: 0.25rem;
++    padding-bottom: 0.25rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(255 255 255 / var(--nexo-text-opacity, 1));
++    --nexo-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
++    --nexo-shadow-colored:
++      0 4px 6px -1px var(--nexo-shadow-color), 0 2px 4px -2px var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++    --nexo-backdrop-blur: blur(12px);
++    -webkit-backdrop-filter: var(--nexo-backdrop-blur) var(--nexo-backdrop-brightness)
++      var(--nexo-backdrop-contrast) var(--nexo-backdrop-grayscale) var(--nexo-backdrop-hue-rotate)
++      var(--nexo-backdrop-invert) var(--nexo-backdrop-opacity) var(--nexo-backdrop-saturate)
++      var(--nexo-backdrop-sepia);
++    backdrop-filter: var(--nexo-backdrop-blur) var(--nexo-backdrop-brightness)
++      var(--nexo-backdrop-contrast) var(--nexo-backdrop-grayscale) var(--nexo-backdrop-hue-rotate)
++      var(--nexo-backdrop-invert) var(--nexo-backdrop-opacity) var(--nexo-backdrop-saturate)
++      var(--nexo-backdrop-sepia);
++  }
++
++  .discover-spaces-star {
++    height: 0.875rem;
++    width: 0.875rem;
++    fill: #fbbf24;
++    --nexo-text-opacity: 1;
++    color: rgb(251 191 36 / var(--nexo-text-opacity, 1));
++  }
++
++  .discover-spaces-star-2 {
++    height: 0.875rem;
++    width: 0.875rem;
++    --nexo-text-opacity: 1;
++    color: rgb(161 161 170 / var(--nexo-text-opacity, 1));
++  }
++
++  .discover-spaces-label-6 {
++    font-size: 11px;
++    --nexo-text-opacity: 1;
++    color: rgb(161 161 170 / var(--nexo-text-opacity, 1));
++  }
++
++  .discover-spaces-panel-21 {
++    display: flex;
++    align-items: center;
++    gap: 0.375rem;
++    border-radius: 0.75rem;
++    border-width: 1px;
++    border-color: rgb(255 255 255 / 0.15);
++    background-color: rgb(0 0 0 / 0.7);
++    padding-left: 0.625rem;
++    padding-right: 0.625rem;
++    padding-top: 0.25rem;
++    padding-bottom: 0.25rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(228 228 231 / var(--nexo-text-opacity, 1));
++    --nexo-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
++    --nexo-shadow-colored:
++      0 4px 6px -1px var(--nexo-shadow-color), 0 2px 4px -2px var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++    --nexo-backdrop-blur: blur(12px);
++    -webkit-backdrop-filter: var(--nexo-backdrop-blur) var(--nexo-backdrop-brightness)
++      var(--nexo-backdrop-contrast) var(--nexo-backdrop-grayscale) var(--nexo-backdrop-hue-rotate)
++      var(--nexo-backdrop-invert) var(--nexo-backdrop-opacity) var(--nexo-backdrop-saturate)
++      var(--nexo-backdrop-sepia);
++    backdrop-filter: var(--nexo-backdrop-blur) var(--nexo-backdrop-brightness)
++      var(--nexo-backdrop-contrast) var(--nexo-backdrop-grayscale) var(--nexo-backdrop-hue-rotate)
++      var(--nexo-backdrop-invert) var(--nexo-backdrop-opacity) var(--nexo-backdrop-saturate)
++      var(--nexo-backdrop-sepia);
++  }
++
++  .discover-spaces-panel-22 {
++    display: flex;
++    flex: 1 1 0%;
++    flex-direction: column;
++    justify-content: space-between;
++    padding: 1.5rem;
++  }
++
++  .discover-spaces-link-2 {
++    display: block;
++  }
++
++  .discover-spaces-subheading-2 {
++    overflow: hidden;
++    display: -webkit-box;
++    -webkit-box-orient: vertical;
++    -webkit-line-clamp: 2;
++    cursor: pointer;
++    font-size: 1.125rem;
++    line-height: 1.75rem;
++    font-weight: 650;
++    line-height: 1.375;
++    --nexo-text-opacity: 1;
++    color: rgb(23 23 23 / var(--nexo-text-opacity, 1));
++    transition-property: color, background-color, border-color, text-decoration-color, fill, stroke;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 150ms;
++  }
++
++  .discover-spaces-subheading-2:hover {
++    --nexo-text-opacity: 1;
++    color: rgb(37 99 235 / var(--nexo-text-opacity, 1));
++  }
++
++  .discover-spaces-description-4 {
++    margin-top: 0.5rem;
++    overflow: hidden;
++    display: -webkit-box;
++    -webkit-box-orient: vertical;
++    -webkit-line-clamp: 2;
++    font-size: 0.875rem;
++    line-height: 1.25rem;
++    line-height: 1.625;
++    --nexo-text-opacity: 1;
++    color: rgb(82 82 82 / var(--nexo-text-opacity, 1));
++  }
++
++  .discover-spaces-panel-23 {
++    margin-top: 1.5rem;
++    display: flex;
++    flex-direction: column;
++    gap: 0.75rem;
++    border-top-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(243 243 243 / var(--nexo-border-opacity, 1));
++    padding-top: 1rem;
++  }
++
++  .discover-spaces-panel-24 {
++    display: flex;
++    align-items: center;
++    justify-content: space-between;
++    gap: 0.75rem;
++  }
++
++  .discover-spaces-link-3 {
++    display: flex;
++    min-width: 0px;
++    cursor: pointer;
++    align-items: center;
++    gap: 0.625rem;
++    transition-property: opacity;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 150ms;
++  }
++
++  .discover-spaces-link-3:hover {
++    opacity: 0.8;
++  }
++
++  .discover-spaces-label-7 {
++    overflow: hidden;
++    text-overflow: ellipsis;
++    white-space: nowrap;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(41 41 41 / var(--nexo-text-opacity, 1));
++  }
++
++  .discover-spaces-label-7:hover {
++    text-decoration-line: underline;
++  }
++
++  .discover-spaces-label-8 {
++    flex-shrink: 0;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 700;
++    --nexo-text-opacity: 1;
++    color: rgb(23 23 23 / var(--nexo-text-opacity, 1));
++  }
++
++  .discover-spaces-panel-25 {
++    display: grid;
++    grid-template-columns: repeat(2, minmax(0, 1fr));
++    gap: 0.5rem;
++  }
++
++  .discover-spaces-link-4 {
++    width: 100%;
++  }
++
++  .discover-spaces-button-8 {
++    display: flex;
++    width: 100%;
++    cursor: pointer;
++    align-items: center;
++    justify-content: center;
++    gap: 0.375rem;
++    border-radius: 0.75rem;
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    padding-top: 0.625rem;
++    padding-bottom: 0.625rem;
++    padding-left: 0.75rem;
++    padding-right: 0.75rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(41 41 41 / var(--nexo-text-opacity, 1));
++    transition-property: all;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 150ms;
++  }
++
++  .discover-spaces-button-8:hover {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(243 243 243 / var(--nexo-bg-opacity, 1));
++  }
++
++  .discover-spaces-book-open-3 {
++    height: 0.875rem;
++    width: 0.875rem;
++    --nexo-text-opacity: 1;
++    color: rgb(59 130 246 / var(--nexo-text-opacity, 1));
++  }
++
++  .discover-spaces-button-9 {
++    display: flex;
++    width: 100%;
++    cursor: pointer;
++    align-items: center;
++    justify-content: center;
++    gap: 0.375rem;
++    border-radius: 0.75rem;
++    --nexo-bg-opacity: 1;
++    background-color: rgb(5 150 105 / var(--nexo-bg-opacity, 1));
++    padding-top: 0.625rem;
++    padding-bottom: 0.625rem;
++    padding-left: 0.75rem;
++    padding-right: 0.75rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(255 255 255 / var(--nexo-text-opacity, 1));
++    --nexo-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
++    --nexo-shadow-colored: 0 1px 2px var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++    transition-property: all;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 150ms;
++  }
++
++  .discover-spaces-button-9:hover {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(16 185 129 / var(--nexo-bg-opacity, 1));
++  }
++
++  .discover-spaces-check-2 {
++    height: 0.875rem;
++    width: 0.875rem;
++    flex-shrink: 0;
++    stroke-width: 3;
++  }
++
++  .discover-spaces-label-9 {
++    overflow: hidden;
++    text-overflow: ellipsis;
++    white-space: nowrap;
++  }
++
++  .discover-spaces-button-10 {
++    display: flex;
++    width: 100%;
++    cursor: pointer;
++    align-items: center;
++    justify-content: center;
++    gap: 0.375rem;
++    border-radius: 0.75rem;
++    --nexo-bg-opacity: 1;
++    background-color: rgb(23 23 23 / var(--nexo-bg-opacity, 1));
++    padding-top: 0.625rem;
++    padding-bottom: 0.625rem;
++    padding-left: 0.75rem;
++    padding-right: 0.75rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(255 255 255 / var(--nexo-text-opacity, 1));
++    --nexo-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
++    --nexo-shadow-colored: 0 1px 2px var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++    transition-property: all;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 150ms;
++  }
++
++  .discover-spaces-button-10:hover {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(41 41 41 / var(--nexo-bg-opacity, 1));
++  }
++
++  .discover-spaces-arrow-right {
++    height: 0.875rem;
++    width: 0.875rem;
++  }
++}
++
++@layer overrides {
++  .discover-spaces-field {
++    border-radius: 0.75rem;
++    border-color: #e2e8f0;
++    box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.03);
++    transition:
++      border-color 150ms ease,
++      box-shadow 150ms ease;
++  }
++
++  .discover-spaces-field:focus {
++    outline: none;
++    border-color: #2563eb;
++    box-shadow: 0 0 0 3px rgb(37 99 235 / 0.12);
++  }
++
++  .discover-spaces-panel-8 {
++    border-radius: 0.625rem;
++    background-color: #f1f5f9;
++    padding: 3px;
++    border: 1px solid #e2e8f0;
++  }
++
++  .discover-spaces-button-3 {
++    border-radius: 0.5rem;
++    background-color: #ffffff;
++    color: #0f172a;
++    font-weight: 550;
++    box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.06);
++  }
++
++  .discover-spaces-button-4 {
++    color: #64748b;
++    font-weight: 500;
++    transition: color 150ms ease;
++  }
++
++  .discover-spaces-button-4:hover {
++    color: #0f172a;
++  }
++
++  .discover-spaces-button-7 {
++    border-radius: 9999px;
++    border: 1px solid #e2e8f0;
++    background-color: #ffffff;
++    color: #475569;
++    font-weight: 500;
++    transition:
++      background-color 150ms ease,
++      border-color 150ms ease,
++      color 150ms ease;
++  }
++
++  .discover-spaces-button-7:hover {
++    background-color: #f8fafc;
++    border-color: #cbd5e1;
++    color: #0f172a;
++  }
++
++  .discover-spaces-panel-15 {
++    border-radius: 0.875rem;
++    border: 1px solid #e2e8f0;
++    background-color: #ffffff;
++    box-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.03);
++    transition:
++      transform 180ms cubic-bezier(0.4, 0, 0.2, 1),
++      box-shadow 180ms cubic-bezier(0.4, 0, 0.2, 1),
++      border-color 180ms ease;
++  }
++
++  .discover-spaces-panel-15:hover {
++    transform: translateY(-2px);
++    box-shadow: 0 12px 28px -6px rgb(0 0 0 / 0.07);
++    border-color: #cbd5e1;
++  }
++
++  .discover-spaces-button-10 {
++    border-radius: 0.5rem;
++    background-color: #0f172a;
++    color: #ffffff;
++    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.15);
++    transition:
++      background-color 150ms ease,
++      transform 150ms ease;
++  }
++
++  .discover-spaces-button-10:hover {
++    background-color: #1e293b;
++  }
++
++}
++
++@layer pages {
++  .discover-spaces-dynamic-1 {
++    object-position: var(--discover-spaces-object-position);
++  }
++}
+diff --git a/frontend/src/pages/DiscoverSpacesPage/DiscoverSpacesPage.jsx b/frontend/src/pages/DiscoverSpacesPage/DiscoverSpacesPage.jsx
+new file mode 100644
+index 0000000000000000000000000000000000000000..5493e2c7b1a8e36b01e520935b5363b022f1f37a
+--- /dev/null
++++ b/frontend/src/pages/DiscoverSpacesPage/DiscoverSpacesPage.jsx
+@@ -0,0 +1,283 @@
++import { CartaoCurso } from '../../components/CourseCard/CourseCard';
++import { Seletor } from '../../components/Select';
++
++import './DiscoverSpacesPage.css';
++import { useState, useEffect, useCallback } from 'react';
++import { Link } from 'react-router-dom';
++import {
++  LuUsers as Users,
++  LuBookOpen as BookOpen,
++  LuMessageSquare as MessageSquare,
++  LuPlus as Plus,
++  LuSearch as Search,
++  LuArrowRight as ArrowRight,
++  LuCheck as Check,
++  LuStar as Star,
++  LuGraduationCap as GraduationCap,
++} from 'react-icons/lu';
++import { Botao } from '../../components/Button';
++import { Avatar } from '../../components/Avatar';
++
++import { useAutenticacao } from '../../contexts/AuthContext';
++import { CursoInscreverJanela } from '../../components/CourseEnrollmentDialog';
++import { api } from '../../services/api';
++import { EsqueletoCartoes } from '../../components/Skeleton';
++
++export const DescobrirEspacosPagina = () => {
++  const { user: utilizador } = useAutenticacao();
++  const [espacos, definirEspacos] = useState([]);
++  const [carregamento, definirCarregamento] = useState(true);
++  const [enrollingCurso, definirEnrollingCurso] = useState(null);
++  const [selecionadoCategoria, definirSelecionadoCategoria] = useState('all');
++  const [precoFiltrar, definirPrecoFiltrar] = useState('all');
++  const [formatarFiltrar, definirFormatarFiltrar] = useState('all');
++  const [pesquisar, definirPesquisar] = useState('');
++
++  const categorias = [
++    {
++      id: 'all',
++      label: 'Todas as Categorias',
++    },
++    {
++      id: 'programming',
++      label: 'Programação',
++    },
++    {
++      id: 'design',
++      label: 'Design & Criatividade',
++    },
++    {
++      id: 'ai',
++      label: 'IA & Dados',
++    },
++    {
++      id: 'cloud',
++      label: 'Cloud & DevOps',
++    },
++    {
++      id: 'cybersecurity',
++      label: 'Cibersegurança',
++    },
++  ];
++  const carregarEspacos = useCallback(
++    async (silent = false) => {
++      if (!silent) definirCarregamento(true);
++      try {
++        const parametros = {};
++        if (selecionadoCategoria !== 'all') parametros.category = selecionadoCategoria;
++        if (pesquisar) parametros.search = pesquisar;
++        const dados = await api
++          .get('/cursos', {
++            params: parametros,
++          })
++          .then(({ data: dados2 }) => dados2);
++
++        definirEspacos(dados || []);
++      } catch (erro) {
++        console.error('Erro ao carregar catálogo de cursos:', erro);
++      } finally {
++        if (!silent) definirCarregamento(false);
++      }
++    },
++    [selecionadoCategoria, pesquisar],
++  );
++
++  useEffect(() => {
++    carregarEspacos();
++  }, [selecionadoCategoria, utilizador?.id]);
++  useEffect(() => {
++    const tratarVisibilidadeOrInscricaoAlterar = () => {
++      carregarEspacos(true);
++    };
++
++    window.addEventListener(
++      'nexo_courses_visibility_changed',
++      tratarVisibilidadeOrInscricaoAlterar,
++    );
++
++    return () => {
++      window.removeEventListener(
++        'nexo_courses_visibility_changed',
++        tratarVisibilidadeOrInscricaoAlterar,
++      );
++    };
++  }, [carregarEspacos]);
++
++  const filteredEspacos = espacos.filter((espaco) => {
++    const isGratuito =
++      espaco.eGratuito || espaco.price === 0 || espaco.price === null || espaco.price === undefined;
++    if (precoFiltrar === 'free' && !isGratuito) return false;
++    if (precoFiltrar === 'paid' && isGratuito) return false;
++    const temCommunity = Boolean(
++      espaco.idEspaco || (espaco.channelsCount && espaco.channelsCount > 0),
++    );
++    if (formatarFiltrar === 'community' && !temCommunity) return false;
++    if (formatarFiltrar === 'self-paced' && temCommunity) return false;
++
++    return true;
++  });
++
++  return (
++    <div className="discover-spaces-panel">
++      <div className="discover-spaces-panel-2">
++        <div>
++          <h1 className="discover-spaces-title">Catálogo de cursos</h1>
++          <p className="discover-spaces-description">
++            Escolhe um curso para estudares ao teu ritmo ou em conjunto com a comunidade.
++          </p>
++        </div>
++
++        {utilizador?.role === 'CREATOR' || utilizador?.role === 'ADMIN' ? (
++          <Link to="/formador/cursos/novo">
++            <Botao
++              as="span"
++              variant="primary"
++              size="md"
++              leftIcon={<Plus className="discover-spaces-plus" />}
++              className="discover-spaces-button"
++            >
++              Criar um Curso
++            </Botao>
++          </Link>
++        ) : (
++          <Link to="/formador/candidatar">
++            <Botao
++              as="span"
++              variant="secondary"
++              size="md"
++              leftIcon={<GraduationCap className="discover-spaces-plus" />}
++              className="discover-spaces-button"
++            >
++              Tornar-se Formador
++            </Botao>
++          </Link>
++        )}
++      </div>
++
++      <div className="discover-spaces-panel-4">
++        <div className="discover-spaces-panel-5">
++          <div className="discover-spaces-panel-6">
++            <Search className="discover-spaces-search" />
++            <input
++              type="text"
++              placeholder="Pesquisar cursos por nome, tópico ou tecnologia..."
++              value={pesquisar}
++              onChange={(evento) => definirPesquisar(evento.target.value)}
++              onKeyDown={(evento) => evento.key === 'Enter' && carregarEspacos()}
++              className="discover-spaces-field"
++            />
++          </div>
++
++          <div className="discover-spaces-panel-7">
++            <label className="catalogo-filtro">
++              Formato
++              <Seletor
++                value={formatarFiltrar}
++                onChange={(evento) => definirFormatarFiltrar(evento.target.value)}
++              >
++                <option value="all">Todos os formatos</option>
++                <option value="community">Com comunidade</option>
++                <option value="self-paced">Estudo individual</option>
++              </Seletor>
++            </label>
++            <label className="catalogo-filtro">
++              Preço
++              <Seletor
++                value={precoFiltrar}
++                onChange={(evento) => definirPrecoFiltrar(evento.target.value)}
++              >
++                <option value="all">Todos os preços</option>
++                <option value="free">Gratuitos</option>
++                <option value="paid">Pagos</option>
++              </Seletor>
++            </label>
++          </div>
++        </div>
++
++        <div className="discover-spaces-panel-9 custom-scrollbar">
++          {categorias.map((cat) => (
++            <button
++              key={cat.id}
++              onClick={() => definirSelecionadoCategoria(cat.id)}
++              className={`discover-spaces-button-6 ${selecionadoCategoria === cat.id ? 'discover-spaces-button-3' : 'discover-spaces-button-7'}`}
++            >
++              {cat.label}
++            </button>
++          ))}
++        </div>
++      </div>
++
++      {carregamento ? (
++        <EsqueletoCartoes
++          count={6}
++          className="discover-spaces-panel-14"
++          label="A carregar catálogo de cursos"
++        />
++      ) : filteredEspacos.length === 0 ? (
++        <div className="discover-spaces-panel-12">
++          <div className="discover-spaces-panel-13">
++            <BookOpen className="discover-spaces-book-open" />
++          </div>
++          <h3 className="discover-spaces-subheading">Nenhum curso encontrado</h3>
++          <p className="discover-spaces-description-3">
++            Tente pesquisar por outros termos ou ajustar os filtros.
++          </p>
++          <Botao
++            variant="secondary"
++            onClick={() => {
++              definirSelecionadoCategoria('all');
++              definirPrecoFiltrar('all');
++              definirFormatarFiltrar('all');
++              definirPesquisar('');
++            }}
++          >
++            Limpar Filtros
++          </Botao>
++        </div>
++      ) : (
++        <div className="discover-spaces-panel-14">
++          {filteredEspacos.map((espaco) => (
++            <CartaoCurso
++              key={espaco.id}
++              curso={{
++                ...espaco,
++                title: espaco.title || espaco.name,
++                urlMiniatura: espaco.urlMiniatura || espaco.urlCapa,
++              }}
++              utilizador={utilizador}
++              onEntrar={definirEnrollingCurso}
++            />
++          ))}
++        </div>
++      )}
++
++
++      <CursoInscreverJanela
++        isOpen={Boolean(enrollingCurso)}
++        course={enrollingCurso}
++        isSpace={false}
++        onClose={() => definirEnrollingCurso(null)}
++        onEnrollSuccess={(enrolledCursoId) => {
++          if (enrolledCursoId) {
++            definirEspacos((anterior) =>
++              anterior.map((s) =>
++                s.id === enrolledCursoId || s.slug === enrolledCursoId
++                  ? {
++                      ...s,
++                      isMember: true,
++                      isEnrolled: true,
++                      membersCount: (s.membersCount || 0) + 1,
++                    }
++                  : s,
++              ),
++            );
++          }
++
++          carregarEspacos(true);
++        }}
++      />
++    </div>
++  );
++};
++
++export default DescobrirEspacosPagina;
+diff --git a/frontend/src/pages/DiscoverSpacesPage/index.js b/frontend/src/pages/DiscoverSpacesPage/index.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..6d2afed9132444d195353478371d54a1c9750af1
+--- /dev/null
++++ b/frontend/src/pages/DiscoverSpacesPage/index.js
+@@ -0,0 +1,3 @@
++export { default } from './DiscoverSpacesPage.jsx';
++
++export * from './DiscoverSpacesPage.jsx';
+diff --git a/frontend/src/pages/SearchResultsPage/SearchResultsPage.css b/frontend/src/pages/SearchResultsPage/SearchResultsPage.css
+new file mode 100644
+index 0000000000000000000000000000000000000000..3d349ad465266768300679d602f9fb60e6192494
+--- /dev/null
++++ b/frontend/src/pages/SearchResultsPage/SearchResultsPage.css
+@@ -0,0 +1,663 @@
++@layer pages {
++  .search-results-page-panel {
++    display: flex;
++    min-height: 60vh;
++    flex-direction: column;
++    align-items: center;
++    justify-content: center;
++    gap: 0.75rem;
++    --nexo-bg-opacity: 1;
++    background-color: rgb(250 250 250 / var(--nexo-bg-opacity, 1));
++    --nexo-text-opacity: 1;
++    color: rgb(82 82 82 / var(--nexo-text-opacity, 1));
++  }
++
++  .search-results-page-panel-2 {
++    height: 2rem;
++    width: 2rem;
++    animation: spin 1s linear infinite;
++    border-radius: 9999px;
++    border-width: 2px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(37 99 235 / var(--nexo-border-opacity, 1));
++    border-top-color: transparent;
++  }
++
++  .search-results-page-description {
++    font-family: var(--font-sans);
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 500;
++    text-transform: uppercase;
++    letter-spacing: 0.05em;
++    --nexo-text-opacity: 1;
++    color: rgb(150 150 150 / var(--nexo-text-opacity, 1));
++  }
++
++  .search-results-page-panel-3 {
++    margin-left: auto;
++    margin-right: auto;
++    max-width: 80rem;
++    animation: fadeIn 0.15s ease-out forwards;
++    padding-top: 1rem;
++    padding-bottom: 1rem;
++  }
++
++  @media (min-width: 640px) {
++    .search-results-page-panel-3 {
++      padding-top: 2rem;
++      padding-bottom: 2rem;
++    }
++  }
++
++  .search-results-page-panel-4 {
++    margin-bottom: 2rem;
++    border-radius: 1rem;
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(255 255 255 / var(--nexo-bg-opacity, 1));
++    padding: 1rem;
++    --nexo-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
++    --nexo-shadow-colored: 0 1px 2px 0 var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++  }
++
++  @media (min-width: 640px) {
++    .search-results-page-panel-4 {
++      padding: 1.5rem;
++    }
++  }
++
++  .search-results-page-form {
++    display: flex;
++    flex-direction: column;
++    gap: 0.75rem;
++  }
++
++  @media (min-width: 640px) {
++    .search-results-page-form {
++      flex-direction: row;
++    }
++  }
++
++  .search-results-page-panel-5 {
++    position: relative;
++    flex: 1 1 0%;
++  }
++
++  .search-results-page-search {
++    position: absolute;
++    left: 0.875rem;
++    top: 50%;
++    height: 1rem;
++    width: 1rem;
++    --nexo-translate-y: -50%;
++    transform: translate(var(--nexo-translate-x), var(--nexo-translate-y))
++      rotate(var(--nexo-rotate)) skewX(var(--nexo-skew-x)) skewY(var(--nexo-skew-y))
++      scaleX(var(--nexo-scale-x)) scaleY(var(--nexo-scale-y));
++    --nexo-text-opacity: 1;
++    color: rgb(150 150 150 / var(--nexo-text-opacity, 1));
++  }
++
++  .search-results-page-field {
++    width: 100%;
++    border-radius: 0.75rem;
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(250 250 250 / var(--nexo-bg-opacity, 1));
++    padding-top: 0.625rem;
++    padding-bottom: 0.625rem;
++    padding-left: 2.5rem;
++    padding-right: 0.75rem;
++    font-size: 0.875rem;
++    line-height: 1.25rem;
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++  }
++
++  .search-results-page-field::placeholder {
++    --nexo-text-opacity: 1;
++    color: rgb(150 150 150 / var(--nexo-text-opacity, 1));
++  }
++
++  .search-results-page-field:focus {
++    --nexo-border-opacity: 1;
++    border-color: rgb(59 130 246 / var(--nexo-border-opacity, 1));
++    outline: 2px solid transparent;
++    outline-offset: 2px;
++    --nexo-ring-offset-shadow: var(--nexo-ring-inset) 0 0 0 var(--nexo-ring-offset-width)
++      var(--nexo-ring-offset-color);
++    --nexo-ring-shadow: var(--nexo-ring-inset) 0 0 0 calc(2px + var(--nexo-ring-offset-width))
++      var(--nexo-ring-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow), var(--nexo-ring-shadow), var(--nexo-shadow, 0 0 #0000);
++    --nexo-ring-color: rgb(59 130 246 / 0.2);
++  }
++
++  .search-results-page-button {
++    border-radius: 0.75rem;
++    --nexo-bg-opacity: 1;
++    background-color: rgb(28 28 28 / var(--nexo-bg-opacity, 1));
++    padding-left: 1.25rem;
++    padding-right: 1.25rem;
++    padding-top: 0.625rem;
++    padding-bottom: 0.625rem;
++    font-size: 0.875rem;
++    line-height: 1.25rem;
++    font-weight: 500;
++    --nexo-text-opacity: 1;
++    color: rgb(255 255 255 / var(--nexo-text-opacity, 1));
++  }
++
++  .search-results-page-button:disabled {
++    cursor: not-allowed;
++    opacity: 0.5;
++  }
++
++  .search-results-page-panel-6 {
++    border-radius: 1rem;
++    border-width: 1px;
++    border-style: dashed;
++    --nexo-border-opacity: 1;
++    border-color: rgb(212 212 212 / var(--nexo-border-opacity, 1));
++    background-color: rgb(255 255 255 / 0.7);
++    padding-top: 5rem;
++    padding-bottom: 5rem;
++    text-align: center;
++  }
++
++  .search-results-page-search-2 {
++    margin-left: auto;
++    margin-right: auto;
++    margin-bottom: 0.75rem;
++    height: 3rem;
++    width: 3rem;
++    --nexo-text-opacity: 1;
++    color: rgb(150 150 150 / var(--nexo-text-opacity, 1));
++  }
++
++  .search-results-page-heading {
++    font-size: 1.25rem;
++    line-height: 1.75rem;
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++  }
++
++  .search-results-page-description-2 {
++    margin-top: 0.5rem;
++    font-size: 0.875rem;
++    line-height: 1.25rem;
++    --nexo-text-opacity: 1;
++    color: rgb(115 115 115 / var(--nexo-text-opacity, 1));
++  }
++
++  .search-results-page-panel-7 > :not([hidden]) ~ :not([hidden]) {
++    --nexo-space-y-reverse: 0;
++    margin-top: calc(2rem * calc(1 - var(--nexo-space-y-reverse)));
++    margin-bottom: calc(2rem * var(--nexo-space-y-reverse));
++  }
++
++  .search-results-page-panel-8 {
++    animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
++  }
++
++  .search-results-page-panel-8 > :not([hidden]) ~ :not([hidden]) {
++    --nexo-space-y-reverse: 0;
++    margin-top: calc(0.75rem * calc(1 - var(--nexo-space-y-reverse)));
++    margin-bottom: calc(0.75rem * var(--nexo-space-y-reverse));
++  }
++
++  .search-results-page-panel-9 {
++    height: 1.5rem;
++    width: 12rem;
++    border-radius: 0.25rem;
++    --nexo-bg-opacity: 1;
++    background-color: rgb(229 229 229 / var(--nexo-bg-opacity, 1));
++  }
++
++  .search-results-page-panel-10 {
++    display: grid;
++    grid-template-columns: repeat(1, minmax(0, 1fr));
++    gap: 1rem;
++  }
++
++  @media (min-width: 768px) {
++    .search-results-page-panel-10 {
++      grid-template-columns: repeat(2, minmax(0, 1fr));
++    }
++  }
++
++  .search-results-page-panel-11 {
++    height: 10rem;
++    border-radius: 1rem;
++    --nexo-bg-opacity: 1;
++    background-color: rgb(229 229 229 / var(--nexo-bg-opacity, 1));
++  }
++
++  .search-results-page-panel-12 {
++    margin-bottom: 1.5rem;
++    display: flex;
++    align-items: center;
++    justify-content: space-between;
++    gap: 0.75rem;
++  }
++
++  .search-results-page-title {
++    font-size: 1.5rem;
++    line-height: 2rem;
++    font-weight: 700;
++    --nexo-text-opacity: 1;
++    color: rgb(23 23 23 / var(--nexo-text-opacity, 1));
++  }
++
++  @media (min-width: 640px) {
++    .search-results-page-title {
++      font-size: 1.875rem;
++      line-height: 2.25rem;
++    }
++  }
++
++  .search-results-page-description-3 {
++    margin-top: 0.25rem;
++    font-size: 0.875rem;
++    line-height: 1.25rem;
++    --nexo-text-opacity: 1;
++    color: rgb(115 115 115 / var(--nexo-text-opacity, 1));
++  }
++
++  .search-results-page-label {
++    font-weight: 500;
++    --nexo-text-opacity: 1;
++    color: rgb(41 41 41 / var(--nexo-text-opacity, 1));
++  }
++
++  .search-results-page-label-2 {
++    border-radius: 9999px;
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(255 255 255 / var(--nexo-bg-opacity, 1));
++    padding-left: 0.75rem;
++    padding-right: 0.75rem;
++    padding-top: 0.375rem;
++    padding-bottom: 0.375rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 500;
++    --nexo-text-opacity: 1;
++    color: rgb(82 82 82 / var(--nexo-text-opacity, 1));
++  }
++
++  .search-results-page-panel-13 > :not([hidden]) ~ :not([hidden]) {
++    --nexo-space-y-reverse: 0;
++    margin-top: calc(2.5rem * calc(1 - var(--nexo-space-y-reverse)));
++    margin-bottom: calc(2.5rem * var(--nexo-space-y-reverse));
++  }
++
++  .search-results-page-panel-14 {
++    margin-bottom: 1rem;
++    display: flex;
++    align-items: center;
++    gap: 0.5rem;
++  }
++
++  .search-results-page-book-open {
++    height: 1rem;
++    width: 1rem;
++    --nexo-text-opacity: 1;
++    color: rgb(59 130 246 / var(--nexo-text-opacity, 1));
++  }
++
++  .search-results-page-heading-2 {
++    font-size: 1.125rem;
++    line-height: 1.75rem;
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++  }
++
++  .search-results-page-label-3 {
++    font-size: 0.75rem;
++    line-height: 1rem;
++    --nexo-text-opacity: 1;
++    color: rgb(115 115 115 / var(--nexo-text-opacity, 1));
++  }
++
++  .search-results-page-panel-15 {
++    border-radius: 1rem;
++    border-width: 1px;
++    border-style: dashed;
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(255 255 255 / var(--nexo-bg-opacity, 1));
++    padding: 2rem;
++    font-size: 0.875rem;
++    line-height: 1.25rem;
++    --nexo-text-opacity: 1;
++    color: rgb(115 115 115 / var(--nexo-text-opacity, 1));
++  }
++
++  .search-results-page-panel-16 {
++    display: grid;
++    grid-template-columns: repeat(1, minmax(0, 1fr));
++    gap: 1.25rem;
++  }
++
++  @media (min-width: 768px) {
++    .search-results-page-panel-16 {
++      grid-template-columns: repeat(2, minmax(0, 1fr));
++    }
++  }
++
++  @media (min-width: 1280px) {
++    .search-results-page-panel-16 {
++      grid-template-columns: repeat(3, minmax(0, 1fr));
++    }
++  }
++
++  .search-results-page-panel-17 {
++    overflow: hidden;
++    border-radius: 1rem;
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(255 255 255 / var(--nexo-bg-opacity, 1));
++    --nexo-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
++    --nexo-shadow-colored: 0 1px 2px 0 var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++    transition-property: box-shadow;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 150ms;
++  }
++
++  .search-results-page-panel-17:hover {
++    --nexo-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
++    --nexo-shadow-colored:
++      0 4px 6px -1px var(--nexo-shadow-color), 0 2px 4px -2px var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++  }
++
++  .search-results-page-link {
++    position: relative;
++    display: block;
++    height: 10rem;
++    overflow: hidden;
++  }
++
++  .search-results-page-image {
++    height: 100%;
++    width: 100%;
++    object-fit: cover;
++  }
++
++  .search-results-page-panel-18 {
++    position: absolute;
++    left: 0.75rem;
++    right: 0.75rem;
++    top: 0.75rem;
++    display: flex;
++    align-items: center;
++    justify-content: space-between;
++    gap: 0.5rem;
++  }
++
++  .search-results-page-label-4 {
++    border-radius: 0.375rem;
++    background-color: rgb(0 0 0 / 0.7);
++    padding-left: 0.5rem;
++    padding-right: 0.5rem;
++    padding-top: 0.25rem;
++    padding-bottom: 0.25rem;
++    font-size: 10px;
++    font-weight: 500;
++    --nexo-text-opacity: 1;
++    color: rgb(255 255 255 / var(--nexo-text-opacity, 1));
++  }
++
++  .search-results-page-label-5 {
++    border-radius: 0.375rem;
++    background-color: rgb(255 255 255 / 0.9);
++    padding-left: 0.5rem;
++    padding-right: 0.5rem;
++    padding-top: 0.25rem;
++    padding-bottom: 0.25rem;
++    font-size: 10px;
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++  }
++
++  .search-results-page-panel-19 {
++    padding: 1rem;
++  }
++
++  .search-results-page-panel-20 {
++    margin-bottom: 0.5rem;
++    display: flex;
++    align-items: center;
++    gap: 0.25rem;
++    font-size: 11px;
++    --nexo-text-opacity: 1;
++    color: rgb(115 115 115 / var(--nexo-text-opacity, 1));
++  }
++
++  .search-results-page-graduation-cap {
++    height: 0.875rem;
++    width: 0.875rem;
++  }
++
++  .search-results-page-link-2 {
++    display: block;
++  }
++
++  .search-results-page-subheading {
++    overflow: hidden;
++    display: -webkit-box;
++    -webkit-box-orient: vertical;
++    -webkit-line-clamp: 2;
++    font-size: 1rem;
++    line-height: 1.5rem;
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++    transition-property: color, background-color, border-color, text-decoration-color, fill, stroke;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 150ms;
++  }
++
++  .search-results-page-subheading:hover {
++    --nexo-text-opacity: 1;
++    color: rgb(37 99 235 / var(--nexo-text-opacity, 1));
++  }
++
++  .search-results-page-description-4 {
++    margin-top: 0.5rem;
++    overflow: hidden;
++    display: -webkit-box;
++    -webkit-box-orient: vertical;
++    -webkit-line-clamp: 3;
++    font-size: 0.875rem;
++    line-height: 1.25rem;
++    --nexo-text-opacity: 1;
++    color: rgb(82 82 82 / var(--nexo-text-opacity, 1));
++  }
++
++  .search-results-page-panel-21 {
++    margin-top: 1rem;
++    display: flex;
++    align-items: center;
++    justify-content: space-between;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    --nexo-text-opacity: 1;
++    color: rgb(115 115 115 / var(--nexo-text-opacity, 1));
++  }
++
++  .search-results-page-panel-22 {
++    display: flex;
++    align-items: center;
++    gap: 0.25rem;
++  }
++
++  .search-results-page-star {
++    height: 0.875rem;
++    width: 0.875rem;
++    fill: #fbbf24;
++    --nexo-text-opacity: 1;
++    color: rgb(251 191 36 / var(--nexo-text-opacity, 1));
++  }
++
++  .search-results-page-link-3 {
++    margin-top: 1rem;
++    display: inline-flex;
++    align-items: center;
++    gap: 0.5rem;
++    border-radius: 0.5rem;
++    padding-left: 0.75rem;
++    padding-right: 0.75rem;
++    padding-top: 0.5rem;
++    padding-bottom: 0.5rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 500;
++  }
++
++  .search-results-page-link-4 {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(5 150 105 / var(--nexo-bg-opacity, 1));
++    --nexo-text-opacity: 1;
++    color: rgb(255 255 255 / var(--nexo-text-opacity, 1));
++  }
++
++  .search-results-page-link-4:hover {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(16 185 129 / var(--nexo-bg-opacity, 1));
++  }
++
++  .search-results-page-link-5 {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(28 28 28 / var(--nexo-bg-opacity, 1));
++    --nexo-text-opacity: 1;
++    color: rgb(255 255 255 / var(--nexo-text-opacity, 1));
++  }
++
++  .search-results-page-user {
++    height: 1rem;
++    width: 1rem;
++    --nexo-text-opacity: 1;
++    color: rgb(99 102 241 / var(--nexo-text-opacity, 1));
++  }
++
++  .search-results-page-panel-23 {
++    display: grid;
++    grid-template-columns: repeat(1, minmax(0, 1fr));
++    gap: 1rem;
++  }
++
++  @media (min-width: 768px) {
++    .search-results-page-panel-23 {
++      grid-template-columns: repeat(2, minmax(0, 1fr));
++    }
++  }
++
++  @media (min-width: 1280px) {
++    .search-results-page-panel-23 {
++      grid-template-columns: repeat(3, minmax(0, 1fr));
++    }
++  }
++
++  .search-results-page-panel-24 {
++    display: flex;
++    align-items: center;
++    justify-content: space-between;
++    gap: 0.75rem;
++    border-radius: 1rem;
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(255 255 255 / var(--nexo-bg-opacity, 1));
++    padding: 1rem;
++  }
++
++  .search-results-page-panel-25 {
++    display: flex;
++    min-width: 0px;
++    align-items: center;
++    gap: 0.75rem;
++  }
++
++  .search-results-page-panel-26 {
++    min-width: 0px;
++  }
++
++  .search-results-page-description-5 {
++    overflow: hidden;
++    text-overflow: ellipsis;
++    white-space: nowrap;
++    font-size: 0.875rem;
++    line-height: 1.25rem;
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++  }
++
++  .search-results-page-description-6 {
++    overflow: hidden;
++    text-overflow: ellipsis;
++    white-space: nowrap;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    --nexo-text-opacity: 1;
++    color: rgb(115 115 115 / var(--nexo-text-opacity, 1));
++  }
++
++  .search-results-page-label-6 {
++    margin-top: 0.25rem;
++    display: inline-flex;
++    border-radius: 9999px;
++    --nexo-bg-opacity: 1;
++    background-color: rgb(238 242 255 / var(--nexo-bg-opacity, 1));
++    padding-left: 0.5rem;
++    padding-right: 0.5rem;
++    padding-top: 0.125rem;
++    padding-bottom: 0.125rem;
++    font-size: 10px;
++    font-weight: 500;
++    --nexo-text-opacity: 1;
++    color: rgb(67 56 202 / var(--nexo-text-opacity, 1));
++  }
++
++  .search-results-page-link-6 {
++    display: inline-flex;
++    align-items: center;
++    gap: 0.5rem;
++    border-radius: 0.5rem;
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    padding-left: 0.75rem;
++    padding-right: 0.75rem;
++    padding-top: 0.5rem;
++    padding-bottom: 0.5rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 500;
++    --nexo-text-opacity: 1;
++    color: rgb(64 64 64 / var(--nexo-text-opacity, 1));
++  }
++}
+diff --git a/frontend/src/pages/SearchResultsPage/SearchResultsPage.jsx b/frontend/src/pages/SearchResultsPage/SearchResultsPage.jsx
+new file mode 100644
+index 0000000000000000000000000000000000000000..4cbf6974468fbd854ff21b6fe9816b9547158cba
+--- /dev/null
++++ b/frontend/src/pages/SearchResultsPage/SearchResultsPage.jsx
+@@ -0,0 +1,237 @@
++import { LuArrowRight as ArrowRight } from 'react-icons/lu';
++import { CartaoCurso } from '../../components/CourseCard/CourseCard';
++import './SearchResultsPage.css';
++import { useEffect, useState } from 'react';
++import { Link, Navigate, useLocation, useSearchParams } from 'react-router-dom';
++import { LuSearch as Search, LuBookOpen as BookOpen, LuUser as Utilizador } from 'react-icons/lu';
++import { Avatar } from '../../components/Avatar';
++import { api } from '../../services/api';
++import { formatarCargo } from '../../utils/formatting';
++import { useAutenticacao } from '../../contexts/AuthContext';
++import { EsqueletoCartoes, EsqueletoPagina } from '../../components/Skeleton';
++
++export const PesquisarResultadosPagina = () => {
++  const { user: utilizador, isLoading: isCarregamento } = useAutenticacao();
++  const localizacao = useLocation();
++  const [pesquisarParametros, definirPesquisarParametros] = useSearchParams();
++  const rawConsultar = (pesquisarParametros.get('q') || '').trim();
++  const [consultar, definirConsultar] = useState(rawConsultar);
++  const [cursos, definirCursos] = useState([]);
++  const [utilizadores, definirUtilizadores] = useState([]);
++  const [carregamento, definirCarregamento] = useState(false);
++
++  useEffect(() => {
++    definirConsultar(rawConsultar);
++  }, [rawConsultar]);
++  useEffect(() => {
++    if (!rawConsultar) {
++      definirCursos([]);
++      definirUtilizadores([]);
++
++      return;
++    }
++
++    let isMounted = true;
++
++    definirCarregamento(true);
++    Promise.allSettled([
++      api
++        .get('/cursos', {
++          params: {
++            search: rawConsultar,
++          },
++        })
++        .then(({ data: dados }) => dados),
++      api
++        .get(
++          `/social/utilizadores/pesquisar?query=${encodeURIComponent(rawConsultar === undefined ? '' : rawConsultar)}`,
++        )
++        .then(({ data: dados }) => dados),
++    ])
++      .then(([cursosResultado, utilizadoresResultado]) => {
++        if (!isMounted) return;
++        const seguinteCursos =
++          cursosResultado.status === 'fulfilled' && Array.isArray(cursosResultado.value)
++            ? cursosResultado.value
++            : [];
++        const seguinteUtilizadores =
++          utilizadoresResultado.status === 'fulfilled' && Array.isArray(utilizadoresResultado.value)
++            ? utilizadoresResultado.value
++            : [];
++
++        definirCursos(seguinteCursos);
++        definirUtilizadores(seguinteUtilizadores);
++      })
++      .catch(() => {
++        if (isMounted) {
++          definirCursos([]);
++          definirUtilizadores([]);
++        }
++      })
++      .finally(() => {
++        if (isMounted) definirCarregamento(false);
++      });
++
++    return () => {
++      isMounted = false;
++    };
++  }, [rawConsultar]);
++
++  const tratarSubmeter = (evento) => {
++    evento.preventDefault();
++
++    const trimmed = consultar.trim();
++    if (!trimmed) return;
++    definirPesquisarParametros({
++      q: trimmed,
++    });
++  };
++
++  if (isCarregamento) {
++    return <EsqueletoPagina label="A verificar sessão" />;
++  }
++
++  if (!utilizador) {
++    return (
++      <Navigate
++        to="/entrar"
++        state={{
++          from: localizacao,
++        }}
++        replace
++      />
++    );
++  }
++
++  return (
++    <div className="search-results-page-panel-3">
++      <div className="search-results-page-panel-4">
++        <form
++          onSubmit={tratarSubmeter}
++          className="search-results-page-form"
++        >
++          <div className="search-results-page-panel-5">
++            <Search className="search-results-page-search" />
++            <input
++              type="text"
++              value={consultar}
++              onChange={(evento) => definirConsultar(evento.target.value)}
++              placeholder="Pesquisar cursos e utilizadores..."
++              className="search-results-page-field"
++            />
++          </div>
++          <button
++            type="submit"
++            disabled={!consultar.trim()}
++            className="search-results-page-button"
++          >
++            Pesquisar
++          </button>
++        </form>
++      </div>
++
++      {!rawConsultar ? (
++        <div className="search-results-page-panel-6">
++          <Search className="search-results-page-search-2" />
++          <h2 className="search-results-page-heading">Procure cursos ou pessoas</h2>
++          <p className="search-results-page-description-2">
++            Introduza um termo na pesquisa para ver todos os resultados.
++          </p>
++        </div>
++      ) : carregamento ? (
++        <EsqueletoCartoes count={4} label="A carregar resultados da pesquisa" />
++      ) : (
++        <>
++          <div className="search-results-page-panel-12">
++            <div>
++              <h1 className="search-results-page-title">Resultados da pesquisa</h1>
++              <p className="search-results-page-description-3">
++                Procurou por <span className="search-results-page-label">"{rawConsultar}"</span>
++              </p>
++            </div>
++            <span className="search-results-page-label-2">
++              {cursos.length + utilizadores.length} resultados
++            </span>
++          </div>
++
++          <div className="search-results-page-panel-13">
++            <section>
++              <div className="search-results-page-panel-14">
++                <BookOpen className="search-results-page-book-open" />
++                <h2 className="search-results-page-heading-2">Cursos</h2>
++                <span className="search-results-page-label-3">({cursos.length})</span>
++              </div>
++
++              {cursos.length === 0 ? (
++                <div className="search-results-page-panel-15">
++                  Nenhum curso encontrado para esta pesquisa.
++                </div>
++              ) : (
++                <div className="search-results-page-panel-16">
++                  {cursos.map((curso) => (
++                    <CartaoCurso
++                      key={curso.id || curso.slug}
++                      curso={curso}
++                      utilizador={utilizador}
++                    />
++                  ))}
++                </div>
++              )}
++            </section>
++
++            <section>
++              <div className="search-results-page-panel-14">
++                <Utilizador className="search-results-page-user" />
++                <h2 className="search-results-page-heading-2">Utilizadores</h2>
++                <span className="search-results-page-label-3">({utilizadores.length})</span>
++              </div>
++
++              {utilizadores.length === 0 ? (
++                <div className="search-results-page-panel-15">
++                  Nenhum utilizador encontrado para esta pesquisa.
++                </div>
++              ) : (
++                <div className="search-results-page-panel-23">
++                  {utilizadores.map((utilizador2) => (
++                    <div
++                      key={utilizador2.id || utilizador2.username}
++                      className="search-results-page-panel-24"
++                    >
++                      <div className="search-results-page-panel-25">
++                        <Avatar
++                          src={utilizador2.urlAvatar}
++                          name={utilizador2.name}
++                          role={utilizador2.role}
++                          size="md"
++                        />
++                        <div className="search-results-page-panel-26">
++                          <p className="search-results-page-description-5">{utilizador2.name}</p>
++                          <p className="search-results-page-description-6">
++                            @{utilizador2.username}
++                          </p>
++                          <span className="search-results-page-label-6">
++                            {formatarCargo(utilizador2.role)}
++                          </span>
++                        </div>
++                      </div>
++
++                      <Link
++                        to={`/perfil/${utilizador2.username}`}
++                        className="search-results-page-link-6"
++                      >
++                        Ver perfil
++                        <ArrowRight className="search-results-page-graduation-cap" />
++                      </Link>
++                    </div>
++                  ))}
++                </div>
++              )}
++            </section>
++          </div>
++        </>
++      )}
++    </div>
++  );
++};
++
++export default PesquisarResultadosPagina;
+diff --git a/frontend/src/pages/SearchResultsPage/index.js b/frontend/src/pages/SearchResultsPage/index.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..4516821dbd9f135b81da9cf03e82e200e6269426
+--- /dev/null
++++ b/frontend/src/pages/SearchResultsPage/index.js
+@@ -0,0 +1,3 @@
++export { default } from './SearchResultsPage.jsx';
++
++export * from './SearchResultsPage.jsx';

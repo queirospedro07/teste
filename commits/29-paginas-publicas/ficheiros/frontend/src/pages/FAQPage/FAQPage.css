@@ -1,0 +1,224 @@
+@layer pages {
+  .help-center {
+    width: min(100%, 66rem);
+    margin: 0 auto;
+    padding-block: clamp(2.4rem, 6vw, 4.6rem) 1rem;
+  }
+
+  .help-center-heading > p {
+    max-width: 58ch;
+    margin-top: 0.75rem;
+    color: var(--public-muted);
+  }
+
+  .help-center-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1.5rem;
+    margin-block: clamp(1.5rem, 4vw, 2.6rem) 1.35rem;
+    border-bottom: 1px solid var(--public-line);
+  }
+
+  .help-center-tabs button {
+    display: inline-flex;
+    min-height: 2.95rem;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.55rem 0.38rem;
+    border-bottom: 2px solid transparent;
+    color: var(--public-muted);
+    font-size: 0.86rem;
+    font-weight: 650;
+  }
+
+  .help-center-tabs button[aria-current='page'] {
+    border-bottom-color: var(--public-accent);
+    color: #0057d1;
+  }
+
+  .help-center-tabs svg {
+    width: 1rem;
+    height: 1rem;
+    flex: none;
+  }
+
+  .help-center-search {
+    display: flex;
+    min-height: 3.3rem;
+    align-items: center;
+    gap: 0.8rem;
+    padding: 0.55rem 1rem;
+    border: 1px solid #d9e0ea;
+    border-radius: 0.75rem;
+    background: #fff;
+  }
+
+  .help-center-search > svg {
+    width: 1.15rem;
+    height: 1.15rem;
+    flex: none;
+    color: var(--public-muted);
+  }
+
+  .help-center-search input {
+    width: 100%;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--public-ink);
+    font-size: 1rem;
+  }
+
+  .help-center-search input:focus {
+    outline: 0;
+  }
+
+  .help-center-search button {
+    display: grid;
+    width: 2rem;
+    height: 2rem;
+    flex: none;
+    place-items: center;
+    border-radius: 0.45rem;
+  }
+
+  .help-center-search button:hover {
+    background: #edf3fb;
+  }
+
+  .help-center-search button svg {
+    width: 1rem;
+    height: 1rem;
+  }
+
+  .help-center-filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin: 0.9rem 0 1.5rem;
+  }
+
+  .help-center-filters button {
+    min-height: 2.75rem;
+    padding: 0.4rem 0.8rem;
+    border: 1px solid var(--public-line);
+    border-radius: 0.52rem;
+    color: var(--public-muted);
+    font-size: 0.8rem;
+  }
+
+  .help-center-filters button:hover {
+    border-color: var(--public-accent);
+    color: #0057d1;
+  }
+
+  .help-center-count {
+    margin-bottom: 1.35rem;
+    color: var(--public-muted);
+    font-size: 0.82rem;
+  }
+
+  .help-center-groups,
+  .help-center-guide {
+    display: grid;
+    gap: clamp(1.6rem, 5vw, 2.75rem);
+  }
+
+  .help-center-group {
+    display: grid;
+    grid-template-columns: minmax(0, 0.65fr) minmax(0, 1.35fr);
+    align-items: start;
+    gap: clamp(0.65rem, 4vw, 3rem);
+  }
+
+  .help-center h2 {
+    font-size: clamp(1.15rem, 2.35vw, 1.45rem);
+    font-weight: 700;
+    line-height: 1.3;
+    letter-spacing: -0.027em;
+  }
+
+  .help-center-group header p,
+  .help-center-answer,
+  .help-center-guide p,
+  .help-center-state p {
+    color: var(--public-muted);
+    line-height: 1.65;
+  }
+
+  .help-center-group header p,
+  .help-center-guide p {
+    margin-top: 0.35rem;
+  }
+
+  .help-center-questions {
+    border-top: 1px solid var(--public-line);
+  }
+
+  .help-center details {
+    border-bottom: 1px solid var(--public-line);
+  }
+
+  .help-center summary {
+    display: flex;
+    min-height: 3.55rem;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.7rem 0.4rem;
+    font-weight: 650;
+    list-style: none;
+    cursor: pointer;
+  }
+
+  .help-center summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .help-center summary:hover,
+  .help-center details[open] summary {
+    color: #0057d1;
+  }
+
+  .help-center summary svg {
+    width: 1rem;
+    height: 1rem;
+    flex: none;
+  }
+
+  .help-center details[open] summary svg {
+    transform: rotate(180deg);
+  }
+
+  .help-center-answer {
+    padding: 0 2rem 1.05rem 0.4rem;
+  }
+
+  .help-center-state {
+    display: grid;
+    justify-items: center;
+    gap: 0.8rem;
+    padding: 2rem 1rem;
+    border: 1px solid var(--public-line);
+    border-radius: 0.85rem;
+    text-align: center;
+  }
+
+  .help-center-state > svg {
+    width: 1.55rem;
+    height: 1.55rem;
+    color: var(--public-muted);
+  }
+
+  .help-center-guide article {
+    padding-bottom: 1.35rem;
+    border-bottom: 1px solid var(--public-line);
+  }
+
+  @media (max-width: 700px) {
+    .help-center-group {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+}

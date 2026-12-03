@@ -1,0 +1,637 @@
+From bcddbf6e5355f7b4c044459aa58e8ec38b354424 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Tiago=20Martins=20=28Simula=C3=A7=C3=A3o=29?=
+ <tiago.martins@example.invalid>
+Date: Wed, 25 Nov 2026 10:15:00 +0000
+Subject: [PATCH] Ligar a API, a interface e o PostgreSQL no Windows
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Coordenar a instalação inicial, a base local, as portas e a abertura da interface com start.bat. A procura de porta livre evita conflitos no desenvolvimento.
+---
+ backend/src/app.js        | 157 ++++++++++++++++++++++++++++++
+ backend/src/server.js     |  61 ++++++++++++
+ backend/start-local.js    | 197 ++++++++++++++++++++++++++++++++++++++
+ frontend/site-metadata.js |  42 ++++++++
+ frontend/vite.config.js   |  80 ++++++++++++++++
+ start.bat                 |  39 ++++++++
+ 6 files changed, 576 insertions(+)
+ create mode 100644 backend/src/app.js
+ create mode 100644 backend/src/server.js
+ create mode 100644 backend/start-local.js
+ create mode 100644 frontend/site-metadata.js
+ create mode 100644 frontend/vite.config.js
+ create mode 100644 start.bat
+
+diff --git a/backend/src/app.js b/backend/src/app.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..c485a5c5a3bdd105da6251f8bc3d4dab4c1836f9
+--- /dev/null
++++ b/backend/src/app.js
+@@ -0,0 +1,157 @@
++const { consultarUm } = require('./database/connection.js');
++const pagamentoRotas = require('./routes/payment.routes.js');
++const projetoRotas = require('./routes/project.routes.js');
++const express = require('express');
++const { autenticar: autenticar } = require('./middleware/authentication.js');
++const { obterServidoresIce } = require('./config/iceServers.js');
++const {
++  helmetMiddleware,
++  corsMiddleware,
++  apiLimiter,
++  authLimiter: autenticacaoLimiter,
++  higienizarInputs,
++} = require('./middleware/security.js');
++const autenticacaoRotas = require('./routes/authentication.routes.js');
++const cursoRotas = require('./routes/course.routes.js');
++const questionarioRotas = require('./routes/quiz.routes.js');
++const espacoRotas = require('./routes/space.routes.js');
++const conversaRotas = require('./routes/conversation.routes.js');
++const formadorRotas = require('./routes/instructor.routes.js');
++const administracaoRotas = require('./routes/administration.routes.js');
++const notasRotas = require('./routes/notes.routes.js');
++const certificadoRotas = require('./routes/certificate.routes.js');
++const notificacaoRotas = require('./routes/notification.routes.js');
++const socialRotas = require('./routes/social.routes.js');
++const ajudaRotas = require('./routes/help.routes.js');
++const aplicacao = express();
++
++aplicacao.disable('x-powered-by');
++if (process.env.TRUST_PROXY_HOPS) {
++  const hops = Number(process.env.TRUST_PROXY_HOPS);
++  if (!Number.isInteger(hops) || hops < 1 || hops > 5)
++    throw new Error('TRUST_PROXY_HOPS deve ser um inteiro entre 1 e 5.');
++  aplicacao.set('trust proxy', hops);
++}
++
++if (process.env.NODE_ENV === 'production' && !process.env.CLIENT_URL && !process.env.FRONTEND_URL)
++  console.warn('Aviso: CLIENT_URL / FRONTEND_URL não configurados.');
++aplicacao.use(helmetMiddleware);
++aplicacao.use(corsMiddleware);
++aplicacao.options('*', corsMiddleware);
++aplicacao.use(['/api', '/autenticacao', '/auth', '/cursos', '/courses', '/pagamentos', '/payments', '/questionarios', '/quizzes', '/projetos', '/projects', '/espacos', '/spaces', '/conversas', '/mensagens', '/formador', '/creator', '/administracao', '/admin', '/notas', '/notes', '/certificados', '/certificates', '/notificacoes', '/notifications', '/social', '/ajuda', '/help'], apiLimiter);
++aplicacao.use(
++  [
++    '/api/auth/entrar',
++    '/api/auth/login',
++    '/api/autenticacao/entrar',
++    '/api/autenticacao/login',
++    '/auth/entrar',
++    '/auth/login',
++    '/autenticacao/entrar',
++    '/autenticacao/login',
++    '/api/auth/registar',
++    '/api/auth/register',
++    '/api/autenticacao/registar',
++    '/api/autenticacao/register',
++    '/auth/registar',
++    '/auth/register',
++    '/autenticacao/registar',
++    '/autenticacao/register',
++    '/api/auth/demo',
++    '/api/autenticacao/demo',
++    '/auth/demo',
++    '/autenticacao/demo',
++  ],
++  autenticacaoLimiter,
++);
++aplicacao.use(
++  express.json({
++    limit: '10mb',
++  }),
++);
++aplicacao.use(
++  express.urlencoded({
++    extended: true,
++    limit: '10mb',
++  }),
++);
++aplicacao.use(higienizarInputs);
++
++aplicacao.get(['/api/estado', '/api/health', '/estado', '/health'], async (_Pedido, resposta) => {
++  try {
++    await consultarUm('SELECT 1 AS available');
++    resposta.json({
++      status: 'ok',
++      platform: 'NEXO',
++      database: 'postgresql',
++      timestamp: new Date().toISOString(),
++    });
++  } catch {
++    resposta.status(503).json({
++      status: 'unavailable',
++      platform: 'NEXO',
++      database: 'postgresql',
++    });
++  }
++});
++
++aplicacao.get(['/api/servidores-ice', '/api/ice-servers', '/servidores-ice', '/ice-servers'], autenticar, (pedido, resposta) => {
++  resposta.setHeader('Cache-Control', 'no-store');
++  resposta.json({
++    iceServers: obterServidoresIce(),
++  });
++});
++
++aplicacao.use(['/api/autenticacao', '/api/auth', '/autenticacao', '/auth'], autenticacaoRotas);
++aplicacao.use(['/api/cursos', '/api/courses', '/cursos', '/courses'], cursoRotas);
++aplicacao.use(['/api/pagamentos', '/api/payments', '/pagamentos', '/payments'], pagamentoRotas);
++aplicacao.use(['/api/questionarios', '/api/quizzes', '/questionarios', '/quizzes'], questionarioRotas);
++aplicacao.use(['/api/projetos', '/api/projects', '/projetos', '/projects'], projetoRotas);
++aplicacao.use(['/api/espacos', '/api/spaces', '/espacos', '/spaces'], espacoRotas);
++aplicacao.use(['/api', '/'], conversaRotas);
++aplicacao.use(['/api/formador', '/api/creator', '/formador', '/creator'], formadorRotas);
++aplicacao.use(['/api/administracao', '/api/admin', '/administracao', '/admin'], administracaoRotas);
++aplicacao.use(['/api/notas', '/api/notes', '/notas', '/notes'], notasRotas);
++aplicacao.use(['/api/certificados', '/api/certificates', '/certificados', '/certificates'], certificadoRotas);
++aplicacao.use(['/api/notificacoes', '/api/notifications', '/notificacoes', '/notifications'], notificacaoRotas);
++aplicacao.use(['/api/social', '/social'], socialRotas);
++aplicacao.use(['/api/ajuda', '/api/help', '/ajuda', '/help'], ajudaRotas);
++aplicacao.use((pedido, resposta) => {
++  resposta.status(404).json({
++    message: 'Rota não encontrada',
++    error: 'Rota não encontrada',
++  });
++});
++
++aplicacao.use((erro, pedido, resposta, _Seguinte) => {
++  console.error(erro.stack || erro);
++
++  const baseDadosUnavailable = [
++    'ECONNREFUSED',
++    'ECONNRESET',
++    'ETIMEDOUT',
++    '08000',
++    '08003',
++    '08006',
++    '57P01',
++    '57P02',
++    '57P03',
++    '53300',
++  ].includes(erro.code);
++  const estado = baseDadosUnavailable
++    ? 503
++    : Number.isInteger(erro.status) && erro.status >= 400 && erro.status <= 599
++      ? erro.status
++      : 500;
++  const mensagem = baseDadosUnavailable
++    ? 'O serviço de dados está temporariamente indisponível. Tente novamente.'
++    : process.env.NODE_ENV === 'production' && estado >= 500
++      ? 'Ocorreu um erro interno no servidor.'
++      : erro.message || 'Erro interno no servidor';
++
++  resposta.status(estado).json({
++    message: mensagem,
++    error: mensagem,
++  });
++});
++module.exports = aplicacao;
+diff --git a/backend/src/server.js b/backend/src/server.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..533eef58153bb9ddfdf342b51130e2b8d446b77a
+--- /dev/null
++++ b/backend/src/server.js
+@@ -0,0 +1,61 @@
++require('./config/environment.js');
++if (process.env.NODE_ENV === 'production') {
++  const { validarAmbienteProducao } = require('./config/production.js');
++  const erros = validarAmbienteProducao(process.env);
++  if (erros.length) throw new Error(`Configuração de produção inválida:\n${erros.join('\n')}`);
++}
++
++const http = require('http');
++const { Server } = require('socket.io');
++const aplicacao = require('./app.js');
++const { ligarBaseDados, fecharBaseDados } = require('./database/connection.js');
++const { socketCorsConfig } = require('./middleware/security.js');
++const { autenticarSocket } = require('./realtime/security.js');
++const { configurarSocketIO } = require('./realtime/conversationSocket.js');
++const PORT = process.env.PORT || 5000;
++const HOST = process.env.HOST || (process.env.NODE_ENV === 'production' ? '0.0.0.0' : '127.0.0.1');
++const servidor = http.createServer(aplicacao);
++
++const io = new Server(servidor, {
++  cors: socketCorsConfig,
++  maxHttpBufferSize: 128 * 1024,
++  connectTimeout: 10000,
++});
++
++io.use(autenticarSocket);
++configurarSocketIO(io);
++aplicacao.set('io', io);
++
++ligarBaseDados()
++  .then(() => {
++    servidor.listen(PORT, HOST, () => {
++      const porta = servidor.address().port;
++      console.log(
++        `Servidor NEXO a correr na porta ${porta} (${process.env.NODE_ENV || 'development'})`,
++      );
++      if (process.connected) process.send({ porta });
++    });
++  })
++  .catch((erro) => {
++    console.error('Erro ao ligar à base de dados:', erro.message);
++    process.exit(1);
++  });
++
++let shuttingDown = false;
++const tratarEncerrar = () => {
++  if (shuttingDown) return;
++  shuttingDown = true;
++  console.log('A encerrar servidor...');
++
++  const deadline = setTimeout(() => process.exit(1), 10000);
++
++  deadline.unref();
++  io.close(async () => {
++    await fecharBaseDados();
++    clearTimeout(deadline);
++    process.exit(0);
++  });
++};
++
++process.on('SIGTERM', tratarEncerrar);
++process.on('SIGINT', tratarEncerrar);
+diff --git a/backend/start-local.js b/backend/start-local.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..964d8ada0a20ce6b3a584388852de1e68cb36562
+--- /dev/null
++++ b/backend/start-local.js
+@@ -0,0 +1,197 @@
++require('./src/config/environment.js');
++const { fork, spawn } = require('node:child_process');
++const { randomBytes } = require('node:crypto');
++const { existsSync, mkdirSync, readFileSync, writeFileSync } = require('node:fs');
++const { createServer } = require('node:net');
++const path = require('node:path');
++
++const backend = __dirname;
++const frontend = path.resolve(backend, '../frontend');
++const modoSeed = process.argv[2] === '--seed';
++let base;
++let api;
++let interfaceWeb;
++let aEncerrar = false;
++
++function portaDisponivel() {
++  return new Promise((resolve, reject) => {
++    const reserva = createServer();
++    reserva.once('error', reject);
++    reserva.listen(0, '127.0.0.1', () => {
++      const { port } = reserva.address();
++      reserva.close((erro) => erro ? reject(erro) : resolve(port));
++    });
++  });
++}
++
++function portaBaseAtiva(pastaBase) {
++  const ficheiro = path.join(pastaBase, 'postmaster.pid');
++  let linhas;
++  try {
++    linhas = readFileSync(ficheiro, 'utf8').split(/\r?\n/);
++    const pid = Number(linhas[0]);
++    if (!Number.isSafeInteger(pid) || pid <= 0) {
++      throw new Error('O PostgreSQL local ainda não publicou o identificador do processo. Tenta novamente.');
++    }
++    process.kill(pid, 0);
++  } catch (erro) {
++    if (erro.code === 'ENOENT' || erro.code === 'ESRCH') return null;
++    throw erro;
++  }
++
++  const porta = Number(linhas[3]);
++  if (path.resolve(linhas[1]) !== pastaBase || !Number.isInteger(porta) || porta < 1 || porta > 65535) {
++    throw new Error('Não foi possível identificar a base de dados local em execução.');
++  }
++  if (linhas[7]?.trim() !== 'ready') {
++    throw new Error('A base de dados local ainda está a arrancar. Volta a executar o comando quando estiver pronta.');
++  }
++  return porta;
++}
++
++async function ligarBaseLocal() {
++  if (modoSeed && (process.env.DATABASE_URL || process.env.NODE_ENV === 'production')) {
++    throw new Error('A opção --seed está disponível para o PostgreSQL local criado pelo start.bat.');
++  }
++  if (process.env.DATABASE_URL) return process.env.DATABASE_URL;
++  if (process.env.NODE_ENV === 'production') throw new Error('Configura DATABASE_URL para o modo de produção.');
++
++  const dados = process.env.NEXO_LOCAL_DATA_DIR
++    ? path.resolve(backend, process.env.NEXO_LOCAL_DATA_DIR)
++    : path.join(backend, 'data');
++  const pastaBase = path.join(dados, 'local-postgres');
++  const credencial = path.join(dados, '.local-postgres-password');
++  mkdirSync(dados, { recursive: true });
++  if (!existsSync(credencial)) {
++    try {
++      writeFileSync(credencial, randomBytes(32).toString('hex'), { flag: 'wx', mode: 0o600 });
++    } catch (erro) {
++      if (erro.code !== 'EEXIST') throw erro;
++    }
++  }
++  const password = readFileSync(credencial, 'utf8').trim();
++  if (!/^[a-f0-9]{64}$/.test(password)) throw new Error('A credencial da base de dados local é inválida.');
++  const urlDaBase = (porta) => `postgresql://nexo:${password}@127.0.0.1:${porta}/postgres`;
++  if (modoSeed) {
++    const portaAtiva = portaBaseAtiva(pastaBase);
++    if (portaAtiva) return urlDaBase(portaAtiva);
++  }
++
++  const { default: EmbeddedPostgres } = await import('embedded-postgres');
++  const port = await portaDisponivel();
++  let ultimoRegisto = '';
++  const postgres = new EmbeddedPostgres({
++    databaseDir: pastaBase,
++    user: 'nexo',
++    password,
++    port,
++    authMethod: 'scram-sha-256',
++    autoRehydrateSymlinks: true,
++    initdbFlags: ['--locale=C', '--encoding=UTF8'],
++    postgresFlags: ['-c', 'listen_addresses=127.0.0.1'],
++    onLog: (linha) => { ultimoRegisto = linha.trim(); },
++    onError: (erro) => console.error('[PostgreSQL]', erro),
++  });
++  if (!existsSync(path.join(pastaBase, 'PG_VERSION'))) {
++    console.log('A preparar a base de dados local pela primeira vez…');
++    await postgres.initialise();
++  }
++  try {
++    await postgres.start();
++  } catch (erro) {
++    throw new Error(erro?.message || ultimoRegisto || 'O PostgreSQL local não iniciou.');
++  }
++  if (aEncerrar) await postgres.stop();
++  else {
++    base = postgres;
++    if (!modoSeed) console.log(`PostgreSQL local para pgAdmin: 127.0.0.1:${port} (base postgres, utilizador nexo)`);
++  }
++  return urlDaBase(port);
++}
++
++async function encerrar(codigo) {
++  if (aEncerrar) return;
++  aEncerrar = true;
++  interfaceWeb?.kill();
++  api?.kill();
++  try {
++    await base?.stop();
++  } catch (erro) {
++    console.error('Não foi possível encerrar o PostgreSQL local:', erro.message);
++    codigo ||= 1;
++  }
++  process.exitCode = codigo;
++}
++
++function esperarApi(processo) {
++  return new Promise((resolve, reject) => {
++    const limite = setTimeout(() => reject(new Error('A API não ficou disponível dentro do tempo previsto.')), 90000);
++    processo.once('message', ({ porta }) => {
++      clearTimeout(limite);
++      resolve(porta);
++    });
++    processo.once('error', (erro) => {
++      clearTimeout(limite);
++      reject(erro);
++    });
++    processo.once('exit', (codigo) => {
++      clearTimeout(limite);
++      reject(new Error(`A API terminou antes de ficar disponível (código ${codigo ?? 'desconhecido'}).`));
++    });
++  });
++}
++
++async function arrancar() {
++  const DATABASE_URL = await ligarBaseLocal();
++  if (aEncerrar) return;
++  if (modoSeed) {
++    const preparacao = spawn(process.execPath, [path.join(backend, 'src/database/prepare.js')], {
++      cwd: backend,
++      env: { ...process.env, DATABASE_URL },
++      stdio: 'inherit',
++    });
++    const codigo = await new Promise((resolve, reject) => {
++      preparacao.once('error', reject);
++      preparacao.once('exit', resolve);
++    });
++    await encerrar(codigo ?? 1);
++    return;
++  }
++  api = fork(path.join(backend, 'src/server.js'), [], {
++    cwd: backend,
++    env: { ...process.env, DATABASE_URL, HOST: '127.0.0.1', PORT: process.env.PORT || '0' },
++  });
++  const porta = await esperarApi(api);
++  if (aEncerrar) return;
++  api.once('exit', () => {
++    if (!aEncerrar) {
++      console.error('A API parou. A interface vai ser encerrada.');
++      void encerrar(1);
++    }
++  });
++  interfaceWeb = spawn(process.execPath, [
++    path.join(frontend, 'node_modules/vite/bin/vite.js'), '--open', ...process.argv.slice(2),
++  ], {
++    cwd: frontend,
++    stdio: 'inherit',
++    env: {
++      ...process.env,
++      VITE_API_URL: '',
++      VITE_SOCKET_URL: '',
++      NEXO_DEV_API_PROXY: `http://127.0.0.1:${porta}`,
++      NEXO_DEV_FIND_PORT: '1',
++    },
++  });
++  interfaceWeb.once('exit', (codigo) => void encerrar(codigo ?? 1));
++  interfaceWeb.once('error', (erro) => {
++    console.error('Não foi possível arrancar a interface:', erro.message);
++    void encerrar(1);
++  });
++}
++
++process.once('SIGINT', () => void encerrar(0));
++process.once('SIGTERM', () => void encerrar(0));
++arrancar().catch((erro) => {
++  if (!aEncerrar) console.error('Não foi possível arrancar o NEXO:', erro?.message || erro);
++  void encerrar(1);
++});
+diff --git a/frontend/site-metadata.js b/frontend/site-metadata.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..33a675e8ccba5ae9d8ab593c170d1d3f3f0b4700
+--- /dev/null
++++ b/frontend/site-metadata.js
+@@ -0,0 +1,42 @@
++import { writeFileSync } from 'node:fs';
++import { resolve } from 'node:path';
++export function siteMetadata(siteUrl = '') {
++  let origem = '';
++  if (siteUrl) {
++    const url = new URL(siteUrl);
++    if (
++      url.protocol !== 'https:' ||
++      url.username ||
++      url.password ||
++      url.pathname !== '/' ||
++      url.search ||
++      url.hash
++    ) {
++      throw new Error('VITE_SITE_URL deve ser uma origem HTTPS sem caminhos ou credenciais.');
++    }
++    origem = url.origin;
++  }
++  return {
++    name: 'site-metadata',
++    apply: 'build',
++    transformIndexHtml(html) {
++      const resultado = html.replaceAll('https://nexo.pt', origem);
++      return origem
++        ? resultado
++        : resultado.replace(
++            'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1',
++            'noindex, nofollow',
++          );
++    },
++    writeBundle(opcoes) {
++      const output = opcoes.dir || 'dist';
++      const paths = ['/', '/explorar', '/ajuda', '/privacidade', '/termos'];
++      const robots = origem
++        ? `User-agent: *\nAllow: /\nDisallow: /administracao\nDisallow: /formador\nDisallow: /definicoes\nDisallow: /mensagens\nDisallow: /perfil\nDisallow: /aprender\nDisallow: /painel\nDisallow: /biblioteca\nDisallow: /admin\nDisallow: /creator\nDisallow: /settings\nDisallow: /messages\nDisallow: /profile\nDisallow: /learn\n\nSitemap: ${origem}/sitemap.xml\n`
++        : 'User-agent: *\nDisallow: /\n';
++      const sitemap = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${origem ? paths.map((caminho) => `  <url><loc>${origem}${caminho}</loc></url>`).join('\n') : ''}\n</urlset>\n`;
++      writeFileSync(resolve(output, 'robots.txt'), robots);
++      writeFileSync(resolve(output, 'sitemap.xml'), sitemap);
++    },
++  };
++}
+diff --git a/frontend/vite.config.js b/frontend/vite.config.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..5fe74d6b87d5fbc239ea1d0d34dca90ef4254554
+--- /dev/null
++++ b/frontend/vite.config.js
+@@ -0,0 +1,80 @@
++import { defineConfig, loadEnv } from 'vite';
++import react from '@vitejs/plugin-react';
++import { fileURLToPath, URL } from 'node:url';
++import { siteMetadata } from './site-metadata.js';
++
++export default defineConfig(({ mode, command }) => {
++  const env = loadEnv(mode, process.cwd(), 'VITE_');
++  const configuredApi = env.VITE_API_URL;
++  const devProxy = process.env.NEXO_DEV_API_PROXY || 'http://localhost:5000';
++  const arranqueLocal = process.env.NEXO_DEV_FIND_PORT === '1';
++  let apiOrigin = '';
++  if (configuredApi && /^https?:\/\//.test(configuredApi)) {
++    try {
++      apiOrigin = new URL(configuredApi).origin;
++    } catch {
++    }
++  }
++  let socketHttpOrigin = apiOrigin;
++  if (env.VITE_SOCKET_URL && /^https?:\/\//.test(env.VITE_SOCKET_URL)) {
++    try {
++      socketHttpOrigin = new URL(env.VITE_SOCKET_URL).origin;
++    } catch {
++    }
++  }
++  const socketOrigin = socketHttpOrigin ? socketHttpOrigin.replace(/^http/, 'ws') : '';
++  const csp = [
++    "default-src 'self'",
++    "base-uri 'self'",
++    "object-src 'none'",
++    "script-src 'self'",
++    "style-src 'self' 'unsafe-inline'",
++    "font-src 'self'",
++    "img-src 'self' data: blob: https: http:",
++    "media-src 'self' blob: https: http:",
++    `connect-src 'self' ${apiOrigin} ${socketHttpOrigin} ${socketOrigin} https: wss:`,
++    'frame-src https://www.youtube.com https://www.youtube-nocookie.com https://player.vimeo.com',
++    "form-action 'self'",
++  ].filter(Boolean).join('; ');
++  return {
++    plugins: [
++      react(),
++      siteMetadata(env.VITE_SITE_URL),
++      {
++        name: 'production-content-security-policy',
++        apply: 'build',
++        transformIndexHtml() {
++          return [
++            {
++              tag: 'meta',
++              attrs: { 'http-equiv': 'Content-Security-Policy', content: csp },
++              injectTo: 'head-prepend',
++            },
++          ];
++        },
++      },
++    ],
++    resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
++    build: {
++      rollupOptions: {
++        output: {
++          manualChunks(id) {
++            if (!id.includes('node_modules')) return;
++            if (
++              /node_modules\/(react|react-dom|scheduler|react-router|react-router-dom)\//.test(id)
++            )
++              return 'vendor-react';
++          },
++        },
++      },
++    },
++    server: {
++      port: arranqueLocal ? 5174 : 5173,
++      strictPort: !arranqueLocal,
++      proxy: {
++        '/api': { target: devProxy, changeOrigin: true },
++        '/socket.io': { target: devProxy, ws: true },
++      },
++    },
++  };
++});
+diff --git a/start.bat b/start.bat
+new file mode 100644
+index 0000000000000000000000000000000000000000..be7db3e075c825668c125c5fdfaf3fa11b8c2bdc
+--- /dev/null
++++ b/start.bat
+@@ -0,0 +1,39 @@
++@echo off
++setlocal
++title NEXO
++
++where node.exe >nul 2>&1
++if errorlevel 1 goto :node_missing
++where npm.cmd >nul 2>&1
++if errorlevel 1 goto :node_missing
++
++pushd "%~dp0frontend" || goto :failed
++if not exist "node_modules\.bin\vite.cmd" (
++    echo A instalar dependencias da interface...
++    call npm.cmd ci --no-fund --no-audit
++    if errorlevel 1 goto :failed
++)
++popd
++
++pushd "%~dp0backend" || goto :failed
++node -e "require.resolve('express'); require.resolve('embedded-postgres')" >nul 2>&1
++if errorlevel 1 (
++    echo A instalar dependencias da API e da base de dados local...
++    call npm.cmd ci --include=dev --no-fund --no-audit
++    if errorlevel 1 goto :failed
++)
++node start-local.js %*
++if errorlevel 1 goto :failed
++popd
++exit /b 0
++
++:node_missing
++echo Instala o Node.js 24 com npm e volta a abrir o start.bat.
++pause
++exit /b 1
++
++:failed
++echo.
++echo O NEXO nao conseguiu arrancar. Consulta a mensagem acima.
++pause
++exit /b 1

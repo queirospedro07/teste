@@ -1,0 +1,1424 @@
+From a61993b063a6465d24257de45db7c01e39c790f7 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Tiago=20Martins=20=28Simula=C3=A7=C3=A3o=29?=
+ <tiago.martins@example.invalid>
+Date: Wed, 11 Nov 2026 16:40:00 +0000
+Subject: [PATCH] =?UTF-8?q?Definir=20acesso,=20publica=C3=A7=C3=A3o=20e=20?=
+ =?UTF-8?q?progress=C3=A3o=20dos=20cursos?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Separar a leitura do catálogo do acesso a conteúdo inscrito, identificar aulas bloqueadas e aplicar regras de conclusão. A publicação segue revisão administrativa.
+
+Cria o catálogo com categorias referenciadas, valores monetários exatos, documentos com conteúdo binário e progresso calculado a partir das aulas concluídas. O progresso importado tem uma relação própria.
+
+Cria o catálogo com categorias referenciadas, valores monetários exatos, documentos com conteúdo binário e progresso calculado a partir das aulas concluídas. O progresso importado tem uma relação própria.
+
+Cria o catálogo com categorias referenciadas, valores monetários exatos, documentos com conteúdo binário e progresso calculado a partir das aulas concluídas. O progresso importado tem uma relação própria.
+
+Cria o catálogo com categorias referenciadas, valores monetários exatos, documentos com conteúdo binário e progresso calculado a partir das aulas concluídas. O progresso importado tem uma relação própria.
+---
+ .../migrations/001_08_cursos-e-inscricoes.sql | 545 ++++++++++++++++++
+ backend/src/services/courseAccess.js          | 136 +++++
+ backend/src/services/coursePricing.js         |  27 +
+ backend/src/services/coursePublishing.js      | 159 +++++
+ backend/src/services/progress.js              | 184 ++++++
+ backend/src/utils/courseCategories.js         |  31 +
+ backend/src/validation/content.js             | 264 +++++++++
+ 7 files changed, 1346 insertions(+)
+ create mode 100644 backend/src/database/migrations/001_08_cursos-e-inscricoes.sql
+ create mode 100644 backend/src/services/courseAccess.js
+ create mode 100644 backend/src/services/coursePricing.js
+ create mode 100644 backend/src/services/coursePublishing.js
+ create mode 100644 backend/src/services/progress.js
+ create mode 100644 backend/src/utils/courseCategories.js
+ create mode 100644 backend/src/validation/content.js
+
+diff --git a/backend/src/database/migrations/001_08_cursos-e-inscricoes.sql b/backend/src/database/migrations/001_08_cursos-e-inscricoes.sql
+new file mode 100644
+index 0000000000000000000000000000000000000000..6ecc17c8cca5ae0ebcfda395fdb156f03df1f1fa
+--- /dev/null
++++ b/backend/src/database/migrations/001_08_cursos-e-inscricoes.sql
+@@ -0,0 +1,545 @@
++CREATE TABLE aulas (
++  id text CONSTRAINT aulas_id_not_null NOT NULL,
++  id_modulo text CONSTRAINT aulas_id_modulo_not_null NOT NULL,
++  titulo text CONSTRAINT aulas_titulo_not_null NOT NULL,
++  tipo text DEFAULT 'video'::text CONSTRAINT aulas_tipo_not_null NOT NULL,
++  conteudo text,
++  url_video text,
++  duracao_minutos integer DEFAULT 15 CONSTRAINT aulas_duracao_minutos_not_null NOT NULL,
++  indice_ordem integer DEFAULT 0 CONSTRAINT aulas_indice_ordem_not_null NOT NULL
++);
++
++CREATE TABLE categorias (
++  id text CONSTRAINT categorias_id_not_null NOT NULL,
++  nome text CONSTRAINT categorias_nome_not_null NOT NULL,
++  slug text CONSTRAINT categorias_slug_not_null NOT NULL
++);
++
++CREATE TABLE curso_documentos (
++  id_curso text CONSTRAINT curso_documentos_id_curso_not_null NOT NULL,
++  ordem integer CONSTRAINT curso_documentos_ordem_not_null NOT NULL,
++  referencia text,
++  titulo text,
++  nome_ficheiro text,
++  tipo text,
++  tamanho_bytes integer,
++  chave_localizador text CONSTRAINT curso_documentos_chave_localizador_not_null NOT NULL,
++  url text,
++  tipo_mime text,
++  dados bytea,
++  metadados jsonb DEFAULT '{}'::jsonb CONSTRAINT curso_documentos_metadados_not_null NOT NULL
++);
++
++CREATE TABLE curso_textos (
++  id_curso text CONSTRAINT curso_textos_id_curso_not_null NOT NULL,
++  tipo text CONSTRAINT curso_textos_tipo_not_null NOT NULL,
++  ordem integer CONSTRAINT curso_textos_ordem_not_null NOT NULL,
++  texto text CONSTRAINT curso_textos_texto_not_null NOT NULL
++);
++
++CREATE TABLE cursos (
++  id text CONSTRAINT cursos_id_not_null NOT NULL,
++  titulo text CONSTRAINT cursos_titulo_not_null NOT NULL,
++  slug text CONSTRAINT cursos_slug_not_null NOT NULL,
++  descricao text CONSTRAINT cursos_descricao_not_null NOT NULL,
++  categoria text CONSTRAINT cursos_categoria_not_null NOT NULL,
++  dificuldade text DEFAULT 'Intermédio'::text CONSTRAINT cursos_dificuldade_not_null NOT NULL,
++  url_miniatura text,
++  posicao_miniatura text DEFAULT '50% 50%'::text,
++  url_banner text,
++  posicao_banner text DEFAULT '50% 50%'::text,
++  preco numeric(12,2) DEFAULT 0.0 CONSTRAINT cursos_preco_not_null NOT NULL,
++  e_publicado boolean DEFAULT true CONSTRAINT cursos_e_publicado_not_null NOT NULL,
++  estado_aprovacao text DEFAULT 'APPROVED'::text CONSTRAINT cursos_estado_aprovacao_not_null NOT NULL,
++  notas_admin text,
++  submetido_para_revisao_em timestamp with time zone,
++  revisto_em timestamp with time zone,
++  duracao_horas numeric DEFAULT 10.0 CONSTRAINT cursos_duracao_horas_not_null NOT NULL,
++  idioma text DEFAULT 'Português'::text CONSTRAINT cursos_idioma_not_null NOT NULL,
++  id_criador text CONSTRAINT cursos_id_criador_not_null NOT NULL,
++  id_espaco text,
++  modo_chamada_padrao text DEFAULT 'open'::text,
++  permitir_partilha_ecra_aluno boolean DEFAULT true,
++  permitir_camara_aluno boolean DEFAULT true,
++  criado_em timestamp with time zone CONSTRAINT cursos_criado_em_not_null NOT NULL,
++  atualizado_em timestamp with time zone CONSTRAINT cursos_atualizado_em_not_null NOT NULL,
++  preco_referencia numeric(12,2),
++  modo_progressao text DEFAULT 'instant'::text CONSTRAINT cursos_modo_progressao_not_null NOT NULL
++);
++
++CREATE TABLE inscricao_progresso_importado (
++  id_inscricao text CONSTRAINT inscricao_progresso_importado_id_inscricao_not_null NOT NULL,
++  percentagem numeric CONSTRAINT inscricao_progresso_importado_percentagem_not_null NOT NULL
++);
++
++CREATE TABLE inscricoes (
++  id text CONSTRAINT inscricoes_id_not_null NOT NULL,
++  id_utilizador text CONSTRAINT inscricoes_id_utilizador_not_null NOT NULL,
++  id_curso text CONSTRAINT inscricoes_id_curso_not_null NOT NULL,
++  inscrito_em timestamp with time zone CONSTRAINT inscricoes_inscrito_em_not_null NOT NULL,
++  concluido_em timestamp with time zone,
++  id_ultima_aula text,
++  esta_oculto boolean DEFAULT false CONSTRAINT inscricoes_esta_oculto_not_null NOT NULL
++);
++
++CREATE TABLE modulos_curso (
++  id text CONSTRAINT modulos_curso_id_not_null NOT NULL,
++  id_curso text CONSTRAINT modulos_curso_id_curso_not_null NOT NULL,
++  titulo text CONSTRAINT modulos_curso_titulo_not_null NOT NULL,
++  descricao text,
++  indice_ordem integer DEFAULT 0 CONSTRAINT modulos_curso_indice_ordem_not_null NOT NULL,
++  modo_desbloqueio text DEFAULT 'instant'::text CONSTRAINT modulos_curso_modo_desbloqueio_not_null NOT NULL
++);
++
++CREATE TABLE progresso_aulas (
++  id text CONSTRAINT progresso_aulas_id_not_null NOT NULL,
++  id_inscricao text CONSTRAINT progresso_aulas_id_inscricao_not_null NOT NULL,
++  id_aula text CONSTRAINT progresso_aulas_id_aula_not_null NOT NULL,
++  concluido boolean DEFAULT false CONSTRAINT progresso_aulas_concluido_not_null NOT NULL,
++  concluido_em timestamp with time zone
++);
++
++ALTER TABLE aulas ADD CONSTRAINT aulas_medidas_validas CHECK (((duracao_minutos >= 0) AND (indice_ordem >= 0)));
++
++ALTER TABLE aulas ADD CONSTRAINT aulas_pkey PRIMARY KEY (id);
++
++ALTER TABLE aulas ADD CONSTRAINT aulas_questionario_sem_copia CHECK (((tipo <> 'quiz'::text) OR (conteudo IS NULL)));
++
++ALTER TABLE aulas ADD CONSTRAINT aulas_tipo_valido CHECK ((tipo = ANY (ARRAY['video'::text, 'text'::text, 'article'::text, 'resource'::text, 'quiz'::text, 'project'::text])));
++
++ALTER TABLE categorias ADD CONSTRAINT categorias_nome_key UNIQUE (nome);
++
++ALTER TABLE categorias ADD CONSTRAINT categorias_pkey PRIMARY KEY (id);
++
++ALTER TABLE categorias ADD CONSTRAINT categorias_slug_key UNIQUE (slug);
++
++ALTER TABLE curso_documentos ADD CONSTRAINT curso_documentos_chave_localizador_check CHECK ((chave_localizador = ANY (ARRAY['url'::text, 'data'::text])));
++
++ALTER TABLE curso_documentos ADD CONSTRAINT curso_documentos_localizador_valido CHECK ((((url IS NOT NULL) AND (btrim(url) <> ''::text) AND (dados IS NULL) AND (tipo_mime IS NULL)) OR ((url IS NULL) AND (dados IS NOT NULL) AND (tipo_mime IS NOT NULL) AND (octet_length(dados) = tamanho_bytes))));
++
++ALTER TABLE curso_documentos ADD CONSTRAINT curso_documentos_metadados_check CHECK ((jsonb_typeof(metadados) = 'object'::text));
++
++ALTER TABLE curso_documentos ADD CONSTRAINT curso_documentos_ordem_check CHECK ((ordem > 0));
++
++ALTER TABLE curso_documentos ADD CONSTRAINT curso_documentos_pkey PRIMARY KEY (id_curso, ordem);
++
++ALTER TABLE curso_documentos ADD CONSTRAINT curso_documentos_tamanho_bytes_check CHECK ((tamanho_bytes >= 0));
++
++ALTER TABLE curso_textos ADD CONSTRAINT curso_textos_ordem_check CHECK ((ordem > 0));
++
++ALTER TABLE curso_textos ADD CONSTRAINT curso_textos_pkey PRIMARY KEY (id_curso, tipo, ordem);
++
++ALTER TABLE curso_textos ADD CONSTRAINT curso_textos_tipo_check CHECK ((tipo = ANY (ARRAY['objetivo'::text, 'requisito'::text])));
++
++ALTER TABLE cursos ADD CONSTRAINT cursos_duracao_valida CHECK (((duracao_horas >= (0)::numeric) AND (duracao_horas <= (10000)::numeric)));
++
++ALTER TABLE cursos ADD CONSTRAINT cursos_estado_valido CHECK ((estado_aprovacao = ANY (ARRAY['DRAFT'::text, 'PENDING'::text, 'APPROVED'::text, 'REJECTED'::text])));
++
++ALTER TABLE cursos ADD CONSTRAINT cursos_modo_progressao_check CHECK ((modo_progressao = ANY (ARRAY['instant'::text, 'modules'::text, 'sequential'::text])));
++
++ALTER TABLE cursos ADD CONSTRAINT cursos_pkey PRIMARY KEY (id);
++
++ALTER TABLE cursos ADD CONSTRAINT cursos_preco_referencia_valido CHECK (((preco_referencia IS NULL) OR (preco_referencia > preco)));
++
++ALTER TABLE cursos ADD CONSTRAINT cursos_preco_valido CHECK (((preco >= (0)::numeric) AND (preco <= 9999999999.99)));
++
++ALTER TABLE cursos ADD CONSTRAINT cursos_slug_key UNIQUE (slug);
++
++ALTER TABLE inscricao_progresso_importado ADD CONSTRAINT inscricao_progresso_importado_percentagem_check CHECK (((percentagem >= (0)::numeric) AND (percentagem <= (100)::numeric)));
++
++ALTER TABLE inscricao_progresso_importado ADD CONSTRAINT inscricao_progresso_importado_pkey PRIMARY KEY (id_inscricao);
++
++ALTER TABLE inscricoes ADD CONSTRAINT inscricoes_id_utilizador_id_curso_key UNIQUE (id_utilizador, id_curso);
++
++ALTER TABLE inscricoes ADD CONSTRAINT inscricoes_pkey PRIMARY KEY (id);
++
++ALTER TABLE modulos_curso ADD CONSTRAINT modulos_curso_pkey PRIMARY KEY (id);
++
++ALTER TABLE modulos_curso ADD CONSTRAINT modulos_desbloqueio_valido CHECK ((modo_desbloqueio = ANY (ARRAY['instant'::text, 'sequential'::text])));
++
++ALTER TABLE modulos_curso ADD CONSTRAINT modulos_ordem_valida CHECK ((indice_ordem >= 0));
++
++ALTER TABLE progresso_aulas ADD CONSTRAINT progresso_aulas_id_inscricao_id_aula_key UNIQUE (id_inscricao, id_aula);
++
++ALTER TABLE progresso_aulas ADD CONSTRAINT progresso_aulas_pkey PRIMARY KEY (id);
++
++ALTER TABLE aulas ADD CONSTRAINT aulas_id_modulo_fkey FOREIGN KEY (id_modulo) REFERENCES modulos_curso(id) ON DELETE CASCADE;
++
++ALTER TABLE curso_documentos ADD CONSTRAINT curso_documentos_id_curso_fkey FOREIGN KEY (id_curso) REFERENCES cursos(id) ON DELETE CASCADE;
++
++ALTER TABLE curso_textos ADD CONSTRAINT curso_textos_id_curso_fkey FOREIGN KEY (id_curso) REFERENCES cursos(id) ON DELETE CASCADE;
++
++ALTER TABLE cursos ADD CONSTRAINT cursos_categoria_fk FOREIGN KEY (categoria) REFERENCES categorias(slug);
++
++ALTER TABLE cursos ADD CONSTRAINT cursos_id_criador_fkey FOREIGN KEY (id_criador) REFERENCES utilizadores(id) ON DELETE CASCADE;
++
++ALTER TABLE inscricao_progresso_importado ADD CONSTRAINT inscricao_progresso_importado_id_inscricao_fkey FOREIGN KEY (id_inscricao) REFERENCES inscricoes(id) ON DELETE CASCADE;
++
++ALTER TABLE inscricoes ADD CONSTRAINT inscricoes_id_curso_fkey FOREIGN KEY (id_curso) REFERENCES cursos(id) ON DELETE CASCADE;
++
++ALTER TABLE inscricoes ADD CONSTRAINT inscricoes_id_utilizador_fkey FOREIGN KEY (id_utilizador) REFERENCES utilizadores(id) ON DELETE CASCADE;
++
++ALTER TABLE inscricoes ADD CONSTRAINT inscricoes_ultima_aula_fk FOREIGN KEY (id_ultima_aula) REFERENCES aulas(id) ON DELETE SET NULL;
++
++ALTER TABLE modulos_curso ADD CONSTRAINT modulos_curso_id_curso_fkey FOREIGN KEY (id_curso) REFERENCES cursos(id) ON DELETE CASCADE;
++
++ALTER TABLE progresso_aulas ADD CONSTRAINT progresso_aulas_id_aula_fkey FOREIGN KEY (id_aula) REFERENCES aulas(id) ON DELETE CASCADE;
++
++ALTER TABLE progresso_aulas ADD CONSTRAINT progresso_aulas_id_inscricao_fkey FOREIGN KEY (id_inscricao) REFERENCES inscricoes(id) ON DELETE CASCADE;
++
++CREATE INDEX idx_aulas_modulo ON aulas USING btree (id_modulo);
++
++CREATE INDEX cursos_espaco_idx ON cursos USING btree (id_espaco) WHERE (id_espaco IS NOT NULL);
++
++CREATE INDEX idx_cursos_aprovacao ON cursos USING btree (estado_aprovacao);
++
++CREATE INDEX idx_cursos_categoria ON cursos USING btree (categoria);
++
++CREATE INDEX idx_cursos_criador ON cursos USING btree (id_criador);
++
++CREATE INDEX idx_inscricoes_curso ON inscricoes USING btree (id_curso);
++
++CREATE INDEX idx_inscricoes_utilizador ON inscricoes USING btree (id_utilizador);
++
++CREATE INDEX idx_modulos_curso ON modulos_curso USING btree (id_curso);
++
++CREATE OR REPLACE FUNCTION nexo_associar_categoria()
++ RETURNS trigger
++ LANGUAGE plpgsql
++ SET search_path FROM CURRENT
++AS $function$
++BEGIN
++  NEW.categoria := nexo_garantir_categoria(NEW.categoria);
++  RETURN NEW;
++END;
++$function$;
++
++CREATE OR REPLACE FUNCTION nexo_documentos_curso(curso text)
++ RETURNS text
++ LANGUAGE sql
++ STABLE
++ SET search_path FROM CURRENT
++AS $function$
++  SELECT jsonb_agg(metadados || jsonb_strip_nulls(jsonb_build_object(
++    'id', referencia, 'title', titulo, 'fileName', nome_ficheiro, 'type', tipo, 'sizeBytes', tamanho_bytes,
++    chave_localizador, COALESCE(url, 'data:' || tipo_mime || ';base64,' || replace(encode(dados, 'base64'), chr(10), ''))
++  )) ORDER BY ordem)::text
++  FROM curso_documentos WHERE id_curso = curso;
++$function$;
++
++CREATE OR REPLACE FUNCTION nexo_extrair_documento(objeto jsonb)
++ RETURNS TABLE(referencia text, titulo text, nome_ficheiro text, tipo text, tamanho_bytes integer, chave_localizador text, url text, tipo_mime text, dados bytea, metadados jsonb)
++ LANGUAGE sql
++ IMMUTABLE STRICT
++AS $function$
++  WITH entrada AS (
++    SELECT CASE WHEN NULLIF(objeto->>'url', '') IS NOT NULL THEN 'url' ELSE 'data' END AS chave,
++      COALESCE(NULLIF(objeto->>'url', ''), objeto->>'data') AS localizador
++  ), extraido AS (
++    SELECT chave, localizador,
++      CASE WHEN localizador ~* '^data:[^;,]+;base64,'
++        THEN substring(split_part(localizador, ';', 1) FROM 6) END AS mime,
++      CASE WHEN localizador ~* '^data:[^;,]+;base64,'
++        THEN decode(substr(localizador, strpos(localizador, ',') + 1), 'base64') END AS ficheiro
++    FROM entrada
++  )
++  SELECT objeto->>'id', objeto->>'title', objeto->>'fileName', objeto->>'type',
++    COALESCE(octet_length(ficheiro), CASE WHEN objeto->>'sizeBytes' ~ '^[0-9]{1,9}$'
++      THEN (objeto->>'sizeBytes')::integer END),
++    chave, CASE WHEN ficheiro IS NULL THEN localizador END, mime, ficheiro,
++    objeto - ARRAY['id', 'title', 'fileName', 'type', 'sizeBytes', chave]
++  FROM extraido;
++$function$;
++
++CREATE OR REPLACE FUNCTION nexo_garantir_categoria(chave text)
++ RETURNS text
++ LANGUAGE plpgsql
++ SET search_path FROM CURRENT
++AS $function$
++DECLARE
++  categoria text := COALESCE(NULLIF(btrim(chave), ''), 'other');
++BEGIN
++  IF NOT EXISTS (SELECT 1 FROM categorias WHERE slug = categoria) THEN
++    INSERT INTO categorias (id, nome, slug)
++    VALUES ('categoria-' || md5(categoria), categoria, categoria)
++    ON CONFLICT DO NOTHING;
++    IF NOT EXISTS (SELECT 1 FROM categorias WHERE slug = categoria) THEN
++      INSERT INTO categorias (id, nome, slug)
++      VALUES ('categoria-' || md5(categoria), 'Categoria ' || md5(categoria), categoria)
++      ON CONFLICT (slug) DO NOTHING;
++    END IF;
++  END IF;
++  RETURN categoria;
++END;
++$function$;
++
++CREATE OR REPLACE FUNCTION nexo_guardar_materiais_curso(curso text, objetivos text, requisitos text, documentos text)
++ RETURNS void
++ LANGUAGE plpgsql
++ SET search_path FROM CURRENT
++AS $function$
++BEGIN
++  IF objetivos IS NOT NULL THEN
++    DELETE FROM curso_textos WHERE id_curso = curso AND tipo = 'objetivo';
++    INSERT INTO curso_textos (id_curso, tipo, ordem, texto)
++    SELECT curso, 'objetivo', item.ordem, item.texto
++    FROM jsonb_array_elements_text(nexo_lista_textos(objetivos)) WITH ORDINALITY AS item(texto, ordem);
++  END IF;
++  IF requisitos IS NOT NULL THEN
++    DELETE FROM curso_textos WHERE id_curso = curso AND tipo = 'requisito';
++    INSERT INTO curso_textos (id_curso, tipo, ordem, texto)
++    SELECT curso, 'requisito', item.ordem, item.texto
++    FROM jsonb_array_elements_text(nexo_lista_textos(requisitos)) WITH ORDINALITY AS item(texto, ordem);
++  END IF;
++  IF documentos IS NOT NULL THEN
++    DELETE FROM curso_documentos WHERE id_curso = curso;
++    INSERT INTO curso_documentos (id_curso, ordem, referencia, titulo, nome_ficheiro, tipo,
++      tamanho_bytes, chave_localizador, url, tipo_mime, dados, metadados)
++    SELECT curso, item.ordem, x.*
++    FROM jsonb_array_elements(documentos::jsonb) WITH ORDINALITY AS item(documento, ordem)
++    CROSS JOIN LATERAL nexo_extrair_documento(item.documento) x;
++  END IF;
++END;
++$function$;
++
++CREATE OR REPLACE FUNCTION nexo_lista_textos(entrada text)
++ RETURNS jsonb
++ LANGUAGE plpgsql
++ IMMUTABLE STRICT
++AS $function$
++DECLARE
++  dados jsonb;
++BEGIN
++  IF btrim(entrada) = '' THEN
++    RETURN '[]'::jsonb;
++  END IF;
++  BEGIN
++    dados := entrada::jsonb;
++  EXCEPTION WHEN invalid_text_representation THEN
++    RETURN jsonb_build_array(entrada);
++  END;
++  RETURN CASE WHEN jsonb_typeof(dados) = 'array' THEN dados ELSE jsonb_build_array(entrada) END;
++END;
++$function$;
++
++CREATE OR REPLACE FUNCTION nexo_percentagem_calculada(inscricao text, curso text)
++ RETURNS numeric
++ LANGUAGE sql
++ STABLE
++ SET search_path FROM CURRENT
++AS $function$
++  SELECT CASE WHEN count(*) = 0 THEN 0
++    WHEN count(p.id) = count(*) THEN 100
++    ELSE LEAST(99, round(100.0 * count(p.id) / count(*)))
++  END
++  FROM modulos_curso m JOIN aulas a ON a.id_modulo = m.id
++  LEFT JOIN progresso_aulas p ON p.id_aula = a.id AND p.id_inscricao = inscricao AND p.concluido
++  WHERE m.id_curso = curso;
++$function$;
++
++CREATE OR REPLACE FUNCTION nexo_textos_curso(curso text, tipo_texto text)
++ RETURNS text
++ LANGUAGE sql
++ STABLE
++ SET search_path FROM CURRENT
++AS $function$
++  SELECT jsonb_agg(texto ORDER BY ordem)::text
++  FROM curso_textos WHERE id_curso = curso AND tipo = tipo_texto;
++$function$;
++
++CREATE OR REPLACE FUNCTION nexo_verificar_curso_da_aula()
++ RETURNS trigger
++ LANGUAGE plpgsql
++ SET search_path FROM CURRENT
++AS $function$
++DECLARE
++  curso text;
++  aula text;
++BEGIN
++  IF TG_TABLE_NAME = 'inscricoes' THEN
++    curso := NEW.id_curso;
++    aula := NEW.id_ultima_aula;
++  ELSE
++    SELECT id_curso INTO curso FROM inscricoes WHERE id = NEW.id_inscricao;
++    aula := NEW.id_aula;
++  END IF;
++  IF aula IS NOT NULL AND NOT EXISTS (
++    SELECT 1 FROM aulas a JOIN modulos_curso m ON m.id = a.id_modulo
++    WHERE a.id = aula AND m.id_curso = curso
++  ) THEN
++    RAISE EXCEPTION 'A aula não pertence ao curso da inscrição.' USING ERRCODE = '23514';
++  END IF;
++  RETURN NEW;
++END;
++$function$;
++
++CREATE TRIGGER cursos_categoria_valida BEFORE INSERT OR UPDATE OF categoria ON cursos FOR EACH ROW EXECUTE FUNCTION nexo_associar_categoria();
++
++CREATE TRIGGER inscricao_ultima_aula_no_curso BEFORE INSERT OR UPDATE OF id_curso, id_ultima_aula ON inscricoes FOR EACH ROW EXECUTE FUNCTION nexo_verificar_curso_da_aula();
++
++CREATE TRIGGER progresso_aula_no_curso BEFORE INSERT OR UPDATE OF id_inscricao, id_aula ON progresso_aulas FOR EACH ROW EXECUTE FUNCTION nexo_verificar_curso_da_aula();
++
++CREATE VIEW lessons AS
++ SELECT id,
++    id_modulo AS "moduleId",
++    titulo AS title,
++    tipo AS type,
++        conteudo AS content,
++    url_video AS "videoUrl",
++    duracao_minutos AS "durationMin",
++    indice_ordem AS "orderIndex"
++   FROM aulas;
++
++CREATE VIEW categories AS
++ SELECT id,
++    nome AS name,
++    slug
++   FROM categorias;
++
++CREATE VIEW consulta_aulas AS
++ SELECT id,
++    "moduleId" AS "idModulo",
++    title,
++    type,
++    content,
++    "videoUrl" AS "urlVideo",
++    "durationMin" AS "duracaoMinutos",
++    "orderIndex" AS "indiceOrdem"
++   FROM lessons;
++
++CREATE VIEW consulta_cursos AS
++ SELECT id,
++    titulo AS title,
++    slug,
++    descricao AS description,
++    categoria AS category,
++    dificuldade AS difficulty,
++    url_miniatura AS "urlMiniatura",
++    posicao_miniatura AS "thumbnailPosition",
++    url_banner AS "urlCapa",
++    posicao_banner AS "posicaoCapa",
++    preco AS price,
++    (preco = 0::numeric)::integer AS "eGratuito",
++    e_publicado::integer AS "estaPublicado",
++    estado_aprovacao AS "estadoAprovacao",
++    notas_admin AS "notasAdministracao",
++    submetido_para_revisao_em AS "submetidoParaRevisaoEm",
++    revisto_em AS "revistoEm",
++    duracao_horas AS "duracaoHoras",
++    idioma AS language,
++    id_criador AS "idFormador",
++    id_espaco AS "idEspaco",
++    modo_chamada_padrao AS "modoChamadaPredefinido",
++    permitir_partilha_ecra_aluno::integer AS "permitirPartilhaEcraAluno",
++    permitir_camara_aluno::integer AS "permitirCamaraAluno",
++    nexo_textos_curso(id, 'objetivo'::text) AS "learningOutcomes",
++    nexo_textos_curso(id, 'requisito'::text) AS requirements,
++    nexo_documentos_curso(id) AS documents,
++    criado_em AS "criadoEm",
++    atualizado_em AS "atualizadoEm",
++    modo_progressao AS "modoProgressao"
++   FROM cursos;
++
++CREATE VIEW course_modules AS
++ SELECT id,
++    id_curso AS "courseId",
++    titulo AS title,
++    descricao AS description,
++    indice_ordem AS "orderIndex",
++    COALESCE(modo_desbloqueio, 'instant'::text) AS "dripMode"
++   FROM modulos_curso;
++
++CREATE VIEW courses AS
++ SELECT id,
++    titulo AS title,
++    slug,
++    descricao AS description,
++    categoria AS category,
++    dificuldade AS difficulty,
++    url_miniatura AS "thumbnailUrl",
++    posicao_miniatura AS "thumbnailPosition",
++    url_banner AS "bannerUrl",
++    posicao_banner AS "bannerPosition",
++    preco AS price,
++    (preco = 0::numeric)::integer AS "isFree",
++    e_publicado::integer AS "isPublished",
++    estado_aprovacao AS "approvalStatus",
++    notas_admin AS "adminNotes",
++    submetido_para_revisao_em AS "submittedForReviewAt",
++    revisto_em AS "reviewedAt",
++    duracao_horas AS "durationHours",
++    idioma AS language,
++    id_criador AS "creatorId",
++    id_espaco AS "spaceId",
++    modo_chamada_padrao AS "defaultCallMode",
++    permitir_partilha_ecra_aluno::integer AS "allowStudentScreenShare",
++    permitir_camara_aluno::integer AS "allowStudentCamera",
++    nexo_textos_curso(id, 'objetivo'::text) AS "learningOutcomes",
++    nexo_textos_curso(id, 'requisito'::text) AS requirements,
++    nexo_documentos_curso(id) AS documents,
++    criado_em AS "createdAt",
++    atualizado_em AS "updatedAt"
++   FROM cursos;
++
++CREATE VIEW enrollments AS
++ SELECT id,
++    id_utilizador AS "userId",
++    id_curso AS "courseId",
++    inscrito_em AS "enrolledAt",
++    concluido_em AS "completedAt",
++    COALESCE(( SELECT importado.percentagem
++           FROM inscricao_progresso_importado importado
++          WHERE importado.id_inscricao = inscricoes.id), nexo_percentagem_calculada(id, id_curso)) AS "progressPercent",
++    id_ultima_aula AS "lastLessonId",
++    esta_oculto::integer AS "isHidden"
++   FROM inscricoes;
++
++CREATE VIEW lesson_progress AS
++ SELECT id,
++    id_inscricao AS "enrollmentId",
++    id_aula AS "lessonId",
++    concluido::integer AS completed,
++    concluido_em AS "completedAt"
++   FROM progresso_aulas;
++
++CREATE VIEW consulta_categorias AS
++ SELECT id,
++    name,
++    slug
++   FROM categories;
++
++CREATE VIEW consulta_inscricoes AS
++ SELECT id,
++    "userId" AS "idUtilizador",
++    "courseId" AS "idCurso",
++    "enrolledAt" AS "inscritoEm",
++    "completedAt" AS "concluidoEm",
++    "progressPercent" AS "percentagemProgresso",
++    "lastLessonId" AS "idUltimaAula",
++    "isHidden" AS "estaOculto"
++   FROM enrollments;
++
++CREATE VIEW consulta_modulos_curso AS
++ SELECT id,
++    "courseId" AS "idCurso",
++    title,
++    description,
++    "orderIndex" AS "indiceOrdem",
++    "dripMode" AS "modoDesbloqueio"
++   FROM course_modules;
++
++CREATE VIEW consulta_progresso_aulas AS
++ SELECT id,
++    "enrollmentId" AS "idInscricao",
++    "lessonId" AS "idAula",
++    completed,
++    "completedAt" AS "concluidoEm"
++   FROM lesson_progress;
++
++INSERT INTO categorias (id, nome, slug)
++VALUES ('categoria-other', 'Outras áreas', 'other'),
++       ('categoria-programming', 'Programação', 'programming'),
++       ('categoria-design', 'Design', 'design'),
++       ('categoria-data', 'Dados e bases de dados', 'data'),
++       ('categoria-ai', 'Inteligência artificial', 'ai')
++ON CONFLICT DO NOTHING;
+diff --git a/backend/src/services/courseAccess.js b/backend/src/services/courseAccess.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..7125d56e108e354b8316a7ddb6e73cac09d3fbcd
+--- /dev/null
++++ b/backend/src/services/courseAccess.js
+@@ -0,0 +1,136 @@
++const { assincronoAlgum } = require('../utils/asyncCollections.js');
++const { consultarUm, consultarTodos } = require('../database/connection.js');
++
++async function podeGerirCurso(utilizador, curso) {
++  if (!utilizador?.id || !curso) return false;
++
++  return (
++    utilizador.role === 'ADMIN' ||
++    utilizador.id === curso.idFormador ||
++    Boolean(
++      await consultarUm(
++        'SELECT id FROM colaboradores_curso WHERE id_curso = $1 AND id_utilizador = $2',
++        [curso.id, utilizador.id],
++      ),
++    )
++  );
++}
++
++async function podeEstudarCurso(utilizador, curso) {
++  if (!utilizador?.id || !curso) return false;
++  if (await podeGerirCurso(utilizador, curso)) return true;
++
++  return Boolean(
++    await consultarUm(
++      'SELECT id FROM consulta_inscricoes WHERE "idCurso" = $1 AND "idUtilizador" = $2',
++      [curso.id, utilizador.id],
++    ),
++  );
++}
++
++async function aulaComCurso(aulaId) {
++  return await consultarUm(
++    'SELECT l.*, m."idCurso" FROM consulta_aulas l JOIN consulta_modulos_curso m ON m.id = l."idModulo" WHERE l.id = $1',
++    [aulaId],
++  );
++}
++
++function bloqueiosDoCurso(modulos, concluidas, modo) {
++  const bloqueios = new Map();
++  let pendenteCurso;
++
++  for (const modulo of modulos) {
++    const pendenteAnterior = pendenteCurso;
++    let pendenteModulo;
++    for (const aula of modulo.lessons) {
++      if (concluidas.has(aula.id)) continue;
++      const requisito = modo === 'sequential'
++        ? pendenteCurso
++        : (modo === 'modules' && pendenteAnterior) || (modulo.modoDesbloqueio === 'sequential' && pendenteModulo);
++      if (requisito) bloqueios.set(aula.id, requisito);
++      const pendente = aula.title || 'Aula anterior';
++      pendenteCurso ??= pendente;
++      pendenteModulo ??= pendente;
++    }
++  }
++  return bloqueios;
++}
++
++async function erroAcessoAula(utilizador, curso, aulaId) {
++  if (!utilizador?.id || !curso) return 'Inscreve-te no curso para aceder a esta aula.';
++  if (await podeGerirCurso(utilizador, curso)) return '';
++  const inscricao = await consultarUm(
++    'SELECT id FROM inscricoes WHERE id_curso = $1 AND id_utilizador = $2',
++    [curso.id, utilizador.id],
++  );
++  if (!inscricao) return 'Inscreve-te no curso para aceder a esta aula.';
++
++  const linhas = await consultarTodos(
++    `SELECT m.id AS modulo, m.modo_desbloqueio, a.id, a.titulo AS title, p.concluido
++      FROM modulos_curso m JOIN aulas a ON a.id_modulo = m.id
++      LEFT JOIN progresso_aulas p ON p.id_aula = a.id AND p.id_inscricao = $2
++      WHERE m.id_curso = $1 ORDER BY m.indice_ordem, m.id, a.indice_ordem, a.id`,
++    [curso.id, inscricao.id],
++  );
++  const modulos = new Map();
++  const concluidas = new Set();
++  for (const linha of linhas) {
++    if (!modulos.has(linha.modulo)) {
++      modulos.set(linha.modulo, { modoDesbloqueio: linha.modo_desbloqueio, lessons: [] });
++    }
++    modulos.get(linha.modulo).lessons.push(linha);
++    if (linha.concluido) concluidas.add(linha.id);
++  }
++  const requisito = bloqueiosDoCurso(modulos.values(), concluidas, curso.modoProgressao).get(aulaId);
++  return requisito ? `Conclui «${requisito}» para desbloquear esta aula.` : '';
++}
++
++async function podeAcessoEspaco(utilizador, espacoId) {
++  if (!utilizador?.id) return false;
++  const espaco = await consultarUm(
++    'SELECT id, "idProprietario", "ePrivado" FROM consulta_espacos WHERE id = $1',
++    [espacoId],
++  );
++  if (!espaco) return false;
++  if (utilizador.role === 'ADMIN' || utilizador.id === espaco.idProprietario) return true;
++  const cursos = await consultarTodos('SELECT * FROM consulta_cursos WHERE "idEspaco" = $1', [
++    espaco.id,
++  ]);
++  if (cursos.length)
++    return await assincronoAlgum(
++      cursos,
++      async (curso) => await podeEstudarCurso(utilizador, curso),
++    );
++
++  return Boolean(
++    await consultarUm(
++      'SELECT id FROM consulta_membros_espacos WHERE "idEspaco" = $1 AND "idUtilizador" = $2',
++      [espaco.id, utilizador.id],
++    ),
++  );
++}
++
++async function podeModerateEspaco(utilizador, espacoId) {
++  if (!utilizador?.id) return false;
++  const espaco = await consultarUm('SELECT "idProprietario" FROM consulta_espacos WHERE id = $1', [
++    espacoId,
++  ]);
++  if (!espaco) return false;
++
++  return (
++    utilizador.role === 'ADMIN' ||
++    utilizador.id === espaco.idProprietario ||
++    (await assincronoAlgum(
++      await consultarTodos('SELECT * FROM consulta_cursos WHERE "idEspaco" = $1', [espacoId]),
++      async (curso) => await podeGerirCurso(utilizador, curso),
++    ))
++  );
++}
++
++exports.podeGerirCurso = podeGerirCurso;
++exports.podeEstudarCurso = podeEstudarCurso;
++exports.aulaComCurso = aulaComCurso;
++exports.bloqueiosDoCurso = bloqueiosDoCurso;
++exports.erroAcessoAula = erroAcessoAula;
++exports.podeAcessoEspaco = podeAcessoEspaco;
++exports.podeModerateEspaco = podeModerateEspaco;
+diff --git a/backend/src/services/coursePricing.js b/backend/src/services/coursePricing.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..e30e6c2420b45bec675d09c511f458a401cb123a
+--- /dev/null
++++ b/backend/src/services/coursePricing.js
+@@ -0,0 +1,27 @@
++const { consultarUm, executar } = require('../database/connection');
++
++function validarPrecoReferencia(valor, preco, gratuito) {
++  if (gratuito || valor === null || valor === '') return null;
++  const numero = Math.round(Number(valor) * 100) / 100;
++  if (!Number.isFinite(numero) || numero <= Number(preco) || numero > 9999999999.99)
++    throw Object.assign(new Error('O preço anterior deve ser superior ao preço atual.'), {
++      status: 400,
++    });
++
++  return numero;
++}
++
++async function guardarPrecoReferencia(id, dados, preco, gratuito) {
++  if (dados.precoReferencia === undefined && !gratuito) return;
++  const valor = validarPrecoReferencia(dados.precoReferencia, preco, gratuito);
++
++  await executar('UPDATE cursos SET preco_referencia = $1 WHERE id = $2', [valor, id]);
++}
++
++async function obterPrecoReferencia(id) {
++  const curso = await consultarUm('SELECT preco_referencia FROM cursos WHERE id = $1', [id]);
++
++  return curso?.preco_referencia == null ? null : Number(curso.preco_referencia);
++}
++
++module.exports = { validarPrecoReferencia, guardarPrecoReferencia, obterPrecoReferencia };
+diff --git a/backend/src/services/coursePublishing.js b/backend/src/services/coursePublishing.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..fd66a83bf7c78e17a36021de5422b1827fe7f304
+--- /dev/null
++++ b/backend/src/services/coursePublishing.js
+@@ -0,0 +1,159 @@
++const { randomUUID } = require('node:crypto');
++const {
++  consultarUm,
++  consultarTodos,
++  executar,
++  transacao,
++  bloquearTransacao,
++} = require('../database/connection');
++const { podeGerirCurso } = require('./courseAccess');
++const { carregarAvaliacao } = require('./reviews');
++
++function fail(mensagem, estado = 400) {
++  throw Object.assign(new Error(mensagem), {
++    status: estado,
++  });
++}
++
++function verificarVersao(curso, expectedAtualizadoAt) {
++  if (expectedAtualizadoAt !== undefined && typeof expectedAtualizadoAt !== 'string')
++    fail('Versão do curso inválida.');
++  if (expectedAtualizadoAt && expectedAtualizadoAt !== curso.atualizadoEm)
++    fail('O curso foi alterado entretanto. Atualize a página e reveja a versão atual.', 409);
++}
++
++async function validarCursoParaRevisao(curso) {
++  if (!curso.title?.trim() || !curso.description?.trim() || !curso.category?.trim())
++    fail('Preencha o título, a descrição e a categoria antes de enviar o curso para revisão.');
++  if (!curso.eGratuito && !(curso.price > 0))
++    fail('Defina um preço superior a zero para um curso pago.');
++  const modulos = await consultarTodos(
++    'SELECT * FROM consulta_modulos_curso WHERE "idCurso" = $1',
++    [curso.id],
++  );
++  if (!modulos.length)
++    fail('Adicione pelo menos um módulo com aulas antes de enviar para revisão.');
++  for (const modulo of modulos) {
++    const aulas = await consultarTodos('SELECT * FROM consulta_aulas WHERE "idModulo" = $1', [
++      modulo.id,
++    ]);
++    if (!modulo.title?.trim() || !aulas.length)
++      fail('Cada módulo deve ter um título e pelo menos uma aula.');
++    for (const aula of aulas) {
++      if (!aula.title?.trim()) fail('Todas as aulas precisam de um título.');
++      if (aula.type === 'video' && !aula.urlVideo?.trim())
++        fail(`Adicione o vídeo da aula "${aula.title}".`);
++      if (aula.type === 'quiz') {
++        const questionario = await carregarAvaliacao(aula.id);
++        if (!questionario?.questions?.length)
++          fail(`Adicione perguntas ao questionário "${aula.title}".`);
++        for (const pergunta of questionario.questions) {
++          if (!pergunta.question?.trim())
++            fail(`Preencha os enunciados do questionário "${aula.title}".`);
++          if (
++            pergunta.type !== 'open-ended' &&
++            (pergunta.options.length < 2 ||
++              pergunta.options.some((opcao) => !opcao.text.trim()) ||
++              !pergunta.options.some((opcao) => opcao.isCorrect))
++          )
++            fail(`Defina as opções e a resposta correta do questionário "${aula.title}".`);
++        }
++      } else if (aula.type !== 'video' && !aula.content?.trim())
++        fail(`Preencha o conteúdo da aula "${aula.title}".`);
++    }
++  }
++}
++
++async function notify(utilizadorId, titulo, conteudo, ligacao) {
++  await executar(
++    "INSERT INTO notificacoes(id,id_utilizador,tipo,titulo,conteudo,ligacao,esta_lida,criado_em) VALUES($1,$2,'system',$3,$4,$5,false,$6)",
++    [randomUUID(), utilizadorId, titulo, conteudo, ligacao, new Date().toISOString()],
++  );
++}
++
++async function submeterCurso(utilizador, id) {
++  return transacao(async () => {
++    await bloquearTransacao(`course-community:${id}`);
++
++    const curso = await consultarUm('SELECT * FROM consulta_cursos WHERE id=$1', [id]);
++    if (!curso) fail('Curso não encontrado.', 404);
++    if (!(await podeGerirCurso(utilizador, curso)))
++      fail('Sem permissão para submeter este curso.', 403);
++    if (curso.estadoAprovacao === 'PENDING')
++      return {
++        estadoAprovacao: 'PENDING',
++        message: 'O curso já aguarda revisão.',
++      };
++    if (curso.estadoAprovacao === 'APPROVED')
++      fail('Este curso já está aprovado. Guarde primeiro as alterações.', 409);
++    if (curso.estadoAprovacao === 'REJECTED')
++      fail('Guarde as correções antes de voltar a enviar o curso.', 409);
++    await validarCursoParaRevisao(curso);
++
++    const agora = new Date().toISOString();
++
++    await executar(
++      "UPDATE cursos SET estado_aprovacao='PENDING', e_publicado=false, submetido_para_revisao_em=$1, atualizado_em=$1 WHERE id=$2",
++      [agora, id],
++    );
++
++    const administradores = await consultarTodos(
++      'SELECT id FROM consulta_utilizadores WHERE role=\'ADMIN\' AND "estaSuspenso"=0',
++    );
++    for (const administracao of administradores)
++      await notify(
++        administracao.id,
++        'Curso para revisão',
++        `O curso "${curso.title}" aguarda revisão.`,
++        '/admin?tab=courses',
++      );
++
++    return {
++      estadoAprovacao: 'PENDING',
++      message: 'Curso enviado para revisão.',
++    };
++  });
++}
++
++async function reverCurso(id, acao, entrada = {}) {
++  const notas = entrada.notes ?? (acao === 'APPROVED' ? 'Curso aprovado pela administração.' : '');
++  if (typeof notas !== 'string' || !notas.trim() || notas.length > 2000)
++    fail('Escreva um feedback entre 1 e 2000 caracteres.');
++
++  return transacao(async () => {
++    await bloquearTransacao(`course-community:${id}`);
++
++    const curso = await consultarUm('SELECT * FROM consulta_cursos WHERE id=$1', [id]);
++    if (!curso) fail('Curso não encontrado.', 404);
++    verificarVersao(curso, entrada.atualizadoEmEsperado);
++    if (
++      curso.estadoAprovacao !== 'PENDING' &&
++      !(acao === 'REJECTED' && curso.estadoAprovacao === 'APPROVED')
++    )
++      fail('O estado do curso mudou. Atualize a lista antes de tomar uma decisão.', 409);
++    if (acao === 'APPROVED') await validarCursoParaRevisao(curso);
++    const agora = new Date().toISOString();
++
++    await executar(
++      'UPDATE cursos SET estado_aprovacao=$1,e_publicado=$2,notas_admin=$3,revisto_em=$4,atualizado_em=$4 WHERE id=$5',
++      [acao, acao === 'APPROVED' ? 1 : 0, notas.trim(), agora, id],
++    );
++    await notify(
++      curso.idFormador,
++      acao === 'APPROVED' ? 'Curso aprovado e publicado' : 'Alterações solicitadas ao curso',
++      `"${curso.title}": ${notas.trim()}`,
++      `/formador/cursos/${id}/editar`,
++    );
++
++    return {
++      success: true,
++      estadoAprovacao: acao,
++      message:
++        acao === 'APPROVED' ? 'Curso aprovado e publicado.' : 'Feedback enviado ao formador.',
++    };
++  });
++}
++
++exports.verificarVersao = verificarVersao;
++exports.submeterCurso = submeterCurso;
++exports.reverCurso = reverCurso;
+diff --git a/backend/src/services/progress.js b/backend/src/services/progress.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..7f9034a12d0ccf079607e68c2d05d693a5eb38d1
+--- /dev/null
++++ b/backend/src/services/progress.js
+@@ -0,0 +1,184 @@
++const { assincronoTodos } = require('../utils/asyncCollections.js');
++const { randomUUID } = require('node:crypto');
++const {
++  consultarUm,
++  consultarTodos,
++  executar,
++  transacao,
++  bloquearTransacao,
++} = require('../database/connection.js');
++const { temAprovadoAvaliacao } = require('./reviews.js');
++const { erroAcessoAula } = require('./courseAccess.js');
++const falha = (estado, mensagem) =>
++  Object.assign(new Error(mensagem), {
++    status: estado,
++  });
++
++async function podeEmitirCertificado(utilizadorId, cursoId) {
++  const inscricao = await consultarUm(
++    'SELECT id FROM consulta_inscricoes WHERE "idUtilizador" = $1 AND "idCurso" = $2',
++    [utilizadorId, cursoId],
++  );
++  if (!inscricao) return false;
++  const aulas = await consultarTodos(
++    'SELECT l.id, l.type FROM consulta_aulas l JOIN consulta_modulos_curso m ON m.id = l."idModulo" WHERE m."idCurso" = $1',
++    [cursoId],
++  );
++
++  return (
++    aulas.length > 0 &&
++    (await assincronoTodos(
++      aulas,
++      async (aula) =>
++        (await consultarUm(
++          'SELECT id FROM consulta_progresso_aulas WHERE "idInscricao" = $1 AND "idAula" = $2 AND completed = 1',
++          [inscricao.id, aula.id],
++        )) &&
++        (aula.type !== 'quiz' || (await temAprovadoAvaliacao(utilizadorId, aula.id))) &&
++        (aula.type !== 'project' ||
++          Boolean(
++            await consultarUm(
++              "SELECT id FROM submissoes_projeto WHERE id_utilizador = $1 AND id_aula = $2 AND estado = 'APPROVED'",
++              [utilizadorId, aula.id],
++            ),
++          )),
++    ))
++  );
++}
++
++async function emitirCertificado(utilizadorId, cursoId) {
++  return await transacao(async () => {
++    await bloquearTransacao(`certificate:${utilizadorId}:${cursoId}`);
++    if (!(await podeEmitirCertificado(utilizadorId, cursoId)))
++      throw falha(400, 'Conclua todas as aulas e avaliações antes de pedir o certificado.');
++    const existente = await consultarUm(
++      'SELECT * FROM consulta_certificados WHERE "idUtilizador" = $1 AND "idCurso" = $2',
++      [utilizadorId, cursoId],
++    );
++    if (existente) return existente;
++    const utilizador = await consultarUm('SELECT name FROM consulta_utilizadores WHERE id = $1', [
++      utilizadorId,
++    ]);
++    const curso = await consultarUm('SELECT title FROM consulta_cursos WHERE id = $1', [cursoId]);
++    const id = randomUUID();
++
++    await executar(
++      'INSERT INTO certificados (id, id_utilizador, id_curso, nome_destinatario, titulo_curso, id_credencial, emitido_em) VALUES ($1, $2, $3, $4, $5, $6, $7)',
++      [
++        id,
++        utilizadorId,
++        cursoId,
++        utilizador.name,
++        curso.title,
++        `NEXO-${randomUUID().replaceAll('-', '').toUpperCase()}`,
++        new Date().toISOString(),
++      ],
++    );
++
++    return await consultarUm('SELECT * FROM consulta_certificados WHERE id = $1', [id]);
++  });
++}
++
++async function concluirAula(utilizador, cursoIdentificador, aulaId) {
++  return await transacao(async () => {
++    const curso = await consultarUm('SELECT * FROM consulta_cursos WHERE id = $1 OR slug = $2', [
++      cursoIdentificador,
++      cursoIdentificador,
++    ]);
++    if (!curso) throw falha(404, 'Curso não encontrado.');
++    await bloquearTransacao(`enrollment:${utilizador.id}:${curso.id}`);
++
++    const aula = await consultarUm(
++      'SELECT l.* FROM consulta_aulas l JOIN consulta_modulos_curso m ON m.id = l."idModulo" WHERE l.id = $1 AND m."idCurso" = $2',
++      [aulaId, curso.id],
++    );
++    if (!aula) throw falha(404, 'Aula não encontrada neste curso.');
++    const erroAcesso = await erroAcessoAula(utilizador, curso, aula.id);
++    if (erroAcesso) throw falha(403, erroAcesso);
++    if (aula.type === 'quiz' && !(await temAprovadoAvaliacao(utilizador.id, aulaId)))
++      throw falha(403, 'Obtenha aprovação no questionário antes de concluir esta aula.');
++    if (
++      aula.type === 'project' &&
++      !(await consultarUm(
++        "SELECT id FROM submissoes_projeto WHERE id_utilizador = $1 AND id_aula = $2 AND estado = 'APPROVED'",
++        [utilizador.id, aula.id],
++      ))
++    )
++      throw falha(403, 'O projeto deve ser aprovado pelo formador.');
++    let inscricao = await consultarUm(
++      'SELECT * FROM consulta_inscricoes WHERE "idUtilizador" = $1 AND "idCurso" = $2',
++      [utilizador.id, curso.id],
++    );
++    const agora = new Date().toISOString();
++    if (!inscricao) {
++      await executar(
++        'INSERT INTO inscricoes (id, id_utilizador, id_curso, inscrito_em) VALUES ($1, $2, $3, $4)',
++        [randomUUID(), utilizador.id, curso.id, agora],
++      );
++      inscricao = await consultarUm(
++        'SELECT * FROM consulta_inscricoes WHERE "idUtilizador" = $1 AND "idCurso" = $2',
++        [utilizador.id, curso.id],
++      );
++    }
++
++    const progresso = await consultarUm(
++      'SELECT * FROM consulta_progresso_aulas WHERE "idInscricao" = $1 AND "idAula" = $2',
++      [inscricao.id, aulaId],
++    );
++    if (!progresso?.completed) {
++      if (progresso)
++        await executar(
++          'UPDATE progresso_aulas SET concluido = true, concluido_em = $1 WHERE id = $2',
++          [agora, progresso.id],
++        );
++      else
++        await executar(
++          'INSERT INTO progresso_aulas (id, id_inscricao, id_aula, concluido, concluido_em) VALUES ($1, $2, $3, true, $4)',
++          [randomUUID(), inscricao.id, aulaId, agora],
++        );
++    }
++
++    const aulas = await consultarTodos(
++      'SELECT l.id FROM consulta_aulas l JOIN consulta_modulos_curso m ON m.id = l."idModulo" WHERE m."idCurso" = $1',
++      [curso.id],
++    );
++    const progressoRegistos = await consultarTodos(
++      'SELECT * FROM consulta_progresso_aulas WHERE "idInscricao" = $1',
++      [inscricao.id],
++    );
++    const done = new Set(
++      progressoRegistos
++        .filter((registo) => registo.completed === 1)
++        .map((registo) => registo.idAula),
++    );
++    const concluidoContar = aulas.filter((registo) => done.has(registo.id)).length;
++    const todosConcluido = aulas.length > 0 && concluidoContar === aulas.length;
++    await executar(
++      'UPDATE inscricoes SET concluido_em = $1, id_ultima_aula = $2 WHERE id = $3',
++      [todosConcluido ? inscricao.concluidoEm || agora : null, aulaId, inscricao.id],
++    );
++    await executar('DELETE FROM inscricao_progresso_importado WHERE id_inscricao = $1', [inscricao.id]);
++
++    const certificado =
++      todosConcluido && (await podeEmitirCertificado(utilizador.id, curso.id))
++        ? await emitirCertificado(utilizador.id, curso.id)
++        : null;
++
++    return {
++      certificate: certificado,
++      enrollment: {
++        ...(await consultarUm('SELECT * FROM consulta_inscricoes WHERE id = $1', [inscricao.id])),
++        lessonProgresses: progressoRegistos.map((registo) => ({
++          ...registo,
++          isCompleted: Boolean(registo.completed),
++        })),
++      },
++      completedCount: concluidoContar,
++      totalCount: aulas.length,
++    };
++  });
++}
++
++exports.podeEmitirCertificado = podeEmitirCertificado;
++exports.emitirCertificado = emitirCertificado;
++exports.concluirAula = concluirAula;
+diff --git a/backend/src/utils/courseCategories.js b/backend/src/utils/courseCategories.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..3a326378a1dc6f1eac32cccaedbd8fcfb18d3529
+--- /dev/null
++++ b/backend/src/utils/courseCategories.js
+@@ -0,0 +1,31 @@
++const categorias = {
++  programming: ['programação', 'programacao', 'programação & software'],
++  design: ['design & criatividade', 'ui/ux'],
++  ai: ['ia', 'ai & data', 'ia & dados'],
++  data: ['dados', 'dados & bases de dados'],
++  cloud: ['cloud & devops', 'devops'],
++  cybersecurity: ['cibersegurança', 'ciberseguranca'],
++  business: ['negócios & gestão'],
++  marketing: ['marketing & vendas'],
++  languages: ['línguas & idiomas'],
++  finance: ['finanças & economia'],
++  health: ['saúde & bem-estar'],
++  'personal-development': ['desenvolvimento pessoal'],
++  photography: ['fotografia & vídeo'],
++  science: ['ciências & engenharia'],
++  cooking: ['gastronomia & culinária'],
++  music: ['música & produção áudio'],
++  law: ['direito & sociedade'],
++  other: ['outras áreas'],
++};
++
++function aliasesParaCategoria(valor) {
++  const chave = valor.trim().toLowerCase();
++  const entrada = Object.entries(categorias).find(
++    ([id, aliases]) => id === chave || aliases.includes(chave),
++  );
++
++  return entrada ? [entrada[0], ...entrada[1]] : [chave];
++}
++
++exports.aliasesParaCategoria = aliasesParaCategoria;
+diff --git a/backend/src/validation/content.js b/backend/src/validation/content.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..684f179aa781ae9fca6767d0c1cf91a9f9cdc4cd
+--- /dev/null
++++ b/backend/src/validation/content.js
+@@ -0,0 +1,264 @@
++function isSeguroImagem(valor, { allowEmpty = true } = {}) {
++  if (typeof valor !== 'string') return false;
++  if (!valor) return allowEmpty;
++  if (valor.length > 2800000 || /[\u0000-\u001f]/.test(valor)) return false;
++  if (valor.startsWith('data:')) {
++    const match = /^data:image\/(png|jpeg|webp);base64,([a-z\d+/]+={0,2})$/i.exec(valor);
++    if (!match) return false;
++    const bytes = Buffer.from(match[2], 'base64');
++    if (match[1].toLowerCase() === 'png')
++      return bytes.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
++    if (match[1].toLowerCase() === 'jpeg')
++      return bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255;
++
++    return bytes.toString('ascii', 0, 4) === 'RIFF' && bytes.toString('ascii', 8, 12) === 'WEBP';
++  }
++
++  if (valor.startsWith('/') && !valor.startsWith('//') && !valor.includes('\\')) return true;
++  try {
++    const url = new URL(valor);
++
++    return (
++      ['http:', 'https:'].includes(url.protocol) &&
++      !url.username &&
++      !url.password &&
++      valor.length <= 2000
++    );
++  } catch {
++    return false;
++  }
++}
++
++function isSeguroCapa(valor) {
++  return (
++    isSeguroImagem(valor) ||
++    (typeof valor === 'string' &&
++      (/^#[\da-f]{3,8}$/i.test(valor) ||
++        /^gradient-(nexo|indigo|emerald|sunset|dusk|aurora|midnight)$/.test(valor) ||
++        /^(rgb|hsl)a?\([\d\s.,%/+-]+\)$/i.test(valor)))
++  );
++}
++
++function validarCursoBody(pedido, resposta, seguinte) {
++  const body = pedido.body || {};
++  if (body.modoProgressao !== undefined && !['instant', 'modules', 'sequential'].includes(body.modoProgressao)) {
++    return resposta.status(400).json({ error: 'Escolhe uma ordem de aprendizagem válida.' });
++  }
++  if (
++    body.duracaoHoras !== undefined &&
++    (typeof body.duracaoHoras !== 'number' ||
++      !Number.isFinite(body.duracaoHoras) ||
++      body.duracaoHoras < 0 ||
++      body.duracaoHoras > 10000)
++  )
++    return resposta.status(400).json({
++      error: 'A duração do curso deve estar entre 0 e 10 000 horas.',
++    });
++  if (
++    body.modoChamadaPredefinido !== undefined &&
++    !['open', 'stage', 'qa'].includes(body.modoChamadaPredefinido)
++  )
++    return resposta.status(400).json({
++      error: 'Modo de chamada inválido.',
++    });
++  if (body.hasCommunity !== undefined && typeof body.hasCommunity !== 'boolean')
++    return resposta.status(400).json({
++      error: 'Indique se o curso tem comunidade.',
++    });
++  if (body.hasCommunity === false && body.idEspaco)
++    return resposta.status(400).json({
++      error: 'Um curso sem comunidade não pode ter um espaço associado.',
++    });
++  if (
++    body.title !== undefined &&
++    (typeof body.title !== 'string' || body.title.trim().length < 2 || body.title.length > 160)
++  )
++    return resposta.status(400).json({
++      error: 'O título deve ter entre 2 e 160 caracteres.',
++    });
++  if (
++    body.description !== undefined &&
++    (typeof body.description !== 'string' || body.description.length > 20000)
++  )
++    return resposta.status(400).json({
++      error: 'Descrição inválida (limite de 20 000 caracteres).',
++    });
++  for (const chave of [
++    'eGratuito',
++    'estaPublicado',
++    'permitirPartilhaEcraAluno',
++    'permitirCamaraAluno',
++  ])
++    if (body[chave] !== undefined && ![true, false, 0, 1].includes(body[chave]))
++      return resposta.status(400).json({
++        error: 'Opção de curso inválida.',
++      });
++  for (const chave of ['urlMiniatura', 'urlCapa'])
++    if (body[chave] !== undefined && !isSeguroImagem(body[chave]))
++      return resposta.status(400).json({
++        error: 'Imagem de curso inválida. Use JPG, PNG ou WebP, ou um link http/https.',
++      });
++  if (
++    body.price !== undefined &&
++    (typeof body.price !== 'number' ||
++      !Number.isFinite(body.price) ||
++      body.price < 0 ||
++      Math.abs(body.price * 100 - Math.round(body.price * 100)) > 0.000001 ||
++      body.price > 100000)
++  )
++    return resposta.status(400).json({
++      error: 'Use um preço válido com um máximo de duas casas decimais.',
++    });
++  if (
++    body.modules !== undefined &&
++    (!Array.isArray(body.modules) ||
++      body.modules.length > 50 ||
++      body.modules.some(
++        (m) => !m || typeof m !== 'object' || !Array.isArray(m.lessons) || m.lessons.length > 100,
++      ))
++  )
++    return resposta.status(400).json({
++      error: 'Estrutura de módulos inválida (máximo de 50 módulos e 100 aulas por módulo).',
++    });
++  for (const chave of [
++    'category',
++    'difficulty',
++    'language',
++    'modoChamadaPredefinido',
++    'thumbnailPosition',
++    'posicaoCapa',
++  ]) {
++    if (body[chave] !== undefined && (typeof body[chave] !== 'string' || body[chave].length > 160))
++      return resposta.status(400).json({
++        error: 'Dados de curso inválidos.',
++      });
++  }
++
++  for (const chave of ['learningOutcomes', 'requirements'])
++    if (
++      body[chave] !== undefined &&
++      (!Array.isArray(body[chave]) ||
++        body[chave].length > 50 ||
++        body[chave].some((valor) => typeof valor !== 'string' || valor.length > 1000))
++    )
++      return resposta.status(400).json({
++        error: 'Objetivos e requisitos devem ser listas com até 50 textos de 1000 caracteres.',
++      });
++  const seguroUrl = (valor) => {
++    try {
++      const url = new URL(valor);
++
++      return (
++        ['http:', 'https:'].includes(url.protocol) &&
++        !url.username &&
++        !url.password &&
++        valor.length <= 2000
++      );
++    } catch {
++      return false;
++    }
++  };
++
++  const aulas = (body.modules || []).flatMap((modulo) => modulo.lessons);
++  for (const listar of [body.modules || [], aulas, body.channels || []]) {
++    if (!Array.isArray(listar)) continue;
++    const ids = listar.filter((item) => item?.id !== undefined).map((item) => item.id);
++    if (
++      ids.some((id) => typeof id !== 'string' || id.length > 160) ||
++      new Set(ids).size !== ids.length
++    )
++      return resposta.status(400).json({
++        error: 'Os identificadores dos módulos, aulas e canais devem ser válidos e únicos.',
++      });
++  }
++
++  if (
++    aulas.length > 500 ||
++    aulas.some(
++      (aula) =>
++        !aula ||
++        typeof aula.title !== 'string' ||
++        aula.title.length > 200 ||
++        !['video', 'text', 'article', 'resource', 'quiz', 'project'].includes(aula.type) ||
++        (aula.duracaoMinutos !== undefined &&
++          (!Number.isFinite(Number(aula.duracaoMinutos)) ||
++            Number(aula.duracaoMinutos) < 0 ||
++            Number(aula.duracaoMinutos) > 10000)) ||
++        (aula.urlVideo && !seguroUrl(aula.urlVideo)) ||
++        JSON.stringify(aula.content || aula.richArticle || aula.customData || '').length > 100000 ||
++        (aula.quiz &&
++          (!Array.isArray(aula.quiz.questions) ||
++            aula.quiz.questions.length > 100 ||
++            aula.quiz.questions.some(
++              (pergunta) =>
++                !pergunta ||
++                typeof pergunta.question !== 'string' ||
++                pergunta.question.length > 2000 ||
++                (pergunta.options &&
++                  (!Array.isArray(pergunta.options) ||
++                    pergunta.options.length > 10 ||
++                    pergunta.options.some((opcao) =>
++                      typeof opcao === 'string'
++                        ? opcao.length > 4000
++                        : !opcao || typeof opcao.text !== 'string' || opcao.text.length > 4000,
++                    ))),
++            ))),
++    )
++  )
++    return resposta.status(400).json({
++      error:
++        'Conteúdo das aulas inválido. Use até 500 aulas por curso e 100 perguntas por questionário.',
++    });
++  if (
++    body.channels !== undefined &&
++    (!Array.isArray(body.channels) ||
++      body.channels.length > 100 ||
++      body.channels.some(
++        (canal) => !canal || typeof canal.name !== 'string' || canal.name.length > 80,
++      ))
++  )
++    return resposta.status(400).json({
++      error: 'Canais inválidos.',
++    });
++  if (body.documents !== undefined) {
++    if (!Array.isArray(body.documents) || body.documents.length > 20)
++      return resposta.status(400).json({
++        error: 'Use até 20 documentos por curso.',
++      });
++    let total = 0;
++    for (const documento of body.documents) {
++      const valor = documento?.url || documento?.data;
++      if (typeof valor !== 'string')
++        return resposta.status(400).json({
++          error: 'Documento inválido.',
++        });
++      if (seguroUrl(valor)) continue;
++      const match =
++        /^data:(application\/pdf|image\/(png|jpeg|webp)|text\/plain);base64,([a-z\d+/]+={0,2})$/i.exec(
++          valor,
++        );
++      if (!match)
++        return resposta.status(400).json({
++          error: 'Use PDF, TXT, JPG, PNG ou WebP, ou uma ligação http/https.',
++        });
++      const bytes = Buffer.from(match[3], 'base64');
++
++      total += bytes.length;
++      if (
++        bytes.length > 2 * 1024 * 1024 ||
++        total > 4 * 1024 * 1024 ||
++        (match[1] === 'application/pdf' && bytes.toString('ascii', 0, 5) !== '%PDF-') ||
++        (match[2] && !isSeguroImagem(valor))
++      )
++        return resposta.status(400).json({
++          error: 'Use ficheiros válidos até 2 MB e 4 MB de documentos no total.',
++        });
++    }
++  }
++
++  return seguinte();
++}
++
++exports.isSeguroImagem = isSeguroImagem;
++exports.isSeguroCapa = isSeguroCapa;
++exports.validarCursoBody = validarCursoBody;

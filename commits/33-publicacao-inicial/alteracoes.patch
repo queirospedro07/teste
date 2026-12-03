@@ -1,0 +1,106 @@
+From 140526eb3642d8e37feec32a0bed1a87b9493003 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Mariana=20Rocha=20=28Simula=C3=A7=C3=A3o=29?=
+ <mariana.rocha@example.invalid>
+Date: Wed, 25 Nov 2026 16:40:00 +0000
+Subject: [PATCH] =?UTF-8?q?Configurar=20a=20compila=C3=A7=C3=A3o=20e=20a?=
+ =?UTF-8?q?=20publica=C3=A7=C3=A3o?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Preparar o frontend estático para a Vercel, a API para o Render e metadados associados ao domínio. Definir variáveis públicas e de servidor por ambiente.
+---
+ frontend/vercel.json | 40 ++++++++++++++++++++++++++++++++++++++++
+ render.yaml          | 36 ++++++++++++++++++++++++++++++++++++
+ 2 files changed, 76 insertions(+)
+ create mode 100644 frontend/vercel.json
+ create mode 100644 render.yaml
+
+diff --git a/frontend/vercel.json b/frontend/vercel.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..00ed2ac2fe52c4ca09cd0384f8ea77649259ed07
+--- /dev/null
++++ b/frontend/vercel.json
+@@ -0,0 +1,40 @@
++{
++  "outputDirectory": "dist",
++  "headers": [
++    {
++      "source": "/(.*)",
++      "headers": [
++        {
++          "key": "X-Content-Type-Options",
++          "value": "nosniff"
++        },
++        {
++          "key": "X-Frame-Options",
++          "value": "DENY"
++        },
++        {
++          "key": "Referrer-Policy",
++          "value": "strict-origin-when-cross-origin"
++        },
++        {
++          "key": "Permissions-Policy",
++          "value": "camera=(self), microphone=(self), display-capture=(self), geolocation=()"
++        },
++        {
++          "key": "Strict-Transport-Security",
++          "value": "max-age=31536000; includeSubDomains"
++        }
++      ]
++    }
++  ],
++  "rewrites": [
++    {
++      "source": "/(.*)",
++      "destination": "/index.html"
++    }
++  ],
++  "$schema": "https://openapi.vercel.sh/vercel.json",
++  "framework": "vite",
++  "installCommand": "npm ci",
++  "buildCommand": "npm run build"
++}
+diff --git a/render.yaml b/render.yaml
+new file mode 100644
+index 0000000000000000000000000000000000000000..b847afd918ae58c047984764fd057f94f342c704
+--- /dev/null
++++ b/render.yaml
+@@ -0,0 +1,36 @@
++services:
++  - type: web
++    name: nexo-api
++    runtime: node
++    plan: free
++    rootDir: backend
++    buildCommand: npm ci --omit=dev
++    startCommand: npm start
++    healthCheckPath: /api/estado
++    envVars:
++      - key: NODE_VERSION
++        value: '24'
++      - key: NODE_ENV
++        value: production
++      - key: HOST
++        value: 0.0.0.0
++      - key: DATABASE_URL
++        sync: false
++      - key: PGSSL
++        value: 'false'
++      - key: JWT_SECRET
++        generateValue: true
++      - key: JWT_EXPIRES_IN
++        value: 24h
++      - key: CLIENT_URL
++        sync: false
++      - key: FRONTEND_URL
++        sync: false
++      - key: TRUST_PROXY_HOPS
++        value: '1'
++      - key: ENABLE_DEMO_LOGIN
++        value: 'false'
++      - key: LOCAL_POSTGRES_DOCKER
++        value: 'false'
++      - key: ENABLE_PAYMENT_SIMULATION
++        value: 'false'

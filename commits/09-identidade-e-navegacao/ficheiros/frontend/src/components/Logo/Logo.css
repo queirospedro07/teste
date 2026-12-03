@@ -1,0 +1,35 @@
+@layer ui {
+  .logo-panel {
+    --logo-height: 1.22rem;
+    --logo-icon-size: 2rem;
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    user-select: none;
+  }
+
+  .logo-panel--sm {
+    --logo-height: 0.9rem;
+    --logo-icon-size: 1.5rem;
+  }
+
+  .logo-panel--lg {
+    --logo-height: 1.65rem;
+    --logo-icon-size: 2.5rem;
+  }
+
+  .logo-panel--xl {
+    --logo-height: 2rem;
+    --logo-icon-size: 3rem;
+  }
+
+  .logo-wordmark {
+    width: auto;
+    height: var(--logo-height);
+  }
+
+  .logo-icon {
+    width: var(--logo-icon-size, 2rem);
+    height: var(--logo-icon-size, 2rem);
+  }
+}

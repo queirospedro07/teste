@@ -1,0 +1,1906 @@
+From 6b0b919c15847d0e3aacbe53bbc8df365899946a Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Mariana=20Rocha=20=28Simula=C3=A7=C3=A3o=29?=
+ <mariana.rocha@example.invalid>
+Date: Sat, 14 Nov 2026 16:40:00 +0000
+Subject: [PATCH] =?UTF-8?q?Implementar=20a=20gest=C3=A3o=20de=20cursos=20e?=
+ =?UTF-8?q?=20alunos?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Permitir a criação e manutenção de cursos, inscrições, colaboradores e membros. A API verifica o papel e a relação do utilizador com o curso.
+
+Liga contas colaboradoras aos cursos.
+---
+ .../src/controllers/instructor.controller.js  | 1195 +++++++++++++++++
+ .../migrations/001_13_colaboradores.sql       |   43 +
+ backend/src/models/instructor.js              |  457 +++++++
+ backend/src/routes/instructor.routes.js       |  134 ++
+ backend/src/services/quizDefinition.js        |   21 +
+ 5 files changed, 1850 insertions(+)
+ create mode 100644 backend/src/controllers/instructor.controller.js
+ create mode 100644 backend/src/database/migrations/001_13_colaboradores.sql
+ create mode 100644 backend/src/models/instructor.js
+ create mode 100644 backend/src/routes/instructor.routes.js
+ create mode 100644 backend/src/services/quizDefinition.js
+
+diff --git a/backend/src/controllers/instructor.controller.js b/backend/src/controllers/instructor.controller.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..f547aa2e14c980111582922605f16bcafecf7bf9
+--- /dev/null
++++ b/backend/src/controllers/instructor.controller.js
+@@ -0,0 +1,1195 @@
++const { guardarPrecoReferencia, obterPrecoReferencia } = require('../services/coursePricing');
++const { lerJsonCompativel } = require('../utils/fieldCompatibility.js');
++const { submeterCurso, verificarVersao } = require('../services/coursePublishing');
++const Formador = require('../models/instructor.js');
++const Autenticacao = require('../models/authentication.js');
++const Utilizador = require('../models/user.js');
++const { assincronoParaCada } = require('../utils/asyncCollections.js');
++const { podeGerirCurso } = require('../services/courseAccess.js');
++const { randomUUID } = require('node:crypto');
++const { transacao, bloquearTransacao } = require('../database/connection.js');
++const { garantirCursoCommunity } = require('../services/courseCommunity');
++const obterFormadorCandidaturaEstado = async (pedido, resposta) => {
++  try {
++    const utilizadorId = pedido.user.id;
++    const candidatura = await Formador.procurarCandidaturaPorUtilizadorId([utilizadorId]);
++
++    return resposta.json({
++      role: pedido.user.role,
++      hasApplication: !!candidatura,
++      application: candidatura || null,
++    });
++  } catch {
++    return resposta.status(500).json({
++      error: 'Falha ao obter estado da candidatura',
++    });
++  }
++};
++
++const enviarFormadorCandidatar = async (pedido, resposta) => {
++  try {
++    const utilizadorId = pedido.user.id;
++    if (pedido.user.role === 'CREATOR' || pedido.user.role === 'ADMIN') {
++      return resposta.status(400).json({
++        error: 'A sua conta já tem estatuto de Formador ou Administrador.',
++      });
++    }
++
++    const existentePendente = await Formador.procurarExistentePendentePorUtilizadorId([
++      utilizadorId,
++    ]);
++    if (existentePendente) {
++      return resposta.status(400).json({
++        error: 'Já tem uma candidatura pendente em análise pela administração.',
++      });
++    }
++
++    const {
++      nomeCompleto: completoNome,
++      bio: biografia,
++      expertise: especialidade,
++      anosExperiencia: experienciaYears,
++      urlPortefolio: portefolioUrl,
++      motivation: motivacao,
++      cursosPropostos: propostosCursos,
++      urlVideoExemplo,
++    } = pedido.body;
++    if (!completoNome || !especialidade || !motivacao || !propostosCursos) {
++      return resposta.status(400).json({
++        error: 'Nome completo, especialização, motivação e proposta de cursos são obrigatórios.',
++      });
++    }
++
++    if (
++      [
++        completoNome,
++        biografia,
++        especialidade,
++        portefolioUrl,
++        motivacao,
++        propostosCursos,
++        urlVideoExemplo,
++      ].some(
++        (valor) => valor !== undefined && (typeof valor !== 'string' || valor.length > 10000),
++      ) ||
++      (experienciaYears !== undefined &&
++        (!Number.isFinite(Number(experienciaYears)) ||
++          Number(experienciaYears) < 0 ||
++          Number(experienciaYears) > 100))
++    )
++      return resposta.status(400).json({
++        error: 'Dados da candidatura inválidos.',
++      });
++    const aplicacaoId = `app-${Date.now()}-${Math.random().toString(36).substr(2, 6)}`;
++    const agora = new Date().toISOString();
++
++    await Formador.inserirFormadorCandidaturas([
++      aplicacaoId,
++      utilizadorId,
++      completoNome.trim(),
++      biografia?.trim() || '',
++      especialidade.trim(),
++      Number(experienciaYears) || 0,
++      portefolioUrl?.trim() || '',
++      motivacao.trim(),
++      propostosCursos.trim(),
++      urlVideoExemplo?.trim() || '',
++      agora,
++      agora,
++    ]);
++
++    const administradores = await Formador.listarAdministradores();
++    for (const administracao of administradores) {
++      await Formador.inserirNotificacoes([
++        `notif-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`,
++        administracao.id,
++        `${completoNome} submeteu um inquérito de candidatura para lecionar no NEXO.`,
++        agora,
++      ]);
++    }
++
++    const candidatura = await Formador.procurarCandidaturaPorId([aplicacaoId]);
++
++    return resposta.status(201).json({
++      message: 'Candidatura submetida com sucesso! A aguardar revisão do Administrador.',
++      application: candidatura,
++    });
++  } catch (erro) {
++    console.error('Error submitting creator application:', erro);
++
++    return resposta.status(500).json({
++      error: 'Falha ao submeter candidatura a criador',
++    });
++  }
++};
++
++const obterFormadorEstatisticas = async (pedido, resposta) => {
++  try {
++    const formadorId = pedido.user.id;
++    const cursos = await Formador.contarCursosPorFormadorId([formadorId, formadorId]);
++    const totalAlunos = cursos.reduce((acc, c) => acc + (c.studentsCount || 0), 0);
++    const revenue = await Formador.somarAprovadoRevenuePorFormadorId([formadorId]);
++    const totalRevenueCents = Number(revenue.totalRevenueCents);
++    const totalRevenue = totalRevenueCents / 100;
++    const recentesInscricoes = await Formador.listarRecentesInscricoesPorFormadorId([
++      formadorId,
++      formadorId,
++    ]);
++    const concluidoInscricoes =
++      (await Formador.contarInscricoesPorFormadorId([formadorId, formadorId]))?.c || 0;
++    const conclusaoRate =
++      totalAlunos > 0 ? Math.round((concluidoInscricoes / totalAlunos) * 100) : 0;
++    const classificacaoRegisto = await Formador.procurarClassificacaoRegistoPorFormadorId([
++      formadorId,
++    ]);
++    const averageClassificacao = classificacaoRegisto?.avgRating
++      ? Number(classificacaoRegisto.avgRating).toFixed(1)
++      : '0.0';
++    const questionarioRegisto = await Formador.procurarQuestionarioRegistoPorFormadorId([
++      formadorId,
++    ]);
++    const averageQuestionarioPontuacao = questionarioRegisto?.avgScore
++      ? Math.round(Number(questionarioRegisto.avgScore))
++      : 0;
++
++    return resposta.json({
++      totalRevenue,
++      totalRevenueCents,
++      totalStudents: totalAlunos || 0,
++      completionRate: conclusaoRate,
++      averageRating: averageClassificacao,
++      averageQuizScore: averageQuestionarioPontuacao,
++      coursesCount: cursos.length,
++      revenueData: [],
++      recentEnrollments: recentesInscricoes.map((evento) => ({
++        id: evento.id,
++        inscritoEm: evento.inscritoEm,
++        course: {
++          title: evento.course_title,
++        },
++        user: {
++          id: evento.user_id,
++          name: evento.name,
++          username: evento.username,
++          urlAvatar: evento.urlAvatar,
++          email: evento.email,
++        },
++      })),
++    });
++  } catch (erro) {
++    console.error('Formador stats error:', erro);
++
++    return resposta.status(500).json({
++      error: 'Falha ao carregar estatísticas do criador',
++    });
++  }
++};
++
++const obterFormadorCursosPorCursoId = async (pedido, resposta) => {
++  try {
++    const { idCurso: cursoId } = pedido.params;
++    const formadorId = pedido.user.id;
++    const curso = await Formador.contarCursoPorIdAndFormadorIdAndIdUtilizador([
++      cursoId,
++      formadorId,
++      pedido.user.role,
++      formadorId,
++    ]);
++    if (!curso)
++      return resposta.status(404).json({
++        error: 'Curso não encontrado ou sem permissão',
++      });
++    const modulos = await Formador.listarModulosPorCursoId([cursoId]);
++    for (const mod of modulos) {
++      mod.lessons = await Formador.listarAulasPorModuloId([mod.id]);
++      for (const les of mod.lessons) {
++        if (
++          typeof les.content === 'string' &&
++          (les.content.startsWith('{') || les.content.startsWith('['))
++        ) {
++          try {
++            const parsed = lerJsonCompativel(les.content);
++            if (les.type === 'quiz') les.quiz = parsed;
++            else if (les.type === 'article' || les.type === 'text') les.richArticle = parsed;
++            else les.customData = parsed;
++          } catch {}
++        }
++
++      }
++    }
++
++    const espacoId = curso.idEspaco;
++    const canais = espacoId ? await Formador.listarCanaisPorEspacoId([espacoId]) : [];
++    let parsedOutcomes = [];
++    try {
++      parsedOutcomes = curso.learningOutcomes
++        ? typeof curso.learningOutcomes === 'string'
++          ? lerJsonCompativel(curso.learningOutcomes)
++          : curso.learningOutcomes
++        : [];
++    } catch (_) {
++      parsedOutcomes = curso.learningOutcomes ? [curso.learningOutcomes] : [];
++    }
++
++    let parsedRequisitos = [];
++    try {
++      parsedRequisitos = curso.requirements
++        ? typeof curso.requirements === 'string'
++          ? lerJsonCompativel(curso.requirements)
++          : curso.requirements
++        : [];
++    } catch (_) {
++      parsedRequisitos = curso.requirements ? [curso.requirements] : [];
++    }
++
++    let parsedDocumentos = [];
++    try {
++      parsedDocumentos = curso.documents
++        ? typeof curso.documents === 'string'
++          ? lerJsonCompativel(curso.documents)
++          : curso.documents
++        : [];
++    } catch (_) {
++      parsedDocumentos = [];
++    }
++
++    return resposta.json({
++      ...curso,
++      precoReferencia: await obterPrecoReferencia(curso.id),
++      hasCommunity: Boolean(curso.idEspaco),
++      learningOutcomes: parsedOutcomes,
++      requirements: parsedRequisitos,
++      documents: parsedDocumentos,
++      eGratuito: curso.eGratuito === 1,
++      estaPublicado: curso.estaPublicado === 1,
++      permitirPartilhaEcraAluno: curso.permitirPartilhaEcraAluno === 1,
++      permitirCamaraAluno: curso.permitirCamaraAluno === 1,
++      modules: modulos,
++      channels: canais,
++    });
++  } catch {
++    return resposta.status(500).json({
++      error: 'Falha ao carregar curso',
++    });
++  }
++};
++
++const atualizarFormadorCursosPorCursoId = async (pedido, resposta) => {
++  try {
++    const { idCurso: cursoId } = pedido.params;
++    const formadorId = pedido.user.id;
++    let pertencente = null;
++    if (pedido.user.role !== 'ADMIN') {
++      pertencente = await Formador.procurarCursosPorIdAndFormadorIdAndIdCursoAndIdUtilizador([
++        cursoId,
++        formadorId,
++        cursoId,
++        formadorId,
++      ]);
++      if (!pertencente)
++        return resposta.status(403).json({
++          error: 'Sem permissão para editar este curso',
++        });
++    } else {
++      pertencente = await Formador.procurarCursosPorId([cursoId]);
++      if (!pertencente)
++        return resposta.status(404).json({
++          error: 'Curso não encontrado',
++        });
++    }
++
++    const {
++      title: titulo,
++      description: descricao,
++      category: categoria,
++      difficulty: dificuldade,
++      language,
++      price: preco,
++      eGratuito: isGratuito,
++      urlMiniatura: miniaturaUrl,
++      thumbnailPosition: miniaturaPosicao,
++      urlCapa: capaUrl,
++      posicaoCapa: capaPosicao,
++      duracaoHoras: duracaoHoras,
++      modoChamadaPredefinido: defaultChamadaModo,
++      permitirPartilhaEcraAluno: allowAlunoEcraPartilhar,
++      permitirCamaraAluno: allowAlunoCamara,
++      learningOutcomes: aprendizagemOutcomes,
++      requirements: requisitos,
++      documents: documentos,
++      modules: modulos,
++      channels: canais,
++    } = pedido.body;
++    const agora = new Date().toISOString();
++    const outcomesStr =
++      aprendizagemOutcomes !== undefined
++        ? typeof aprendizagemOutcomes === 'string'
++          ? aprendizagemOutcomes
++          : JSON.stringify(aprendizagemOutcomes)
++        : null;
++    const requisitosStr =
++      requisitos !== undefined
++        ? typeof requisitos === 'string'
++          ? requisitos
++          : JSON.stringify(requisitos)
++        : null;
++    const documentosStr =
++      documentos !== undefined
++        ? typeof documentos === 'string'
++          ? documentos
++          : JSON.stringify(documentos)
++        : null;
++    const seguroIsPublicado = 0;
++
++    await transacao(async () => {
++      await bloquearTransacao(`course-community:${cursoId}`);
++
++      const atual = await Formador.procurarCursosPorId([cursoId]);
++      if (!atual)
++        throw Object.assign(new Error('Curso não encontrado.'), {
++          status: 404,
++        });
++      verificarVersao(atual, pedido.body.atualizadoEmEsperado);
++      pertencente = atual;
++
++      const referenciaAnterior = await obterPrecoReferencia(cursoId);
++
++      await guardarPrecoReferencia(cursoId, { precoReferencia: null }, 0, false);
++      await Formador.atualizarCursoDetalhes(false, [
++        titulo && titulo.trim() ? titulo.trim() : null,
++        descricao !== undefined ? descricao.trim() : null,
++        categoria?.trim() ?? null,
++        dificuldade?.trim() ?? null,
++        language?.trim() ?? null,
++        (isGratuito ?? pertencente.eGratuito) ? 0 : Number(preco ?? pertencente.price),
++        seguroIsPublicado,
++        miniaturaUrl !== undefined ? miniaturaUrl : null,
++        miniaturaPosicao || null,
++        capaUrl !== undefined ? capaUrl : null,
++        capaPosicao || null,
++        duracaoHoras !== undefined ? Number(duracaoHoras) : pertencente.duracaoHoras,
++        defaultChamadaModo || pertencente.modoChamadaPredefinido || 'open',
++        allowAlunoEcraPartilhar !== undefined
++          ? allowAlunoEcraPartilhar
++            ? 1
++            : 0
++          : pertencente.permitirPartilhaEcraAluno,
++        allowAlunoCamara !== undefined
++          ? allowAlunoCamara
++            ? 1
++            : 0
++          : pertencente.permitirCamaraAluno,
++        outcomesStr,
++        requisitosStr,
++        documentosStr,
++        agora,
++        cursoId,
++        pedido.body.modoProgressao ?? null,
++      ]);
++      await guardarPrecoReferencia(
++        cursoId,
++        {
++          precoReferencia:
++            pedido.body.precoReferencia === undefined
++              ? referenciaAnterior
++              : pedido.body.precoReferencia,
++        },
++        preco ?? pertencente.price,
++        Boolean(isGratuito ?? pertencente.eGratuito),
++      );
++      if (
++        !pertencente.idEspaco &&
++        pedido.body.hasCommunity !== false &&
++        (pedido.body.hasCommunity === true || (Array.isArray(canais) && canais.length > 0))
++      ) {
++        pertencente.idEspaco = await garantirCursoCommunity(pedido.user, cursoId);
++      }
++
++      if (pertencente?.idEspaco && titulo) {
++        await Formador.atualizarEspacosPorNomeAndDescricaoAndId([
++          titulo.trim(),
++          descricao || '',
++          pertencente.idEspaco,
++        ]);
++      }
++
++      if (Array.isArray(modulos)) {
++        const existenteModulos = await Formador.listarExistenteModulosPorCursoId([cursoId]);
++        const recebidaModIds = new Set(
++          modulos.filter((m) => m.id && !String(m.id).startsWith('mod-temp-')).map((m) => m.id),
++        );
++        for (const exMod of existenteModulos) {
++          if (!recebidaModIds.has(exMod.id)) {
++            const exAulas = await Formador.listarExAulasPorModuloId([exMod.id]);
++            for (const el of exAulas) {
++
++
++              await Formador.eliminarAulaProgressoPorAulaId([el.id]);
++              await Formador.eliminarNotasPorAulaId([el.id]);
++            }
++
++            await Formador.eliminarAulasPorModuloId([exMod.id]);
++            await Formador.eliminarCursoModulosPorId([exMod.id]);
++          }
++        }
++
++        await assincronoParaCada(modulos, async (mod, mIdx) => {
++          let modId = mod.id;
++          const desbloqueio = mod.modoDesbloqueio === 'sequential' ? 'sequential' : 'instant';
++          const exists = modId
++            ? await Formador.procurarCursoModulosPorIdAndCursoId([modId, cursoId])
++            : null;
++          if (exists) {
++            await Formador.atualizarModulo([
++              mod.title ?? `Módulo ${mIdx + 1}`,
++              mod.description || '',
++              mIdx,
++              desbloqueio,
++              modId,
++              cursoId,
++            ]);
++          } else {
++            modId =
++              modId && !(await Formador.procurarCursoModulosPorId([modId])) ? modId : randomUUID();
++            await Formador.inserirCursoModulos([
++              modId,
++              cursoId,
++              mod.title ?? `Módulo ${mIdx + 1}`,
++              mod.description || '',
++              mIdx,
++              desbloqueio,
++            ]);
++          }
++
++          if (Array.isArray(mod.lessons)) {
++            const existenteAulas = await Formador.listarExAulasPorModuloId([modId]);
++            const recebidaLesIds = new Set(
++              mod.lessons
++                .filter((l) => l.id && !String(l.id).startsWith('les-temp-'))
++                .map((l) => l.id),
++            );
++            for (const exLes of existenteAulas) {
++              if (!recebidaLesIds.has(exLes.id)) {
++
++
++                await Formador.eliminarAulaProgressoPorAulaId([exLes.id]);
++                await Formador.eliminarNotasPorAulaId([exLes.id]);
++                await Formador.eliminarAulasPorId([exLes.id]);
++              }
++            }
++
++            await assincronoParaCada(mod.lessons, async (les, lIdx) => {
++              let lesId = les.id;
++              const conteudoToStore = les.quiz
++                ? JSON.stringify(les.quiz)
++                : les.richArticle
++                  ? JSON.stringify(les.richArticle)
++                  : typeof les.content === 'object'
++                    ? JSON.stringify(les.content)
++                    : les.customData
++                      ? JSON.stringify(les.customData)
++                      : les.content || '';
++              const lesExists = lesId
++                ? await Formador.procurarAulasPorIdAndModuloId([lesId, modId])
++                : null;
++              if (lesExists) {
++                await Formador.atualizarAula([
++                  les.title ?? `Aula ${lIdx + 1}`,
++                  les.type || 'video',
++                  conteudoToStore,
++                  les.urlVideo || '',
++                  Number(les.duracaoMinutos ?? 15),
++                  lIdx,
++                  lesId,
++                  modId,
++                ]);
++              } else {
++                lesId =
++                  lesId && !(await Formador.procurarAulasPorId([lesId])) ? lesId : randomUUID();
++                await Formador.inserirAulas([
++                  lesId,
++                  modId,
++                  les.title ?? `Aula ${lIdx + 1}`,
++                  les.type || 'video',
++                  conteudoToStore,
++                  les.urlVideo || '',
++                  Number(les.duracaoMinutos ?? 15),
++                  lIdx,
++                ]);
++              }
++
++            });
++          }
++        });
++      }
++
++      if (pedido.body.hasCommunity !== false && Array.isArray(canais) && pertencente?.idEspaco) {
++        const existenteCanais = await Formador.listarCanaisPorEspacoId([pertencente.idEspaco]);
++        const retainedIds = new Set(canais.map((canal) => canal.id));
++        for (const canal of existenteCanais) {
++          if (!retainedIds.has(canal.id))
++            await Formador.eliminarCanalPorIdAndEspacoId([canal.id, pertencente.idEspaco]);
++        }
++
++        await assincronoParaCada(canais, async (ch, chIdx) => {
++          const isVozChan = ch.type === 'voice' || ch.eVoz ? 1 : 0;
++          const chanAcesso =
++            ch.modoAcesso || (ch.type === 'announcement' ? 'announcement' : 'discussion');
++          const chanVozModo = ch.modoVoz || defaultChamadaModo || 'open';
++          const chExists = ch.id
++            ? await Formador.procurarCanaisPorIdAndEspacoId([ch.id, pertencente.idEspaco])
++            : null;
++          if (chExists) {
++            await Formador.atualizarCanalDefinicoes([
++              ch.name,
++              ch.type || 'text',
++              ch.topic || '',
++              chIdx,
++              isVozChan,
++              chanAcesso,
++              chanVozModo,
++              ch.id,
++            ]);
++          } else {
++            const novoChId = randomUUID();
++
++            await Formador.inserirCanais([
++              novoChId,
++              pertencente.idEspaco,
++              ch.name || `canal-${chIdx + 1}`,
++              ch.type || 'text',
++              ch.topic || '',
++              chIdx,
++              isVozChan,
++              ch.perguntaOrientadora || '',
++              ch.guidelines || '',
++              chanAcesso,
++              chanVozModo,
++            ]);
++          }
++        });
++      }
++    });
++
++    return resposta.json({
++      success: true,
++      id: cursoId,
++    });
++  } catch (erro) {
++    if (!erro.status || erro.status >= 500) console.error('Update course error:', erro);
++
++    return resposta.status(erro.status || 500).json({
++      error: erro.status ? erro.message : 'Falha ao atualizar curso',
++    });
++  }
++};
++
++const obterFormadorCursos = async (pedido, resposta) => {
++  try {
++    const formadorId = pedido.user.id;
++    const cursos = await Formador.contarCursosPorFormadorIdAndIdUtilizador([
++      formadorId,
++      formadorId,
++      formadorId,
++    ]);
++
++    return resposta.json(
++      cursos.map((c) => ({
++        ...c,
++        eGratuito: c.eGratuito === 1,
++        estaPublicado: c.estaPublicado === 1,
++        isOwner: c.isOwner === 1,
++        _count: {
++          enrollments: c.studentsCount || 0,
++          modules: c.modulesCount || 0,
++          reviews: c.reviewsCount || 0,
++        },
++      })),
++    );
++  } catch {
++    return resposta.status(500).json({
++      error: 'Falha ao carregar cursos do criador',
++    });
++  }
++};
++
++const eliminarFormadorCursosPorCursoId = async (pedido, resposta) => {
++  try {
++    const { idCurso: cursoId } = pedido.params;
++    const { username, password } = pedido.body || {};
++    if (typeof username !== 'string' || !username || username.length > 64 ||
++        typeof password !== 'string' || !password || [...password].length > 128) {
++      return resposta.status(400).json({ error: 'Introduz o teu nome de utilizador e a tua palavra-passe.' });
++    }
++    const credencial = await Autenticacao.procurarPalavraPassePorId(pedido.user.id);
++    if (!credencial || pedido.user.username.toLowerCase() !== username.toLowerCase() ||
++        !(await Utilizador.compararPalavraPasse(password, credencial.hash))) {
++      return resposta.status(403).json({ error: 'O nome de utilizador ou a palavra-passe estão incorretos.' });
++    }
++
++    await transacao(async () => {
++      await bloquearTransacao(`course-community:${cursoId}`);
++      const curso = await Formador.procurarCursoPorId([cursoId]);
++      if (!curso) throw Object.assign(new Error('Curso não encontrado.'), { status: 404 });
++      if (pedido.user.role !== 'ADMIN' && curso.idFormador !== pedido.user.id)
++        throw Object.assign(new Error('Só podes eliminar cursos que criaste.'), { status: 403 });
++
++      const eliminarPertencenteEspaco = curso.idEspaco && curso.spaceOwnerId === curso.idFormador &&
++        !(await Formador.procurarCursosPorEspacoId([curso.idEspaco, cursoId]));
++      await Formador.eliminarCursosPorId([cursoId]);
++      if (eliminarPertencenteEspaco) {
++        await Formador.eliminarEspacosPorIdAndProprietarioId([curso.idEspaco, curso.idFormador]);
++      }
++    });
++
++    return resposta.json({
++      success: true,
++      id: cursoId,
++    });
++  } catch (erro) {
++    if (erro.status) return resposta.status(erro.status).json({ error: erro.message });
++    console.error('Delete course error:', erro);
++
++    return resposta.status(500).json({
++      error: 'Falha ao eliminar curso',
++    });
++  }
++};
++
++const enviarFormadorCursos = async (pedido, resposta) => {
++  try {
++    const formadorId = pedido.user.id;
++    const {
++      title: titulo,
++      description: descricao,
++      category: categoria,
++      difficulty: dificuldade,
++      language,
++      price: preco,
++      eGratuito: isGratuito,
++      estaPublicado: isPublicado,
++      urlMiniatura: miniaturaUrl,
++      thumbnailPosition: miniaturaPosicao,
++      urlCapa: capaUrl,
++      posicaoCapa: capaPosicao,
++      duracaoHoras: duracaoHoras,
++      idEspaco: personalizadoEspacoId,
++      channels: canais,
++      modules: modulos,
++      modoChamadaPredefinido: defaultChamadaModo,
++      permitirPartilhaEcraAluno: allowAlunoEcraPartilhar,
++      permitirCamaraAluno: allowAlunoCamara,
++      learningOutcomes: aprendizagemOutcomes,
++      requirements: requisitos,
++      documents: documentos,
++    } = pedido.body;
++    if (typeof titulo !== 'string' || titulo.trim().length < 2) {
++      return resposta.status(400).json({
++        error: 'O título deve ter pelo menos dois caracteres.',
++      });
++    }
++
++    const cursoId = randomUUID();
++    const slug = `${titulo
++      .toLowerCase()
++      .replace(/[^a-z0-9]+/g, '-')
++      .replace(/(^-|-$)/g, '')}-${Math.floor(Math.random() * 1000)}`;
++    const agora = new Date().toISOString();
++    let resolvedEspacoId = personalizadoEspacoId || null;
++    if (resolvedEspacoId) {
++      const espaco = await Formador.procurarEspacoPorId([resolvedEspacoId]);
++      if (!espaco || (pedido.user.role !== 'ADMIN' && espaco.idProprietario !== formadorId))
++        return resposta.status(403).json({
++          error: 'Só pode associar comunidades que administra.',
++        });
++      if (await Formador.procurarCursosPorEspacoIdParaEnviarFormadorCursos([resolvedEspacoId]))
++        return resposta.status(409).json({
++          error: 'Esta comunidade já pertence a outro curso.',
++        });
++    }
++
++    const outcomesStr = aprendizagemOutcomes
++      ? typeof aprendizagemOutcomes === 'string'
++        ? aprendizagemOutcomes
++        : JSON.stringify(aprendizagemOutcomes)
++      : null;
++    const requisitosStr = requisitos
++      ? typeof requisitos === 'string'
++        ? requisitos
++        : JSON.stringify(requisitos)
++      : null;
++    const documentosStr = documentos
++      ? typeof documentos === 'string'
++        ? documentos
++        : JSON.stringify(documentos)
++      : null;
++
++    await transacao(async () => {
++      if (!resolvedEspacoId && pedido.body.hasCommunity !== false) {
++        resolvedEspacoId = randomUUID();
++
++        const espacoSlug = `${slug}-comunidade`;
++
++        await Formador.inserirEspacos([
++          resolvedEspacoId,
++          `Comunidade ${titulo}`,
++          espacoSlug,
++          descricao || `Espaço comunitário e salas de estudo do curso ${titulo}`,
++          miniaturaUrl ||
++            'https://images.unsplash.com/photo-1517694712202-14dd9538aa97?w=100&auto=format&fit=crop&q=80',
++          capaUrl ||
++            'https://images.unsplash.com/photo-1517694712202-14dd9538aa97?w=1200&auto=format&fit=crop&q=80',
++          categoria || 'Geral',
++          formadorId,
++          agora,
++        ]);
++        await Formador.inserirAdesoes([randomUUID(), formadorId, resolvedEspacoId, agora]);
++
++        const canaisToInserir =
++          Array.isArray(canais)
++            ? canais
++            : [
++                {
++                  name: 'geral',
++                  type: 'text',
++                  topic: '',
++                  perguntaOrientadora: '',
++                  guidelines: '',
++                },
++              ];
++
++        await assincronoParaCada(canaisToInserir, async (ch, chIdx) => {
++          const chId = randomUUID();
++          const isVozChan = ch.type === 'voice' || ch.eVoz ? 1 : 0;
++          const chanAcesso =
++            ch.modoAcesso || (ch.type === 'announcement' ? 'announcement' : 'discussion');
++          const chanVozModo = ch.modoVoz || defaultChamadaModo || 'open';
++
++          await Formador.inserirCanaisParaLookup([
++            chId,
++            resolvedEspacoId,
++            ch.name || `canal-${chIdx + 1}`,
++            ch.type || 'text',
++            ch.topic || '',
++            chIdx,
++            isVozChan,
++            ch.perguntaOrientadora || '',
++            ch.guidelines || '',
++            chanAcesso,
++            chanVozModo,
++          ]);
++        });
++      }
++
++      const defChamadaModo = defaultChamadaModo || 'open';
++      const allowEcra = allowAlunoEcraPartilhar !== false ? 1 : 0;
++      const allowCam = allowAlunoCamara !== false ? 1 : 0;
++      const aprovacaoEstado = pedido.user.role === 'ADMIN' && isPublicado ? 'APPROVED' : 'DRAFT';
++      const isPub = pedido.user.role === 'ADMIN' && isPublicado ? 1 : 0;
++
++      await Formador.inserirCursos([
++        cursoId,
++        titulo,
++        slug,
++        descricao || '',
++        categoria ?? '',
++        dificuldade ?? 'Intermédio',
++        miniaturaUrl ??
++          'https://images.unsplash.com/photo-1517694712202-14dd9538aa97?w=800&auto=format&fit=crop&q=80',
++        miniaturaPosicao || '50% 50%',
++        capaUrl || null,
++        capaPosicao || '50% 50%',
++        isGratuito ? 0 : Number(preco || 0),
++        isPub,
++        aprovacaoEstado,
++        agora,
++        duracaoHoras === undefined ? 10 : Number(duracaoHoras),
++        language ?? 'Português',
++        formadorId,
++        resolvedEspacoId,
++        defChamadaModo,
++        allowEcra,
++        allowCam,
++        outcomesStr,
++        requisitosStr,
++        documentosStr,
++        agora,
++        agora,
++        pedido.body.modoProgressao ?? 'instant',
++      ]);
++      await guardarPrecoReferencia(cursoId, pedido.body, preco || 0, Boolean(isGratuito));
++      if (Array.isArray(modulos)) {
++        await assincronoParaCada(modulos, async (mod, mIdx) => {
++          const modId = randomUUID();
++          const desbloqueio = mod.modoDesbloqueio === 'sequential' ? 'sequential' : 'instant';
++
++          await Formador.inserirCursoModulosParaLookup([
++            modId,
++            cursoId,
++            mod.title ?? `Módulo ${mIdx + 1}`,
++            mod.description || '',
++            mIdx,
++            desbloqueio,
++          ]);
++          if (Array.isArray(mod.lessons)) {
++            await assincronoParaCada(mod.lessons, async (les, lIdx) => {
++              const lesId = randomUUID();
++              const conteudoToStore = les.quiz
++                ? JSON.stringify(les.quiz)
++                : les.richArticle
++                  ? JSON.stringify(les.richArticle)
++                  : typeof les.content === 'object'
++                    ? JSON.stringify(les.content)
++                    : les.customData
++                      ? JSON.stringify(les.customData)
++                      : les.content || '';
++
++              await Formador.inserirAulas([
++                lesId,
++                modId,
++                les.title ?? `Aula ${lIdx + 1}`,
++                les.type || 'video',
++                conteudoToStore,
++                les.urlVideo || '',
++                Number(les.duracaoMinutos ?? 15),
++                lIdx,
++              ]);
++            });
++          }
++        });
++      }
++
++      await Formador.inserirInscricoes([randomUUID(), formadorId, cursoId, agora]);
++    });
++
++    const criadoCurso = await Formador.procurarCursosPorId([cursoId]);
++
++    return resposta.status(201).json(criadoCurso);
++  } catch (erro) {
++    console.error('Create course error:', erro);
++
++    return resposta.status(erro.status || 500).json({
++      error: erro.status ? erro.message : 'Falha ao criar curso',
++    });
++  }
++};
++
++const obterFormadorMembros = async (pedido, resposta) => {
++  try {
++    const formadorId = pedido.user.id;
++    const membros = await Formador.listarMembrosPorFormadorIdAndUtilizadorId([
++      formadorId,
++      formadorId,
++      formadorId,
++    ]);
++    const formatted = membros.map((m) => ({
++      id: m.id,
++      role: m.member_type,
++      percentagemProgresso: m.percentagemProgresso,
++      inscritoEm: m.inscritoEm,
++      course: {
++        id: m.course_id,
++        title: m.course_title,
++      },
++      space: {
++        name: m.space_name || m.course_title,
++      },
++      user: {
++        id: m.user_id,
++        name: m.name,
++        username: m.username,
++        urlAvatar: m.urlAvatar,
++        email: m.email,
++      },
++    }));
++
++    return resposta.json(formatted);
++  } catch (erro) {
++    console.error('Get creator members error:', erro);
++
++    return resposta.status(500).json({
++      error: 'Falha ao carregar lista de membros',
++    });
++  }
++};
++
++const obterFormadorCursosPorCursoIdColaboradores = async (pedido, resposta) => {
++  try {
++    const { idCurso: cursoId } = pedido.params;
++    const utilizadorId = pedido.user.id;
++    if (pedido.user.role !== 'ADMIN') {
++      const acesso = await Formador.procurarAcessoPorIdAndFormadorIdAndUtilizadorId([
++        cursoId,
++        utilizadorId,
++        utilizadorId,
++      ]);
++      if (!acesso)
++        return resposta.status(403).json({
++          error: 'Acesso negado a este curso',
++        });
++    }
++
++    const colaboradores = await Formador.listarColaboradoresPorCursoId([cursoId]);
++
++    return resposta.json(colaboradores);
++  } catch (erro) {
++    console.error('Get collaborators error:', erro);
++
++    return resposta.status(500).json({
++      error: 'Falha ao carregar colaboradores do curso',
++    });
++  }
++};
++
++const enviarFormadorCursosPorCursoIdColaboradores = async (pedido, resposta) => {
++  try {
++    const { idCurso: cursoId } = pedido.params;
++    const utilizadorId = pedido.user.id;
++    const curso = await Formador.procurarCursoPorIdParaEnviarFormadorCursosPorCursoIdColaboradores([
++      cursoId,
++    ]);
++    if (!curso)
++      return resposta.status(404).json({
++        error: 'Curso não encontrado',
++      });
++    if (pedido.user.role !== 'ADMIN' && curso.idFormador !== utilizadorId) {
++      return resposta.status(403).json({
++        error: 'Apenas o proprietário do curso pode adicionar colaboradores',
++      });
++    }
++
++    const { identifier: identificador } = pedido.body;
++    if (!identificador || typeof identificador !== 'string' || !identificador.trim()) {
++      return resposta.status(400).json({
++        error: 'Indique o nome de utilizador ou email do colaborador',
++      });
++    }
++
++    const cleanIdent = identificador.trim().toLowerCase();
++    const destinoUtilizador = await Formador.procurarDestinoUtilizador([cleanIdent, cleanIdent]);
++    if (!destinoUtilizador) {
++      return resposta.status(404).json({
++        error: 'Utilizador não encontrado com este email/username',
++      });
++    }
++
++    if (destinoUtilizador.id === curso.idFormador) {
++      return resposta.status(400).json({
++        error: 'O criador já é o proprietário do curso',
++      });
++    }
++
++    const existente = await Formador.procurarExistentePorCursoIdAndUtilizadorId([
++      cursoId,
++      destinoUtilizador.id,
++    ]);
++    if (existente) {
++      return resposta.status(400).json({
++        error: 'Este utilizador já é colaborador deste curso',
++      });
++    }
++
++    const collabId = `collab-${Date.now()}`;
++    const agora = new Date().toISOString();
++
++    await Formador.inserirCursoColaboradores([collabId, cursoId, destinoUtilizador.id, agora]);
++
++    const enrolled = await Formador.procurarEnrolledPorCursoIdAndUtilizadorId([
++      cursoId,
++      destinoUtilizador.id,
++    ]);
++    if (!enrolled) {
++      await Formador.inserirInscricoesParaEnviarFormadorCursosPorCursoIdColaboradores([
++        `enr-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`,
++        destinoUtilizador.id,
++        cursoId,
++        agora,
++      ]);
++    }
++
++    await Formador.inserirNotificacoesParaEnviarFormadorCursosPorCursoIdColaboradores([
++      `notif-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`,
++      destinoUtilizador.id,
++      `Foi adicionado como colaborador do curso "${curso.title}". Agora pode ajudar a gerir os conteúdos.`,
++      `/formador/cursos/${cursoId}/editar`,
++      agora,
++    ]);
++
++    return resposta.status(201).json({
++      id: collabId,
++      idCurso: cursoId,
++      idUtilizador: destinoUtilizador.id,
++      criadoEm: agora,
++      name: destinoUtilizador.name,
++      username: destinoUtilizador.username,
++      email: destinoUtilizador.email,
++      urlAvatar: destinoUtilizador.urlAvatar,
++    });
++  } catch (erro) {
++    console.error('Add collaborator error:', erro);
++
++    return resposta.status(500).json({
++      error: 'Falha ao adicionar colaborador',
++    });
++  }
++};
++
++const eliminarFormadorCursosPorCursoIdColaboradoresPorDestinoUtilizadorId = async (
++  pedido,
++  resposta,
++) => {
++  try {
++    const { idCurso: cursoId, targetUserId: destinoUtilizadorId } = pedido.params;
++    const utilizadorId = pedido.user.id;
++    const curso = await Formador.procurarCursoParaColaboradorRemoval([cursoId]);
++    if (!curso)
++      return resposta.status(404).json({
++        error: 'Curso não encontrado',
++      });
++    if (
++      pedido.user.role !== 'ADMIN' &&
++      curso.idFormador !== utilizadorId &&
++      destinoUtilizadorId !== utilizadorId
++    ) {
++      return resposta.status(403).json({
++        error: 'Sem permissão para remover este colaborador',
++      });
++    }
++
++    await Formador.eliminarCursoColaboradoresPorCursoIdAndUtilizadorId([
++      cursoId,
++      destinoUtilizadorId,
++    ]);
++
++    return resposta.json({
++      success: true,
++      message: 'Colaborador removido com sucesso',
++    });
++  } catch (erro) {
++    console.error('Delete collaborator error:', erro);
++
++    return resposta.status(500).json({
++      error: 'Falha ao remover colaborador',
++    });
++  }
++};
++
++const eliminarFormadorCursosPorCursoIdMembrosPorUtilizadorId = async (pedido, resposta) => {
++  try {
++    const { idCurso: cursoId, idUtilizador: utilizadorId } = pedido.params;
++    const formadorId = pedido.user.id;
++    if (pedido.user.role !== 'ADMIN') {
++      const pertencente = await Formador.procurarPertencentePorIdAndFormadorIdAndUtilizadorId([
++        cursoId,
++        formadorId,
++        formadorId,
++      ]);
++      if (!pertencente)
++        return resposta.status(403).json({
++          error: 'Acesso negado a este curso',
++        });
++    }
++
++    await Formador.eliminarInscricoesPorCursoIdAndUtilizadorId([cursoId, utilizadorId]);
++    pedido.app
++      .get('io')
++      ?.in('user_' + utilizadorId)
++      .disconnectSockets(true);
++
++    return resposta.json({
++      success: true,
++      message: 'Membro removido do curso com sucesso',
++    });
++  } catch {
++    return resposta.status(500).json({
++      error: 'Falha ao remover membro',
++    });
++  }
++};
++
++const enviarFormadorCursosPorCursoIdInscricoes = async (pedido, resposta) => {
++  const curso = await Formador.procurarCursosPorId([pedido.params.idCurso]);
++  if (!curso)
++    return resposta.status(404).json({
++      error: 'Curso não encontrado.',
++    });
++  if (!(await podeGerirCurso(pedido.user, curso)))
++    return resposta.status(403).json({
++      error: 'Sem permissão para gerir inscrições.',
++    });
++  const identificador = pedido.body.identifier;
++  if (typeof identificador !== 'string' || !identificador.trim() || identificador.length > 254)
++    return resposta.status(400).json({
++      error: 'Indique um email ou nome de utilizador.',
++    });
++  const aluno = await Formador.procurarAluno([
++    identificador.trim().toLowerCase(),
++    identificador.trim().toLowerCase(),
++  ]);
++  if (!aluno)
++    return resposta.status(404).json({
++      error: 'Utilizador não encontrado.',
++    });
++  await transacao(async () => {
++    await bloquearTransacao(`enrollment:${aluno.id}:${curso.id}`);
++    if (!(await Formador.procurarEnrolledPorCursoIdAndUtilizadorId([curso.id, aluno.id])))
++      await Formador.inserirInscricoesParaLookup([
++        randomUUID(),
++        aluno.id,
++        curso.id,
++        new Date().toISOString(),
++      ]);
++    if (
++      curso.idEspaco &&
++      !(await Formador.procurarAdesoesPorEspacoIdAndUtilizadorId([curso.idEspaco, aluno.id]))
++    )
++      await Formador.inserirAdesoesParaLookup([
++        randomUUID(),
++        aluno.id,
++        curso.idEspaco,
++        new Date().toISOString(),
++      ]);
++  });
++
++  return resposta.json({
++    message: 'Acesso concedido.',
++    idUtilizador: aluno.id,
++    idCurso: curso.id,
++  });
++};
++
++const enviarFormadorCursosPorCursoIdSubmeterRever = async (pedido, resposta) => {
++  try {
++    resposta.json(await submeterCurso(pedido.user, pedido.params.idCurso));
++  } catch (erro) {
++    resposta.status(erro.status || 500).json({
++      error: erro.status ? erro.message : 'Falha ao enviar curso para revisão.',
++    });
++  }
++};
++
++exports.obterFormadorCandidaturaEstado = obterFormadorCandidaturaEstado;
++exports.postCreatorCourseCommunity = async (pedido, resposta) => {
++  const espacoId = await garantirCursoCommunity(pedido.user, pedido.params.idCurso);
++
++  resposta.json({
++    idEspaco: espacoId,
++  });
++};
++
++exports.enviarFormadorCandidatar = enviarFormadorCandidatar;
++exports.obterFormadorEstatisticas = obterFormadorEstatisticas;
++exports.obterFormadorCursosPorCursoId = obterFormadorCursosPorCursoId;
++exports.atualizarFormadorCursosPorCursoId = atualizarFormadorCursosPorCursoId;
++exports.obterFormadorCursos = obterFormadorCursos;
++exports.eliminarFormadorCursosPorCursoId = eliminarFormadorCursosPorCursoId;
++exports.enviarFormadorCursos = enviarFormadorCursos;
++exports.obterFormadorMembros = obterFormadorMembros;
++exports.obterFormadorCursosPorCursoIdColaboradores = obterFormadorCursosPorCursoIdColaboradores;
++exports.enviarFormadorCursosPorCursoIdColaboradores = enviarFormadorCursosPorCursoIdColaboradores;
++exports.eliminarFormadorCursosPorCursoIdColaboradoresPorDestinoUtilizadorId =
++  eliminarFormadorCursosPorCursoIdColaboradoresPorDestinoUtilizadorId;
++exports.eliminarFormadorCursosPorCursoIdMembrosPorUtilizadorId =
++  eliminarFormadorCursosPorCursoIdMembrosPorUtilizadorId;
++exports.enviarFormadorCursosPorCursoIdInscricoes = enviarFormadorCursosPorCursoIdInscricoes;
++exports.enviarFormadorCursosPorCursoIdSubmeterRever = enviarFormadorCursosPorCursoIdSubmeterRever;
+diff --git a/backend/src/database/migrations/001_13_colaboradores.sql b/backend/src/database/migrations/001_13_colaboradores.sql
+new file mode 100644
+index 0000000000000000000000000000000000000000..3b7bfbc74bff486627b965b2a55990d6a2066401
+--- /dev/null
++++ b/backend/src/database/migrations/001_13_colaboradores.sql
+@@ -0,0 +1,43 @@
++CREATE TABLE colaboradores_curso (
++  id text CONSTRAINT colaboradores_curso_id_not_null NOT NULL,
++  id_curso text CONSTRAINT colaboradores_curso_id_curso_not_null NOT NULL,
++  id_utilizador text CONSTRAINT colaboradores_curso_id_utilizador_not_null NOT NULL,
++  criado_em timestamp with time zone CONSTRAINT colaboradores_curso_criado_em_not_null NOT NULL
++);
++
++ALTER TABLE colaboradores_curso ADD CONSTRAINT colaboradores_curso_id_curso_id_utilizador_key UNIQUE (id_curso, id_utilizador);
++
++ALTER TABLE colaboradores_curso ADD CONSTRAINT colaboradores_curso_pkey PRIMARY KEY (id);
++
++ALTER TABLE colaboradores_curso ADD CONSTRAINT colaboradores_curso_id_curso_fkey FOREIGN KEY (id_curso) REFERENCES cursos(id) ON DELETE CASCADE;
++
++ALTER TABLE colaboradores_curso ADD CONSTRAINT colaboradores_curso_id_utilizador_fkey FOREIGN KEY (id_utilizador) REFERENCES utilizadores(id) ON DELETE CASCADE;
++
++CREATE INDEX idx_colaboradores_curso_curso ON colaboradores_curso USING btree (id_curso);
++
++CREATE INDEX idx_colaboradores_curso_utilizador ON colaboradores_curso USING btree (id_utilizador);
++
++CREATE VIEW course_collaborators AS
++ SELECT cc.id,
++    cc.id_curso AS "courseId",
++    cc.id_utilizador AS "userId",
++    cc.criado_em AS "createdAt",
++    u.nome AS name,
++    u.email,
++    u.nome_utilizador AS username,
++    u.url_avatar AS "avatarUrl",
++    u.papel AS role
++   FROM colaboradores_curso cc
++     JOIN utilizadores u ON cc.id_utilizador = u.id;
++
++CREATE VIEW consulta_colaboradores_curso AS
++ SELECT id,
++    "courseId" AS "idCurso",
++    "userId" AS "idUtilizador",
++    "createdAt" AS "criadoEm",
++    name,
++    email,
++    username,
++    "avatarUrl" AS "urlAvatar",
++    role
++   FROM course_collaborators;
+diff --git a/backend/src/models/instructor.js b/backend/src/models/instructor.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..5f2fb8bedef89805046790ec737a978f218775b7
+--- /dev/null
++++ b/backend/src/models/instructor.js
+@@ -0,0 +1,457 @@
++const { guardarDefinicaoQuestionario } = require('../services/quizDefinition.js');
++const { consultarUm, executar, consultarTodos } = require('../database/connection.js');
++const Formador = {
++  somarAprovadoRevenuePorFormadorId(parametros = []) {
++    return consultarUm(
++      `SELECT COALESCE(SUM(p.montante_centimos), 0) AS "totalRevenueCents"
++       FROM simulacoes_pagamento p
++       JOIN cursos c ON c.id = p.id_curso
++       WHERE c.id_criador = $1 AND p.estado = 'approved'`,
++      parametros,
++    );
++  },
++  procurarCandidaturaPorUtilizadorId(parametros = []) {
++    return consultarUm(
++      'SELECT * FROM consulta_candidaturas_formador WHERE "idUtilizador" = $1 ORDER BY "criadoEm" DESC LIMIT 1',
++      parametros,
++    );
++  },
++  procurarExistentePendentePorUtilizadorId(parametros = []) {
++    return consultarUm(
++      'SELECT id FROM consulta_candidaturas_formador WHERE "idUtilizador" = $1 AND status = \'PENDING\'',
++      parametros,
++    );
++  },
++  inserirFormadorCandidaturas(parametros = []) {
++    return executar(
++      `INSERT INTO candidaturas_criador (id, id_utilizador, nome_completo, biografia, especialidade, anos_experiencia, url_portfolio, motivacao, cursos_propostos, url_video_amostra, estado, criado_em, atualizado_em)
++      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'PENDING', $11, $12)`,
++      parametros,
++    );
++  },
++  listarAdministradores(parametros = []) {
++    return consultarTodos("SELECT id FROM consulta_utilizadores WHERE role = 'ADMIN'", parametros);
++  },
++  inserirNotificacoes(parametros = []) {
++    return executar(
++      `INSERT INTO notificacoes (id, id_utilizador, tipo, titulo, conteudo, ligacao, esta_lida, criado_em)
++        VALUES ($1, $2, 'admin', 'Nova Candidatura a Formador', $3, '/administracao', false, $4)`,
++      parametros,
++    );
++  },
++  procurarCandidaturaPorId(parametros = []) {
++    return consultarUm('SELECT * FROM consulta_candidaturas_formador WHERE id = $1', parametros);
++  },
++  contarCursosPorFormadorId(parametros = []) {
++    return consultarTodos(
++      `SELECT c.*,
++              (SELECT COUNT(*) FROM consulta_inscricoes WHERE "idCurso" = c.id AND "idUtilizador" != $1 AND "idUtilizador" != COALESCE(c."idFormador", '')) as "studentsCount"
++       FROM consulta_cursos c
++      WHERE c."idFormador" = $2`,
++      parametros,
++    );
++  },
++  listarRecentesInscricoesPorFormadorId(parametros = []) {
++    return consultarTodos(
++      `SELECT e.*, u.id as user_id, u.name, u.username, u."urlAvatar", u.email, c.title as course_title
++       FROM consulta_inscricoes e
++       JOIN consulta_cursos c ON e."idCurso" = c.id
++       JOIN consulta_utilizadores u ON e."idUtilizador" = u.id
++       WHERE c."idFormador" = $1 AND e."idUtilizador" != $2
++       ORDER BY e."inscritoEm" DESC
++       LIMIT 6`,
++      parametros,
++    );
++  },
++  contarInscricoesPorFormadorId(parametros = []) {
++    return consultarUm(
++      'SELECT COUNT(*) as c FROM consulta_inscricoes e JOIN consulta_cursos c ON e."idCurso" = c.id WHERE c."idFormador" = $1 AND e."idUtilizador" != $2 AND e."percentagemProgresso" >= 100',
++      parametros,
++    );
++  },
++  procurarClassificacaoRegistoPorFormadorId(parametros = []) {
++    return consultarUm(
++      'SELECT AVG(r.rating) as "avgRating" FROM consulta_avaliacoes r JOIN consulta_cursos c ON r."idCurso" = c.id WHERE c."idFormador" = $1',
++      parametros,
++    );
++  },
++  procurarQuestionarioRegistoPorFormadorId(parametros = []) {
++    return consultarUm(
++      'SELECT AVG(qa.nota) as "avgScore" FROM submissoes_questionario qa JOIN consulta_aulas l ON qa.id_aula = l.id JOIN consulta_modulos_curso cm ON l."idModulo" = cm.id JOIN consulta_cursos c ON cm."idCurso" = c.id WHERE c."idFormador" = $1 AND qa.numero_pendente = 0',
++      parametros,
++    );
++  },
++  contarCursoPorIdAndFormadorIdAndIdUtilizador(parametros = []) {
++    return consultarUm(
++      `SELECT c.*,
++              (SELECT COUNT(*) FROM consulta_inscricoes WHERE "idCurso" = c.id) as "studentsCount",
++              (SELECT COUNT(*) FROM consulta_modulos_curso WHERE "idCurso" = c.id) as "modulesCount"
++       FROM consulta_cursos c
++       WHERE c.id = $1 AND (c."idFormador" = $2 OR $3 = 'ADMIN' OR EXISTS (SELECT 1 FROM colaboradores_curso WHERE id_curso = c.id AND id_utilizador = $4))`,
++      parametros,
++    );
++  },
++  listarModulosPorCursoId(parametros = []) {
++    return consultarTodos(
++      'SELECT * FROM consulta_modulos_curso WHERE "idCurso" = $1 ORDER BY "indiceOrdem" ASC',
++      parametros,
++    );
++  },
++  listarAulasPorModuloId(parametros = []) {
++    return consultarTodos(
++      'SELECT * FROM consulta_aulas WHERE "idModulo" = $1 ORDER BY "indiceOrdem" ASC',
++      parametros,
++    );
++  },
++  listarCanaisPorEspacoId(parametros = []) {
++    return consultarTodos(
++      'SELECT * FROM consulta_canais WHERE "idEspaco" = $1 ORDER BY "indiceOrdem" ASC',
++      parametros,
++    );
++  },
++  eliminarCanalPorIdAndEspacoId(parametros = []) {
++    return executar('DELETE FROM canais WHERE id = $1 AND id_espaco = $2', parametros);
++  },
++  procurarCursosPorIdAndFormadorIdAndIdCursoAndIdUtilizador(parametros = []) {
++    return consultarUm(
++      'SELECT * FROM consulta_cursos WHERE id = $1 AND ("idFormador" = $2 OR EXISTS (SELECT 1 FROM colaboradores_curso WHERE id_curso = $3 AND id_utilizador = $4))',
++      parametros,
++    );
++  },
++  procurarCursosPorId(parametros = []) {
++    return consultarUm('SELECT * FROM consulta_cursos WHERE id = $1', parametros);
++  },
++  async atualizarCursoDetalhes(preserveAprovacao, parametros = []) {
++    const [objetivos, requisitos, documentos, data, id, progressao] = parametros.slice(15);
++    await executar(
++      `UPDATE cursos SET
++          titulo = COALESCE($1, titulo),
++          descricao = COALESCE($2, descricao),
++          categoria = COALESCE($3, categoria),
++          dificuldade = COALESCE($4, dificuldade),
++          idioma = COALESCE($5, idioma),
++          preco = $6,
++          e_publicado = COALESCE($7, e_publicado),
++          estado_aprovacao = CASE WHEN $19 THEN estado_aprovacao ELSE 'DRAFT' END,
++          url_miniatura = COALESCE($8, url_miniatura),
++          posicao_miniatura = COALESCE($9, posicao_miniatura),
++          url_banner = COALESCE($10, url_banner),
++          posicao_banner = COALESCE($11, posicao_banner),
++          duracao_horas = $12,
++          modo_chamada_padrao = COALESCE($13, modo_chamada_padrao),
++          permitir_partilha_ecra_aluno = $14,
++          permitir_camara_aluno = $15,
++          modo_progressao = COALESCE($18, modo_progressao),
++          atualizado_em = $16
++         WHERE id = $17`,
++      [...parametros.slice(0, 15), data, id, progressao, preserveAprovacao],
++    );
++    await executar('SELECT nexo_guardar_materiais_curso($1, $2, $3, $4)', [id, objetivos, requisitos, documentos]);
++  },
++  atualizarEspacosPorNomeAndDescricaoAndId(parametros = []) {
++    return executar('UPDATE espacos SET nome = $1, descricao = $2 WHERE id = $3', parametros);
++  },
++  listarExistenteModulosPorCursoId(parametros = []) {
++    return consultarTodos('SELECT id FROM consulta_modulos_curso WHERE "idCurso" = $1', parametros);
++  },
++  listarExAulasPorModuloId(parametros = []) {
++    return consultarTodos('SELECT id FROM consulta_aulas WHERE "idModulo" = $1', parametros);
++  },
++  eliminarAulaProgressoPorAulaId(parametros = []) {
++    return executar('DELETE FROM progresso_aulas WHERE id_aula = $1', parametros);
++  },
++  eliminarNotasPorAulaId(parametros = []) {
++    return executar('DELETE FROM notas WHERE id_aula = $1', parametros);
++  },
++  eliminarAulasPorModuloId(parametros = []) {
++    return executar('DELETE FROM aulas WHERE id_modulo = $1', parametros);
++  },
++  eliminarCursoModulosPorId(parametros = []) {
++    return executar('DELETE FROM modulos_curso WHERE id = $1', parametros);
++  },
++  procurarCursoModulosPorIdAndCursoId(parametros = []) {
++    return consultarUm(
++      'SELECT id FROM consulta_modulos_curso WHERE id = $1 AND "idCurso" = $2',
++      parametros,
++    );
++  },
++  atualizarModulo(parametros = []) {
++    return executar(
++      'UPDATE modulos_curso SET titulo = $1, descricao = $2, indice_ordem = $3, modo_desbloqueio = $4 WHERE id = $5 AND id_curso = $6',
++      parametros,
++    );
++  },
++  procurarCursoModulosPorId(parametros = []) {
++    return consultarUm('SELECT id FROM consulta_modulos_curso WHERE id = $1', parametros);
++  },
++  inserirCursoModulos(parametros = []) {
++    return executar(
++      'INSERT INTO modulos_curso (id, id_curso, titulo, descricao, indice_ordem, modo_desbloqueio) VALUES ($1, $2, $3, $4, $5, $6)',
++      parametros,
++    );
++  },
++  eliminarAulasPorId(parametros = []) {
++    return executar('DELETE FROM aulas WHERE id = $1', parametros);
++  },
++  procurarAulasPorIdAndModuloId(parametros = []) {
++    return consultarUm(
++      'SELECT id FROM consulta_aulas WHERE id = $1 AND "idModulo" = $2',
++      parametros,
++    );
++  },
++  async atualizarAula(parametros = []) {
++    const [titulo, tipo, conteudo, ...restantes] = parametros;
++    const resultado = await executar(
++      'UPDATE aulas SET titulo = $1, tipo = $2, conteudo = $3, url_video = $4, duracao_minutos = $5, indice_ordem = $6 WHERE id = $7 AND id_modulo = $8',
++      [titulo, tipo, tipo === 'quiz' ? null : conteudo, ...restantes],
++    );
++    if (!resultado.changes) return;
++    if (tipo === 'quiz') await guardarDefinicaoQuestionario(parametros[6], conteudo, true);
++    else await executar('DELETE FROM questionarios WHERE id_aula = $1', [parametros[6]]);
++  },
++  procurarAulasPorId(parametros = []) {
++    return consultarUm('SELECT id FROM consulta_aulas WHERE id = $1', parametros);
++  },
++  async inserirAulas(parametros = []) {
++    const [id, modulo, titulo, tipo, conteudo, ...restantes] = parametros;
++    await executar(
++      'INSERT INTO aulas (id, id_modulo, titulo, tipo, conteudo, url_video, duracao_minutos, indice_ordem) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)',
++      [id, modulo, titulo, tipo, tipo === 'quiz' ? null : conteudo, ...restantes],
++    );
++    if (tipo === 'quiz') await guardarDefinicaoQuestionario(id, conteudo);
++  },
++  procurarCanaisPorIdAndEspacoId(parametros = []) {
++    return consultarUm(
++      'SELECT id FROM consulta_canais WHERE id = $1 AND "idEspaco" = $2',
++      parametros,
++    );
++  },
++  atualizarCanalDefinicoes(parametros = []) {
++    return executar(
++      "UPDATE canais SET nome = $1, tipo = CASE WHEN $5::boolean THEN 'voice' ELSE $2 END, topico = $3, indice_ordem = $4, modo_acesso = $6, modo_voz = $7 WHERE id = $8",
++      parametros,
++    );
++  },
++  inserirCanais(parametros = []) {
++    return executar(
++      "INSERT INTO canais (id, id_espaco, nome, tipo, topico, indice_ordem, esta_bloqueado, questao_orientadora, diretrizes, modo_acesso, modo_voz) VALUES ($1, $2, $3, CASE WHEN $7::boolean THEN 'voice' ELSE $4 END, $5, $6, false, $8, $9, $10, $11)",
++      parametros,
++    );
++  },
++  contarCursosPorFormadorIdAndIdUtilizador(parametros = []) {
++    return consultarTodos(
++      `SELECT c.*,
++              (SELECT COUNT(*) FROM consulta_inscricoes WHERE "idCurso" = c.id) as "studentsCount",
++              (SELECT COUNT(*) FROM consulta_modulos_curso WHERE "idCurso" = c.id) as "modulesCount",
++              (SELECT COUNT(*) FROM consulta_avaliacoes WHERE "idCurso" = c.id) as "reviewsCount",
++              CASE WHEN c."idFormador" = $1 THEN 1 ELSE 0 END as "isOwner"
++       FROM consulta_cursos c
++       WHERE c."idFormador" = $2
++          OR EXISTS (SELECT 1 FROM colaboradores_curso WHERE id_curso = c.id AND id_utilizador = $3)
++       ORDER BY c."criadoEm" DESC`,
++      parametros,
++    );
++  },
++  procurarCursoPorId(parametros = []) {
++    return consultarUm(
++      `SELECT c.id, c."idFormador", c."idEspaco", s."idProprietario" AS "spaceOwnerId"
++      FROM consulta_cursos c
++      LEFT JOIN consulta_espacos s ON s.id = c."idEspaco"
++      WHERE c.id = $1`,
++      parametros,
++    );
++  },
++  procurarCursosPorEspacoId(parametros = []) {
++    return consultarUm(
++      'SELECT id FROM consulta_cursos WHERE "idEspaco" = $1 AND id != $2 LIMIT 1',
++      parametros,
++    );
++  },
++  eliminarCursosPorId(parametros = []) {
++    return executar('DELETE FROM cursos WHERE id = $1', parametros);
++  },
++  eliminarEspacosPorIdAndProprietarioId(parametros = []) {
++    return executar('DELETE FROM espacos WHERE id = $1 AND id_proprietario = $2', parametros);
++  },
++  procurarEspacoPorId(parametros = []) {
++    return consultarUm('SELECT "idProprietario" FROM consulta_espacos WHERE id = $1', parametros);
++  },
++  procurarCursosPorEspacoIdParaEnviarFormadorCursos(parametros = []) {
++    return consultarUm('SELECT id FROM consulta_cursos WHERE "idEspaco" = $1', parametros);
++  },
++  inserirEspacos(parametros = []) {
++    return executar(
++      `INSERT INTO espacos (id, nome, slug, descricao, url_icone, url_banner, e_privado, categoria, id_proprietario, criado_em)
++           VALUES ($1, $2, $3, $4, $5, $6, false, $7, $8, $9)`,
++      parametros,
++    );
++  },
++  inserirAdesoes(parametros = []) {
++    return executar(
++      "INSERT INTO membros_espacos (id, id_utilizador, id_espaco, papel, aderiu_em) VALUES ($1, $2, $3, 'OWNER', $4)",
++      parametros,
++    );
++  },
++  inserirCanaisParaLookup(parametros = []) {
++    return executar(
++      `INSERT INTO canais (id, id_espaco, nome, tipo, topico, indice_ordem, esta_bloqueado, questao_orientadora, diretrizes, modo_acesso, modo_voz)
++             VALUES ($1, $2, $3, CASE WHEN $7::boolean THEN 'voice' ELSE $4 END, $5, $6, false, $8, $9, $10, $11)`,
++      parametros,
++    );
++  },
++  async inserirCursos(parametros = []) {
++    const [objetivos, requisitos, documentos, criado, atualizado, progressao] = parametros.slice(21);
++    await executar(
++      `INSERT INTO cursos (id, titulo, slug, descricao, categoria, dificuldade, url_miniatura, posicao_miniatura, url_banner, posicao_banner, preco, e_publicado, estado_aprovacao, notas_admin, submetido_para_revisao_em, duracao_horas, idioma, id_criador, id_espaco, modo_chamada_padrao, permitir_partilha_ecra_aluno, permitir_camara_aluno, criado_em, atualizado_em, modo_progressao)
++         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, NULL, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24)`,
++      [...parametros.slice(0, 21), criado, atualizado, progressao],
++    );
++    await executar('SELECT nexo_guardar_materiais_curso($1, $2, $3, $4)', [parametros[0], objetivos, requisitos, documentos]);
++  },
++  inserirCursoModulosParaLookup(parametros = []) {
++    return executar(
++      'INSERT INTO modulos_curso (id, id_curso, titulo, descricao, indice_ordem, modo_desbloqueio) VALUES ($1, $2, $3, $4, $5, $6)',
++      parametros,
++    );
++  },
++  inserirInscricoes(parametros = []) {
++    return executar(
++      'INSERT INTO inscricoes (id, id_utilizador, id_curso, inscrito_em) VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING',
++      parametros,
++    );
++  },
++  listarMembrosPorFormadorIdAndUtilizadorId(parametros = []) {
++    return consultarTodos(
++      `SELECT e.id, e."idUtilizador", e."idCurso", e."inscritoEm", e."percentagemProgresso",
++              u.id as user_id, u.name, u.username, u."urlAvatar", u.email,
++              c.id as course_id, c.title as course_title,
++              s.name as space_name,
++              CASE WHEN col."idUtilizador" IS NOT NULL THEN 'COLABORADOR' ELSE 'ALUNO' END as member_type
++       FROM consulta_inscricoes e
++       JOIN consulta_cursos c ON e."idCurso" = c.id
++       JOIN consulta_utilizadores u ON e."idUtilizador" = u.id
++       LEFT JOIN consulta_espacos s ON c."idEspaco" = s.id
++       LEFT JOIN consulta_colaboradores_curso col ON col."idCurso" = c.id AND col."idUtilizador" = u.id
++       WHERE (c."idFormador" = $1 OR c.id IN (SELECT "idCurso" FROM consulta_colaboradores_curso WHERE "idUtilizador" = $2)) AND e."idUtilizador" != $3
++       ORDER BY e."inscritoEm" DESC`,
++      parametros,
++    );
++  },
++  procurarAcessoPorIdAndFormadorIdAndUtilizadorId(parametros = []) {
++    return consultarUm(
++      'SELECT id FROM consulta_cursos WHERE id = $1 AND ("idFormador" = $2 OR id IN (SELECT "idCurso" FROM consulta_colaboradores_curso WHERE "idUtilizador" = $3))',
++      parametros,
++    );
++  },
++  listarColaboradoresPorCursoId(parametros = []) {
++    return consultarTodos(
++      `SELECT cc.id, cc."idCurso", cc."idUtilizador", cc."criadoEm",
++             u.name, u.username, u.email, u."urlAvatar"
++      FROM consulta_colaboradores_curso cc
++      JOIN consulta_utilizadores u ON cc."idUtilizador" = u.id
++      WHERE cc."idCurso" = $1
++      ORDER BY cc."criadoEm" ASC`,
++      parametros,
++    );
++  },
++  procurarCursoPorIdParaEnviarFormadorCursosPorCursoIdColaboradores(parametros = []) {
++    return consultarUm(
++      'SELECT id, title, "idFormador" FROM consulta_cursos WHERE id = $1',
++      parametros,
++    );
++  },
++  procurarDestinoUtilizador(parametros = []) {
++    return consultarUm(
++      `SELECT id, name, username, email, "urlAvatar", role 
++      FROM consulta_utilizadores 
++      WHERE LOWER(email) = $1 OR LOWER(username) = $2`,
++      parametros,
++    );
++  },
++  procurarExistentePorCursoIdAndUtilizadorId(parametros = []) {
++    return consultarUm(
++      'SELECT id FROM consulta_colaboradores_curso WHERE "idCurso" = $1 AND "idUtilizador" = $2',
++      parametros,
++    );
++  },
++  inserirCursoColaboradores(parametros = []) {
++    return executar(
++      'INSERT INTO colaboradores_curso (id, id_curso, id_utilizador, criado_em) VALUES ($1, $2, $3, $4)',
++      parametros,
++    );
++  },
++  procurarEnrolledPorCursoIdAndUtilizadorId(parametros = []) {
++    return consultarUm(
++      'SELECT id FROM consulta_inscricoes WHERE "idCurso" = $1 AND "idUtilizador" = $2',
++      parametros,
++    );
++  },
++  inserirInscricoesParaEnviarFormadorCursosPorCursoIdColaboradores(parametros = []) {
++    return executar(
++      'INSERT INTO inscricoes (id, id_utilizador, id_curso, inscrito_em) VALUES ($1, $2, $3, $4)',
++      parametros,
++    );
++  },
++  inserirNotificacoesParaEnviarFormadorCursosPorCursoIdColaboradores(parametros = []) {
++    return executar(
++      `INSERT INTO notificacoes (id, id_utilizador, tipo, titulo, conteudo, ligacao, esta_lida, criado_em)
++      VALUES ($1, $2, 'course', 'Adicionado como Colaborador', $3, $4, false, $5)`,
++      parametros,
++    );
++  },
++  procurarCursoParaColaboradorRemoval(parametros = []) {
++    return consultarUm('SELECT id, "idFormador" FROM consulta_cursos WHERE id = $1', parametros);
++  },
++  eliminarCursoColaboradoresPorCursoIdAndUtilizadorId(parametros = []) {
++    return executar(
++      'DELETE FROM colaboradores_curso WHERE id_curso = $1 AND id_utilizador = $2',
++      parametros,
++    );
++  },
++  procurarPertencentePorIdAndFormadorIdAndUtilizadorId(parametros = []) {
++    return consultarUm(
++      'SELECT id FROM consulta_cursos WHERE id = $1 AND ("idFormador" = $2 OR id IN (SELECT "idCurso" FROM consulta_colaboradores_curso WHERE "idUtilizador" = $3))',
++      parametros,
++    );
++  },
++  eliminarInscricoesPorCursoIdAndUtilizadorId(parametros = []) {
++    return executar(
++      'DELETE FROM inscricoes WHERE id_curso = $1 AND id_utilizador = $2',
++      parametros,
++    );
++  },
++  procurarAluno(parametros = []) {
++    return consultarUm(
++      'SELECT id FROM consulta_utilizadores WHERE (LOWER(username) = $1 OR LOWER(email) = $2) AND "estaSuspenso" = 0',
++      parametros,
++    );
++  },
++  inserirInscricoesParaLookup(parametros = []) {
++    return executar(
++      'INSERT INTO inscricoes (id,id_utilizador,id_curso,inscrito_em) VALUES ($1,$2,$3,$4)',
++      parametros,
++    );
++  },
++  procurarAdesoesPorEspacoIdAndUtilizadorId(parametros = []) {
++    return consultarUm(
++      'SELECT id FROM consulta_membros_espacos WHERE "idEspaco" = $1 AND "idUtilizador" = $2',
++      parametros,
++    );
++  },
++  inserirAdesoesParaLookup(parametros = []) {
++    return executar(
++      "INSERT INTO membros_espacos (id,id_utilizador,id_espaco,papel,aderiu_em) VALUES ($1,$2,$3,'MEMBER',$4)",
++      parametros,
++    );
++  },
++  atualizarCursosPorSubmittedParaReverAtAndAtualizadoAtAndId(parametros = []) {
++    return executar(
++      `UPDATE cursos 
++      SET estado_aprovacao = 'PENDING', e_publicado = false, submetido_para_revisao_em = $1, atualizado_em = $2
++      WHERE id = $3`,
++      parametros,
++    );
++  },
++};
++
++module.exports = Formador;
+diff --git a/backend/src/routes/instructor.routes.js b/backend/src/routes/instructor.routes.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..5806684c401967bfe132744c112b0c1b4ad95974
+--- /dev/null
++++ b/backend/src/routes/instructor.routes.js
+@@ -0,0 +1,134 @@
++const { validarCursoBody } = require('../validation/content.js');
++const { Router } = require('express');
++const rateLimite = require('express-rate-limit');
++const {
++  autenticar: autenticar,
++  exigirCargo: exigirCargo,
++  exigirFormacao,
++} = require('../middleware/authentication.js');
++const {
++  obterFormadorCandidaturaEstado,
++  postCreatorCourseCommunity: enviarFormadorCursoCommunity,
++  enviarFormadorCandidatar,
++  obterFormadorEstatisticas,
++  obterFormadorCursosPorCursoId,
++  atualizarFormadorCursosPorCursoId,
++  obterFormadorCursos,
++  eliminarFormadorCursosPorCursoId,
++  enviarFormadorCursos,
++  obterFormadorMembros,
++  obterFormadorCursosPorCursoIdColaboradores,
++  enviarFormadorCursosPorCursoIdColaboradores,
++  eliminarFormadorCursosPorCursoIdColaboradoresPorDestinoUtilizadorId,
++  eliminarFormadorCursosPorCursoIdMembrosPorUtilizadorId,
++  enviarFormadorCursosPorCursoIdInscricoes,
++  enviarFormadorCursosPorCursoIdSubmeterRever,
++} = require('../controllers/instructor.controller.js');
++const { assincronoTratador } = require('../middleware/asyncHandler.js');
++const router = Router();
++const limitarEliminacao = rateLimite({
++  windowMs: 15 * 60 * 1000,
++  limit: 6,
++  standardHeaders: true,
++  legacyHeaders: false,
++  keyGenerator: (pedido) => pedido.user.id,
++  skipSuccessfulRequests: true,
++  message: { error: 'Demasiadas tentativas. Aguarda alguns minutos antes de tentar novamente.' },
++});
++
++router.post(
++  ['/cursos/:idCurso/comunidade', '/courses/:idCurso/community'],
++  autenticar,
++  exigirFormacao,
++  assincronoTratador(enviarFormadorCursoCommunity),
++);
++
++router.get(
++  ['/estado-candidatura', '/application-status'],
++  autenticar,
++  assincronoTratador(obterFormadorCandidaturaEstado),
++);
++
++router.post(['/candidatar', '/apply'], autenticar, assincronoTratador(enviarFormadorCandidatar));
++router.get(
++  ['/estatisticas', '/stats'],
++  autenticar,
++  exigirFormacao,
++  assincronoTratador(obterFormadorEstatisticas),
++);
++router.get(
++  ['/cursos/:idCurso', '/courses/:idCurso'],
++  autenticar,
++  exigirCargo('CREATOR', 'ADMIN'),
++  assincronoTratador(obterFormadorCursosPorCursoId),
++);
++router.put(
++  ['/cursos/:idCurso', '/courses/:idCurso'],
++  autenticar,
++  exigirFormacao,
++  validarCursoBody,
++  assincronoTratador(atualizarFormadorCursosPorCursoId),
++);
++router.get(
++  ['/cursos', '/courses'],
++  autenticar,
++  exigirFormacao,
++  assincronoTratador(obterFormadorCursos),
++);
++router.delete(
++  ['/cursos/:idCurso', '/courses/:idCurso'],
++  autenticar,
++  exigirFormacao,
++  limitarEliminacao,
++  assincronoTratador(eliminarFormadorCursosPorCursoId),
++);
++router.post(
++  ['/cursos', '/courses'],
++  autenticar,
++  exigirFormacao,
++  validarCursoBody,
++  assincronoTratador(enviarFormadorCursos),
++);
++router.get(
++  ['/membros', '/members'],
++  autenticar,
++  exigirFormacao,
++  assincronoTratador(obterFormadorMembros),
++);
++router.get(
++  ['/cursos/:idCurso/colaboradores', '/courses/:idCurso/collaborators'],
++  autenticar,
++  exigirFormacao,
++  assincronoTratador(obterFormadorCursosPorCursoIdColaboradores),
++);
++router.post(
++  ['/cursos/:idCurso/colaboradores', '/courses/:idCurso/collaborators'],
++  autenticar,
++  exigirFormacao,
++  assincronoTratador(enviarFormadorCursosPorCursoIdColaboradores),
++);
++router.delete(
++  ['/cursos/:idCurso/colaboradores/:targetUserId', '/courses/:idCurso/collaborators/:targetUserId'],
++  autenticar,
++  exigirFormacao,
++  assincronoTratador(eliminarFormadorCursosPorCursoIdColaboradoresPorDestinoUtilizadorId),
++);
++router.delete(
++  ['/cursos/:idCurso/membros/:idUtilizador', '/courses/:idCurso/members/:idUtilizador'],
++  autenticar,
++  exigirFormacao,
++  assincronoTratador(eliminarFormadorCursosPorCursoIdMembrosPorUtilizadorId),
++);
++router.post(
++  ['/cursos/:idCurso/inscricoes', '/courses/:idCurso/enrollments'],
++  autenticar,
++  exigirFormacao,
++  assincronoTratador(enviarFormadorCursosPorCursoIdInscricoes),
++);
++router.post(
++  ['/cursos/:idCurso/submeter-revisao', '/courses/:idCurso/submit-review'],
++  autenticar,
++  exigirFormacao,
++  assincronoTratador(enviarFormadorCursosPorCursoIdSubmeterRever),
++);
++module.exports = router;
+diff --git a/backend/src/services/quizDefinition.js b/backend/src/services/quizDefinition.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..9ce2579c6ed126692b49ec21f25b0b806ff8fa16
+--- /dev/null
++++ b/backend/src/services/quizDefinition.js
+@@ -0,0 +1,21 @@
++const { consultarUm, executar } = require('../database/connection.js');
++const { lerJsonCompativel } = require('../utils/fieldCompatibility.js');
++
++async function guardarDefinicaoQuestionario(idAula, conteudo, preservarEmFalta = false) {
++  let definicao;
++  if (typeof conteudo === 'string' && conteudo.trim()) {
++    try {
++      definicao = lerJsonCompativel(conteudo);
++    } catch {
++      definicao = undefined;
++    }
++  }
++  if (!Array.isArray(definicao?.questions)) {
++    if (preservarEmFalta && (await consultarUm('SELECT id FROM questionarios WHERE id_aula = $1', [idAula])))
++      return;
++    definicao = { description: typeof conteudo === 'string' ? conteudo : '' };
++  }
++  await executar('SELECT nexo_guardar_questionario($1, $2::jsonb)', [idAula, JSON.stringify(definicao)]);
++}
++
++exports.guardarDefinicaoQuestionario = guardarDefinicaoQuestionario;

@@ -1,0 +1,1273 @@
+From 584b1be333ed529d5c9211e3498b22166651d508 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Mariana=20Rocha=20=28Simula=C3=A7=C3=A3o=29?=
+ <mariana.rocha@example.invalid>
+Date: Tue, 10 Nov 2026 10:15:00 +0000
+Subject: [PATCH] =?UTF-8?q?Implementar=20contas,=20sess=C3=B5es=20e=20prot?=
+ =?UTF-8?q?e=C3=A7=C3=B5es=20HTTP?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Validar registo e início de sessão na API, guardar a palavra-passe como hash e identificar a sessão através de JWT. Configurar as origens permitidas, limites de pedidos e regras de ambiente.
+---
+ backend/src/config/email.js                   |  58 ++++
+ backend/src/config/production.js              |  72 +++++
+ backend/src/config/sessionSecret.js           |  33 +++
+ backend/src/config/storage.js                 |   9 +
+ .../controllers/authentication.controller.js  | 249 ++++++++++++++++++
+ backend/src/middleware/asyncHandler.js        |   4 +
+ backend/src/middleware/authentication.js      | 182 +++++++++++++
+ backend/src/middleware/security.js            | 171 ++++++++++++
+ backend/src/models/authentication.js          |  44 ++++
+ backend/src/models/user.js                    | 135 ++++++++++
+ backend/src/routes/authentication.routes.js   |  89 +++++++
+ backend/src/services/defaultAvatar.js         |   8 +
+ backend/src/services/userRoles.js             |  81 ++++++
+ backend/src/validation/password.js            |  12 +
+ 14 files changed, 1147 insertions(+)
+ create mode 100644 backend/src/config/email.js
+ create mode 100644 backend/src/config/production.js
+ create mode 100644 backend/src/config/sessionSecret.js
+ create mode 100644 backend/src/config/storage.js
+ create mode 100644 backend/src/controllers/authentication.controller.js
+ create mode 100644 backend/src/middleware/asyncHandler.js
+ create mode 100644 backend/src/middleware/authentication.js
+ create mode 100644 backend/src/middleware/security.js
+ create mode 100644 backend/src/models/authentication.js
+ create mode 100644 backend/src/models/user.js
+ create mode 100644 backend/src/routes/authentication.routes.js
+ create mode 100644 backend/src/services/defaultAvatar.js
+ create mode 100644 backend/src/services/userRoles.js
+ create mode 100644 backend/src/validation/password.js
+
+diff --git a/backend/src/config/email.js b/backend/src/config/email.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..bb9d77faf5122c27649502f4c8992bd1fa21d057
+--- /dev/null
++++ b/backend/src/config/email.js
+@@ -0,0 +1,58 @@
++const nodemailer = require('nodemailer');
++
++function temEmailTransporte() {
++  return Boolean(process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS);
++}
++
++function criarEmailTransporte() {
++  const port = Number(process.env.SMTP_PORT) || 587;
++  const secure = process.env.SMTP_SECURE ? process.env.SMTP_SECURE === 'true' : port === 465;
++
++  return nodemailer.createTransport({
++    host: process.env.SMTP_HOST,
++    port,
++    secure,
++    requireTLS: process.env.NODE_ENV === 'production' && !secure,
++    connectionTimeout: 10000,
++    greetingTimeout: 10000,
++    socketTimeout: 20000,
++    auth: {
++      user: process.env.SMTP_USER,
++      pass: process.env.SMTP_PASS,
++    },
++  });
++}
++
++async function verificarEmailTransporte() {
++  const transporter = criarEmailTransporte();
++
++  await transporter.verify();
++}
++
++async function enviarPalavraPasseReporEmail({ to, name: nome, resetUrl: reporUrl }) {
++  const transporter = criarEmailTransporte();
++  const from = process.env.SMTP_FROM || process.env.SMTP_USER;
++  const seguroNome = String(nome || 'Utilizador').replace(
++    /[&<>"']/g,
++    (character) =>
++      ({
++        '&': '&amp;',
++        '<': '&lt;',
++        '>': '&gt;',
++        '"': '&quot;',
++        "'": '&#39;',
++      })[character],
++  );
++
++  return transporter.sendMail({
++    from,
++    to,
++    subject: 'Redefinir a palavra-passe da sua conta NEXO',
++    text: `Olá ${nome || 'Utilizador'},\n\nUse esta ligação para redefinir a sua palavra-passe (válida durante 30 minutos):\n${reporUrl}\n\nSe não pediu esta alteração, ignore este email.`,
++    html: `<p>Olá ${seguroNome},</p><p>Recebemos um pedido para redefinir a palavra-passe da sua conta NEXO.</p><p><a href="${reporUrl}">Criar nova palavra-passe</a></p><p>Esta ligação é válida durante 30 minutos e só pode ser utilizada uma vez.</p><p>Se não pediu esta alteração, ignore este email.</p>`,
++  });
++}
++
++exports.temEmailTransporte = temEmailTransporte;
++exports.verificarEmailTransporte = verificarEmailTransporte;
++exports.enviarPalavraPasseReporEmail = enviarPalavraPasseReporEmail;
+diff --git a/backend/src/config/production.js b/backend/src/config/production.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..5b543ab187f308b34b95a52b7cb41c0266ec8245
+--- /dev/null
++++ b/backend/src/config/production.js
+@@ -0,0 +1,72 @@
++function validarAmbienteProducao(ambiente) {
++  const erros = [];
++  if (ambiente.NODE_ENV !== 'production') {
++    return ['NODE_ENV deve ser production.'];
++  }
++
++  const origins = [ambiente.CLIENT_URL, ambiente.FRONTEND_URL]
++    .filter(Boolean)
++    .flatMap((valor) => valor.split(',').map((origem) => origem.trim()).filter(Boolean));
++  if (!origins.length) {
++    erros.push('Configure CLIENT_URL ou FRONTEND_URL com a origem HTTPS do frontend.');
++  } else {
++    for (const origem of origins) {
++      try {
++        const url = new URL(origem);
++        if (
++          url.protocol !== 'https:' ||
++          !url.hostname ||
++          url.username ||
++          url.password ||
++          url.pathname !== '/' ||
++          url.search ||
++          url.hash
++        ) {
++          throw new Error();
++        }
++      } catch {
++        erros.push(`Origem frontend inválida: ${origem}. Configure uma origem HTTPS sem caminhos.`);
++      }
++    }
++  }
++
++  const jwtSecret = typeof ambiente.JWT_SECRET === 'string' ? ambiente.JWT_SECRET.trim() : '';
++  if (
++    jwtSecret.length < 32 ||
++    /^(change_me|changeme|secret|password)$/i.test(jwtSecret) ||
++    jwtSecret.toLowerCase().includes('nexo-default-fallback')
++  ) {
++    erros.push(
++      'Configure JWT_SECRET com um segredo aleatório de pelo menos 32 caracteres.',
++    );
++  }
++  try {
++    const url = new URL(ambiente.DATABASE_URL);
++    if (
++      !['postgres:', 'postgresql:'].includes(url.protocol) ||
++      !url.hostname ||
++      !url.username ||
++      !url.password ||
++      /CHANGE_ME/i.test(url.password)
++    )
++      throw new Error();
++  } catch {
++    erros.push('Configure DATABASE_URL com uma ligação PostgreSQL e credenciais próprias.');
++  }
++
++  for (const chave of [
++    'ENABLE_DEMO_LOGIN',
++    'LOCAL_POSTGRES_DOCKER',
++    'ENABLE_PAYMENT_SIMULATION',
++  ]) {
++    if (ambiente[chave] === 'true') erros.push(`${chave} não pode estar ativo em produção.`);
++  }
++
++  if (ambiente.TRUST_PROXY_HOPS && !/^[1-5]$/.test(ambiente.TRUST_PROXY_HOPS)) {
++    erros.push('TRUST_PROXY_HOPS deve ser um inteiro entre 1 e 5.');
++  }
++
++  return erros;
++}
++
++exports.validarAmbienteProducao = validarAmbienteProducao;
+diff --git a/backend/src/config/sessionSecret.js b/backend/src/config/sessionSecret.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..dc133cfeb62bec48f91505c3c80df567d53a4541
+--- /dev/null
++++ b/backend/src/config/sessionSecret.js
+@@ -0,0 +1,33 @@
++const fs = require('node:fs');
++const caminho = require('node:path');
++const { randomBytes } = require('node:crypto');
++
++require('./environment.js');
++
++const { obterDadosDiretorio } = require('./storage.js');
++
++function obterSegredoSessao() {
++  const configured = process.env.JWT_SECRET?.trim();
++  if (configured || process.env.NODE_ENV === 'production') return configured;
++  const filename = caminho.join(obterDadosDiretorio(), '.session-secret');
++
++  fs.mkdirSync(caminho.dirname(filename), {
++    recursive: true,
++  });
++  try {
++    fs.writeFileSync(filename, randomBytes(48).toString('hex'), {
++      flag: 'wx',
++      mode: 0o600,
++    });
++  } catch (erro) {
++    if (erro.code !== 'EEXIST') throw erro;
++  }
++
++  const segredo = fs.readFileSync(filename, 'utf8').trim();
++  if (segredo.length < 32)
++    throw new Error('A chave de sessão local está inválida. Configure JWT_SECRET.');
++
++  return segredo;
++}
++
++exports.obterSegredoSessao = obterSegredoSessao;
+diff --git a/backend/src/config/storage.js b/backend/src/config/storage.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..f1bc2fa99a9577eb10c2ba2ccf10c9d65284d130
+--- /dev/null
++++ b/backend/src/config/storage.js
+@@ -0,0 +1,9 @@
++const caminho = require('node:path');
++
++function obterDadosDiretorio() {
++  const root = caminho.resolve(__dirname, '../..');
++
++  return caminho.resolve(root, process.env.DATA_DIRECTORY || 'data');
++}
++
++exports.obterDadosDiretorio = obterDadosDiretorio;
+diff --git a/backend/src/controllers/authentication.controller.js b/backend/src/controllers/authentication.controller.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..506dca66f63aeb8003d450e431d65ad6756392fa
+--- /dev/null
++++ b/backend/src/controllers/authentication.controller.js
+@@ -0,0 +1,249 @@
++const Autenticacao = require('../models/authentication.js');
++const { obterPerfilSocialLigacoes } = require('../models/profileSocialLinks.js');
++const { validationResult: validationResultado } = require('express-validator');
++const Utilizador = require('../models/user.js');
++const { assinarJwtToken } = require('../middleware/authentication.js');
++const gerarToken = (utilizador) => assinarJwtToken(utilizador);
++const conflitosRegisto = {
++  email: 'Este e-mail já está registado.',
++  username: 'Este nome de utilizador já está em uso.',
++};
++
++function registoDuplicado(resposta, campo) {
++  const mensagem = conflitosRegisto[campo];
++  return resposta.status(409).json({ field: campo, message: mensagem, error: mensagem });
++}
++
++const registar = async (pedido, resposta) => {
++  const erros = validationResultado(pedido);
++  if (!erros.isEmpty()) {
++    const campos = erros.array({ onlyFirstError: true }).map(({ path, msg }) => ({ path, msg }));
++    return resposta.status(400).json({
++      errors: campos,
++      message: campos[0]?.msg || 'Dados de registo inválidos.',
++      error: campos[0]?.msg || 'Dados de registo inválidos.',
++    });
++  }
++
++  try {
++    const { name: nome, username: nomeUtilizador, email, password: palavraPasse } = pedido.body;
++    const existenteEmail = await Utilizador.procurarPorEmail(email);
++    if (existenteEmail) return registoDuplicado(resposta, 'email');
++
++    const existenteUtilizador = await Utilizador.procurarPorNomeUtilizador(nomeUtilizador);
++    if (existenteUtilizador) return registoDuplicado(resposta, 'username');
++
++    const novoUtilizador = await Utilizador.criar({
++      name: nome,
++      username: nomeUtilizador,
++      email,
++      password: palavraPasse,
++      role: 'STUDENT',
++      termosAceites: true,
++    });
++    const token = gerarToken(novoUtilizador);
++
++    return resposta.status(201).json({
++      message: 'Utilizador registado com sucesso.',
++      token,
++      user: novoUtilizador,
++    });
++  } catch (erro) {
++    if (erro.code === '23505') {
++      if (['utilizadores_email_key', 'utilizadores_email_normalizado_uq'].includes(erro.constraint))
++        return registoDuplicado(resposta, 'email');
++      if (['utilizadores_nome_utilizador_key', 'utilizadores_username_normalizado_uq'].includes(erro.constraint))
++        return registoDuplicado(resposta, 'username');
++    }
++    console.error('Erro de registo:', erro.code || erro.name);
++
++    return resposta.status(500).json({
++      message: 'Falha ao registar utilizador no servidor.',
++      error: 'Falha ao registar utilizador no servidor.',
++    });
++  }
++};
++
++const iniciarSessao = async (pedido, resposta) => {
++  const erros = validationResultado(pedido);
++  if (!erros.isEmpty()) {
++    const campos = erros.array({ onlyFirstError: true }).map(({ path, msg }) => ({ path, msg }));
++    return resposta.status(400).json({
++      errors: campos,
++      message: campos[0]?.msg || 'Preencha os dados de início de sessão.',
++      error: campos[0]?.msg || 'Preencha os dados de início de sessão.',
++    });
++  }
++
++  try {
++    const iniciarSessaoIdentificador = (
++      typeof pedido.body.iniciarSessao === 'string' ? pedido.body.iniciarSessao : pedido.body.email
++    )
++      .trim()
++      .toLowerCase();
++    if (iniciarSessaoIdentificador.length > 254)
++      return resposta.status(400).json({
++        error: 'Email ou nome de utilizador inválido.',
++      });
++    const { password: palavraPasse } = pedido.body;
++    const utilizador = await Autenticacao.procurarUtilizador([
++      iniciarSessaoIdentificador,
++      iniciarSessaoIdentificador,
++    ]);
++    if (!utilizador) {
++      return resposta.status(401).json({
++        message: 'Credenciais inválidas. Verifique o email/utilizador e palavra-passe.',
++        error: 'Credenciais inválidas. Verifique o email/utilizador e palavra-passe.',
++      });
++    }
++
++    if (Number(utilizador.estaSuspenso) === 1) {
++      return resposta.status(403).json({
++        message: 'Esta conta encontra-se suspensa pela administração.',
++        error: 'Esta conta encontra-se suspensa pela administração.',
++      });
++    }
++
++    const isMatch = await Utilizador.compararPalavraPasse(
++      palavraPasse,
++      utilizador.hashPalavraPasse,
++    );
++    if (!isMatch) {
++      return resposta.status(401).json({
++        message: 'Credenciais inválidas. Verifique o email/utilizador e palavra-passe.',
++        error: 'Credenciais inválidas. Verifique o email/utilizador e palavra-passe.',
++      });
++    }
++
++    const tokenUtilizador = {
++      id: utilizador.id,
++      name: utilizador.name,
++      username: utilizador.username,
++      email: utilizador.email,
++      role: utilizador.role,
++      eFormador: utilizador.eFormador,
++      eAdministrador: utilizador.role === 'ADMIN',
++      urlAvatar: utilizador.urlAvatar,
++    };
++    const token = gerarToken({
++      ...tokenUtilizador,
++      versaoSessao: utilizador.versaoSessao,
++    });
++
++    return resposta.json({
++      message: 'Sessão iniciada com sucesso.',
++      token,
++      user: tokenUtilizador,
++    });
++  } catch (erro) {
++    console.error('Login error:', erro);
++
++    return resposta.status(500).json({
++      message: 'Erro interno ao autenticar utilizador.',
++      error: 'Erro interno ao autenticar utilizador.',
++    });
++  }
++};
++
++const obterMe = async (pedido, resposta) => {
++  try {
++    const utilizador = await Autenticacao.procurarUtilizadorPorId([pedido.user.id]);
++    if (!utilizador) {
++      return resposta.status(404).json({
++        message: 'Utilizador não encontrado.',
++        error: 'Utilizador não encontrado.',
++      });
++    }
++
++    const perfil = (await Autenticacao.procurarPerfisPorIdUtilizador([utilizador.id])) || {};
++    const seguroUtilizador = {
++      id: utilizador.id,
++      name: utilizador.name,
++      username: utilizador.username,
++      email: utilizador.email,
++      role: utilizador.role,
++      eFormador: utilizador.eFormador,
++      eAdministrador: utilizador.role === 'ADMIN',
++      urlAvatar: utilizador.urlAvatar,
++      bio: utilizador.bio,
++      location: utilizador.location,
++      profile: {
++        ligacoesRedesSociais: await obterPerfilSocialLigacoes(utilizador.id),
++        headline: perfil.headline || '',
++        website: perfil.website || '',
++        github: perfil.github || '',
++        linkedin: perfil.linkedin || '',
++        urlCapa: perfil.urlCapa || '',
++        ePublico: Boolean(perfil.ePublico !== 0),
++        mostrarBiografia: perfil.mostrarBiografia !== 0 ? 1 : 0,
++        mostrarLocalizacao: perfil.mostrarLocalizacao !== 0 ? 1 : 0,
++        mostrarRedesSociais: perfil.mostrarRedesSociais !== 0 ? 1 : 0,
++        mostrarCursos: perfil.mostrarCursos !== 0 ? 1 : 0,
++        preferenciaTema: perfil.preferenciaTema || 'light',
++      },
++    };
++
++    return resposta.json({
++      user: seguroUtilizador,
++      ...seguroUtilizador,
++    });
++  } catch (erro) {
++    console.error('getMe error:', erro);
++
++    return resposta.status(500).json({
++      message: 'Erro ao carregar dados do utilizador.',
++      error: 'Erro ao carregar dados do utilizador.',
++    });
++  }
++};
++
++const demonstracaoIniciarSessao = async (pedido, resposta) => {
++  if (process.env.NODE_ENV !== 'development' || process.env.ENABLE_DEMO_LOGIN !== 'true') {
++    return resposta.status(403).json({
++      message: 'Modo de demonstração desativado.',
++      error: 'Modo de demonstração desativado.',
++    });
++  }
++
++  const { role: cargo = 'student' } = pedido.params;
++  const destinoCargo = String(cargo).toUpperCase();
++  if (!['STUDENT', 'CREATOR'].includes(destinoCargo)) {
++    return resposta.status(400).json({
++      message: 'Perfil de demonstração inválido.',
++      error: 'Perfil de demonstração inválido.',
++    });
++  }
++
++  const utilizador = await Autenticacao.procurarUtilizadorPorPapelAndId([
++    destinoCargo,
++    destinoCargo === 'CREATOR' ? 'demo-creator-sofia' : 'demo-student-marta',
++  ]);
++  if (!utilizador) {
++    return resposta.status(404).json({
++      message: 'Conta de demonstração não encontrada.',
++      error: 'Conta de demonstração não encontrada.',
++    });
++  }
++
++  const tokenUtilizador = {
++    id: utilizador.id,
++    name: utilizador.name,
++    username: utilizador.username,
++    email: utilizador.email,
++    role: utilizador.role,
++    eAdministrador: utilizador.role === 'ADMIN',
++    urlAvatar: utilizador.urlAvatar,
++    versaoSessao: utilizador.versaoSessao,
++  };
++  const token = gerarToken(tokenUtilizador);
++
++  return resposta.json({
++    token,
++    user: tokenUtilizador,
++  });
++};
++
++exports.registar = registar;
++exports.iniciarSessao = iniciarSessao;
++exports.obterUtilizadorAtual = obterMe;
++exports.demonstracaoIniciarSessao = demonstracaoIniciarSessao;
+diff --git a/backend/src/middleware/asyncHandler.js b/backend/src/middleware/asyncHandler.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..4bd5fe8b29980b77a9013a4a44bc4efc43d8221b
+--- /dev/null
++++ b/backend/src/middleware/asyncHandler.js
+@@ -0,0 +1,4 @@
++const assincronoTratador = (tratador) => (pedido, resposta, seguinte) =>
++  Promise.resolve(tratador(pedido, resposta, seguinte)).catch(seguinte);
++
++exports.assincronoTratador = assincronoTratador;
+diff --git a/backend/src/middleware/authentication.js b/backend/src/middleware/authentication.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..093a215b2c955cd7e1dc6250d4f9eb25fb3422ae
+--- /dev/null
++++ b/backend/src/middleware/authentication.js
+@@ -0,0 +1,182 @@
++const { obterSegredoSessao } = require('../config/sessionSecret.js');
++const jwt = require('jsonwebtoken');
++const { consultarUm } = require('../database/connection.js');
++const configuredJwtSegredo = obterSegredoSessao();
++if (
++  process.env.NODE_ENV === 'production' &&
++  (!configuredJwtSegredo ||
++    configuredJwtSegredo.length < 32 ||
++    /YOUR[_-]|alterar|chave_secreta|super-secret|change[-_ ]?(this|me)/i.test(configuredJwtSegredo))
++) {
++  throw new Error('JWT_SECRET tem de estar configurado com pelo menos 32 caracteres em produção.');
++}
++
++const JWT_SECRET = configuredJwtSegredo;
++const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || '24h';
++
++function assinarJwtToken(payload) {
++  return jwt.sign(
++    {
++      id: payload.id,
++      email: payload.email,
++      username: payload.username,
++      role: payload.role,
++      version: Number(payload.versaoSessao || 0),
++    },
++    JWT_SECRET,
++    {
++      algorithm: 'HS256',
++      expiresIn: JWT_EXPIRES_IN,
++    },
++  );
++}
++
++function verificarJwtToken(token) {
++  return jwt.verify(token, JWT_SECRET, {
++    algorithms: ['HS256'],
++  });
++}
++
++const proteger = async (pedido, resposta, seguinte) => {
++  try {
++    const autenticacaoHeader = pedido.headers.authorization;
++    if (!autenticacaoHeader || !autenticacaoHeader.startsWith('Bearer ')) {
++      return resposta.status(401).json({
++        message: 'Não autorizado. Token em falta.',
++        error: 'Não autorizado. Token em falta.',
++      });
++    }
++
++    const token = autenticacaoHeader.split(' ')[1];
++    let payload;
++    try {
++      payload = verificarJwtToken(token);
++    } catch (erro) {
++      if (erro.name === 'TokenExpiredError') {
++        return resposta.status(401).json({
++          message: 'Token expirado. Por favor, inicie sessão novamente.',
++          error: 'Token expirado. Por favor, inicie sessão novamente.',
++        });
++      }
++
++      return resposta.status(401).json({
++        message: 'Token inválido.',
++        error: 'Token inválido.',
++      });
++    }
++
++    const utilizador = await consultarUm(
++      `SELECT id, email, nome_utilizador AS username, nome AS name, papel AS role, (papel = 'CREATOR' OR (papel = 'ADMIN' AND admin_formador = true)) AS "eFormador", esta_suspenso AS "estaSuspenso", versao_sessao AS "versaoSessao" FROM utilizadores WHERE id = $1`,
++      [payload.id],
++    );
++    if (!utilizador || Number(payload.version || 0) !== Number(utilizador.versaoSessao || 0)) {
++      return resposta.status(401).json({
++        message: 'Utilizador não encontrado.',
++        error: 'Utilizador não encontrado.',
++      });
++    }
++
++    if (Number(utilizador.estaSuspenso) === 1) {
++      return resposta.status(403).json({
++        message: 'Conta suspensa. Contacte a administração.',
++        error: 'Conta suspensa. Contacte a administração.',
++      });
++    }
++
++    pedido.user = {
++      id: utilizador.id,
++      email: utilizador.email,
++      username: utilizador.username,
++      name: utilizador.name,
++      role: utilizador.role,
++      eFormador: utilizador.eFormador,
++      eAdministrador: utilizador.role === 'ADMIN',
++    };
++    seguinte();
++  } catch (erro) {
++    seguinte(erro);
++  }
++};
++
++const autenticar = proteger;
++const opcionalAutenticacao = async (pedido, resposta, seguinte) => {
++  const autenticacaoHeader = pedido.headers.authorization;
++  if (!autenticacaoHeader || !autenticacaoHeader.startsWith('Bearer ')) {
++    return seguinte();
++  }
++
++  const token = autenticacaoHeader.split(' ')[1];
++  let payload;
++  try {
++    payload = verificarJwtToken(token);
++  } catch {
++    return seguinte();
++  }
++
++  try {
++    const utilizador = await consultarUm(
++      `SELECT id, email, nome_utilizador AS username, nome AS name, papel AS role, (papel = 'CREATOR' OR (papel = 'ADMIN' AND admin_formador = true)) AS "eFormador", esta_suspenso AS "estaSuspenso", versao_sessao AS "versaoSessao" FROM utilizadores WHERE id = $1`,
++      [payload.id],
++    );
++    if (
++      utilizador &&
++      Number(payload.version || 0) === Number(utilizador.versaoSessao || 0) &&
++      Number(utilizador.estaSuspenso) !== 1
++    ) {
++      pedido.user = {
++        id: utilizador.id,
++        email: utilizador.email,
++        username: utilizador.username,
++        name: utilizador.name,
++        role: utilizador.role,
++        eFormador: utilizador.eFormador,
++        eAdministrador: utilizador.role === 'ADMIN',
++      };
++    }
++  } catch (erro) {
++    return seguinte(erro);
++  }
++
++  seguinte();
++};
++
++const exigirCargo = (...cargos) => {
++  return (pedido, resposta, seguinte) => {
++    if (!pedido.user) {
++      return resposta.status(401).json({
++        message: 'Autenticação necessária.',
++        error: 'Autenticação necessária.',
++      });
++    }
++
++    if (!cargos.includes(pedido.user.role) && pedido.user.role !== 'ADMIN') {
++      return resposta.status(403).json({
++        message: 'Permissões insuficientes para esta ação.',
++        error: 'Permissões insuficientes para esta ação.',
++      });
++    }
++
++    seguinte();
++  };
++};
++
++exports.assinarJwtToken = assinarJwtToken;
++exports.verificarJwtToken = verificarJwtToken;
++exports.proteger = proteger;
++exports.autenticar = autenticar;
++exports.autenticacaoOpcional = opcionalAutenticacao;
++exports.exigirCargo = exigirCargo;
++
++const exigirFormacao = (pedido, resposta, seguinte) => {
++  if (
++    pedido.user?.role === 'CREATOR' ||
++    (pedido.user?.role === 'ADMIN' && pedido.user.eFormador !== false)
++  )
++    return seguinte();
++
++  return resposta.status(403).json({
++    error: 'É necessário ter acesso de formador.',
++  });
++};
++
++exports.exigirFormacao = exigirFormacao;
+diff --git a/backend/src/middleware/security.js b/backend/src/middleware/security.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..89a628ff44ab7025543c2ccce0b5c280cffc4418
+--- /dev/null
++++ b/backend/src/middleware/security.js
+@@ -0,0 +1,171 @@
++const { normalizarCampos } = require('../utils/fieldCompatibility');
++const helmet = require('helmet');
++const cors = require('cors');
++const rateLimite = require('express-rate-limit');
++const normalizarOrigem = (valor) => {
++  if (!valor || typeof valor !== 'string') return '';
++  const trimmed = valor.trim().replace(/\/$/, '');
++  try {
++    const url = new URL(trimmed);
++
++    return `${url.protocol}//${url.host}`;
++  } catch {
++    return trimmed;
++  }
++};
++
++const permitidoOrigins = [
++  ...new Set(
++    [process.env.CLIENT_URL, process.env.FRONTEND_URL]
++      .filter(Boolean)
++      .flatMap((valor) => valor.split(','))
++      .map(normalizarOrigem)
++      .filter(Boolean)
++      .filter((url) => url !== '*'),
++  ),
++];
++function isOrigemPermitido(origem) {
++  if (!origem) return true;
++  const normalizedOrigem = normalizarOrigem(origem);
++  const origemLocal = /^https?:\/\/(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/.test(normalizedOrigem);
++  return permitidoOrigins.includes(normalizedOrigem) ||
++    (process.env.NODE_ENV !== 'production' && origemLocal);
++}
++
++const helmetMiddleware = helmet({
++  contentSecurityPolicy: false,
++  crossOriginEmbedderPolicy: false,
++  crossOriginResourcePolicy: {
++    policy: 'cross-origin',
++  },
++  dnsPrefetchControl: {
++    allow: false,
++  },
++  frameguard: {
++    action: 'deny',
++  },
++  hidePoweredBy: true,
++  hsts: {
++    maxAge: 31536000,
++    includeSubDomains: true,
++    preload: true,
++  },
++  ieNoOpen: true,
++  noSniff: true,
++  permissionsPolicy: {
++    camera: ['self'],
++    microphone: ['self'],
++    fullscreen: ['self'],
++    geolocation: [],
++  },
++  referrerPolicy: {
++    policy: 'strict-origin-when-cross-origin',
++  },
++  xssFilter: true,
++});
++const corsMiddleware = cors({
++  origin: (origem, funcaoRetorno) => {
++    if (isOrigemPermitido(origem)) {
++      funcaoRetorno(null, true);
++    } else {
++      funcaoRetorno(null, false);
++    }
++  },
++  credentials: true,
++  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS', 'PATCH'],
++  allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'Accept', 'Origin'],
++  optionsSuccessStatus: 200,
++  maxAge: 86400,
++});
++const socketCorsConfig = {
++  origin: (origem, funcaoRetorno) => {
++    if (isOrigemPermitido(origem)) {
++      funcaoRetorno(null, true);
++    } else {
++      funcaoRetorno(new Error('Ligação WebSocket bloqueada pela política CORS'), false);
++    }
++  },
++  methods: ['GET', 'POST', 'PUT', 'DELETE'],
++  credentials: true,
++};
++const apiLimiter = rateLimite({
++  windowMs: 15 * 60 * 1000,
++  max: 1000,
++  standardHeaders: true,
++  legacyHeaders: false,
++  message: {
++    error: 'Muitos pedidos realizados a partir deste endereço. Tente novamente mais tarde.',
++  },
++});
++const autenticacaoLimiter = rateLimite({
++  windowMs: 15 * 60 * 1000,
++  max: 30,
++  standardHeaders: true,
++  legacyHeaders: false,
++  message: {
++    error: 'Demasiadas tentativas de autenticação. Por favor, aguarde alguns minutos.',
++  },
++});
++
++function higienizarInputs(pedido, resposta, seguinte) {
++  if (
++    Object.keys(pedido.query || {}).length > 20 ||
++    Object.values(pedido.query || {}).some(
++      (valor) => typeof valor !== 'string' || valor.length > 500,
++    )
++  ) {
++    return resposta.status(400).json({
++      error: 'Os filtros devem ser textos com até 500 caracteres.',
++    });
++  }
++
++  const noTrimKeys = new Set(['content', 'code']);
++  const passwordKeys = new Set(['password', 'currentPassword', 'newPassword']);
++  if (Array.isArray(pedido.body))
++    return resposta.status(400).json({
++      error: 'O corpo do pedido deve ser um objeto.',
++    });
++  let visited = 0;
++  const clean = (obj, depth = 0) => {
++    if (depth > 20 || ++visited > 10000) {
++      const erro = new Error('O pedido é demasiado complexo.');
++
++      erro.status = 400;
++      throw erro;
++    }
++
++    if (!obj || typeof obj !== 'object') return obj;
++    for (const chave of Object.keys(obj)) {
++      if (chave === '__proto__' || chave === 'constructor' || chave === 'prototype') {
++        delete obj[chave];
++        continue;
++      }
++
++      if (typeof obj[chave] === 'string') {
++        if (passwordKeys.has(chave)) continue;
++        const withoutNulls = obj[chave].replace(/\0/g, '');
++        obj[chave] = noTrimKeys.has(chave) ? withoutNulls : withoutNulls.trim();
++      } else if (typeof obj[chave] === 'object') {
++        clean(obj[chave], depth + 1);
++      }
++    }
++
++    return obj;
++  };
++
++  if (pedido.body) clean(pedido.body);
++  if (pedido.query) clean(pedido.query);
++  if (pedido.params) clean(pedido.params);
++  if (pedido.body) pedido.body = normalizarCampos(pedido.body);
++  if (pedido.query) pedido.query = normalizarCampos(pedido.query);
++  seguinte();
++}
++
++exports.allowedOrigins = permitidoOrigins;
++exports.isOrigemPermitido = isOrigemPermitido;
++exports.helmetMiddleware = helmetMiddleware;
++exports.corsMiddleware = corsMiddleware;
++exports.socketCorsConfig = socketCorsConfig;
++exports.apiLimiter = apiLimiter;
++exports.authLimiter = autenticacaoLimiter;
++exports.higienizarInputs = higienizarInputs;
+diff --git a/backend/src/models/authentication.js b/backend/src/models/authentication.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..7b2e36fb9e2eef2c8a8d8e1189ee97642646e225
+--- /dev/null
++++ b/backend/src/models/authentication.js
+@@ -0,0 +1,44 @@
++const { consultarUm } = require('../database/connection.js');
++const Autenticacao = {
++  procurarPalavraPassePorId(id) {
++    return consultarUm('SELECT hash_palavra_passe AS hash FROM utilizadores WHERE id = $1', [id]);
++  },
++  procurarUtilizador(parametros = []) {
++    return consultarUm(
++      `SELECT id, email, nome_utilizador AS username, hash_palavra_passe AS "hashPalavraPasse",
++               nome AS name, papel AS role, (papel = 'CREATOR' OR (papel = 'ADMIN' AND admin_formador = true)) AS "eFormador", url_avatar AS "urlAvatar", biografia AS bio,
++               localizacao AS location, esta_suspenso AS "estaSuspenso", versao_sessao AS "versaoSessao"
++        FROM utilizadores
++        WHERE LOWER(email) = $1 OR LOWER(nome_utilizador) = $2`,
++      parametros,
++    );
++  },
++  procurarUtilizadorPorId(parametros = []) {
++    return consultarUm(
++      `SELECT id, email, nome_utilizador AS username, nome AS name, papel AS role, (papel = 'CREATOR' OR (papel = 'ADMIN' AND admin_formador = true)) AS "eFormador",
++              url_avatar AS "urlAvatar", biografia AS bio, localizacao AS location,
++              esta_suspenso AS "estaSuspenso"
++       FROM utilizadores
++       WHERE id = $1`,
++      parametros,
++    );
++  },
++  procurarPerfisPorIdUtilizador(parametros = []) {
++    return consultarUm(
++      'SELECT * FROM consulta_perfis WHERE "idUtilizador" = $1',
++      parametros,
++    );
++  },
++  procurarUtilizadorPorPapelAndId(parametros = []) {
++    return consultarUm(
++      `SELECT id, email, nome_utilizador AS username, nome AS name, papel AS role, (papel = 'CREATOR' OR (papel = 'ADMIN' AND admin_formador = true)) AS "eFormador",
++              url_avatar AS "urlAvatar", versao_sessao AS "versaoSessao"
++     FROM utilizadores
++       WHERE papel = $1 AND esta_suspenso = false AND id = $2
++     LIMIT 1`,
++      parametros,
++    );
++  },
++};
++
++module.exports = Autenticacao;
+diff --git a/backend/src/models/user.js b/backend/src/models/user.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..6ec7efc3cbc714a71f07708c8726f3868619fc38
+--- /dev/null
++++ b/backend/src/models/user.js
+@@ -0,0 +1,135 @@
++const { sortearAvatarInicial } = require('../services/defaultAvatar');
++const bcrypt = require('bcryptjs');
++const { randomUUID } = require('node:crypto');
++const { consultarUm, consultarTodos, executar, transacao } = require('../database/connection.js');
++const Utilizador = {
++  async procurarPorEmail(email) {
++    return await consultarUm(
++      `SELECT id, email, nome_utilizador AS username,
++             nome AS name, papel AS role, url_avatar AS "urlAvatar", biografia AS bio,
++             localizacao AS location, esta_suspenso AS "estaSuspenso",
++             criado_em AS "criadoEm", atualizado_em AS "atualizadoEm"
++      FROM utilizadores
++      WHERE LOWER(email) = $1`,
++      [email.toLowerCase().trim()],
++    );
++  },
++  async procurarPorNomeUtilizador(nomeUtilizador) {
++    return await consultarUm(
++      `SELECT id, email, nome_utilizador AS username,
++             nome AS name, papel AS role, url_avatar AS "urlAvatar", biografia AS bio,
++             localizacao AS location, esta_suspenso AS "estaSuspenso",
++             criado_em AS "criadoEm", atualizado_em AS "atualizadoEm"
++      FROM utilizadores
++      WHERE LOWER(nome_utilizador) = $1`,
++      [nomeUtilizador.toLowerCase().trim()],
++    );
++  },
++  async procurarPorId(id) {
++    return await consultarUm(
++      `SELECT id, nome AS name, nome_utilizador AS username, email, papel AS role,
++             url_avatar AS "urlAvatar", biografia AS bio, localizacao AS location,
++             esta_suspenso AS "estaSuspenso",
++             criado_em AS "criadoEm"
++      FROM utilizadores
++      WHERE id = $1`,
++      [id],
++    );
++  },
++  async criar({
++    name: nome,
++    username: nomeUtilizador,
++    email,
++    password: palavraPasse,
++    role: cargo = 'STUDENT',
++    termosAceites: aceiteTermos = false,
++  }) {
++    const cleanNomeUtilizador = nomeUtilizador.toLowerCase().trim();
++    const cleanEmail = email.toLowerCase().trim();
++    const palavraPasseResumo = await bcrypt.hash(palavraPasse, 12);
++    const utilizadorId = randomUUID();
++    const agora = new Date().toISOString();
++    const selecionadoAvatarUrl = sortearAvatarInicial();
++    const destinoCargo = cargo === 'CREATOR' ? 'CREATOR' : 'STUDENT';
++
++    await transacao(async () => {
++      await executar(
++        `INSERT INTO utilizadores (id, email, nome_utilizador, hash_palavra_passe, nome, papel, url_avatar, biografia, localizacao, esta_suspenso, criado_em, atualizado_em)
++         VALUES ($1, $2, $3, $4, $5, $6, $7, '', '', false, $8, $9)`,
++        [
++          utilizadorId,
++          cleanEmail,
++          cleanNomeUtilizador,
++          palavraPasseResumo,
++          nome.trim(),
++          destinoCargo,
++          selecionadoAvatarUrl,
++          agora,
++          agora,
++        ],
++      );
++      if (aceiteTermos)
++        await executar(
++          'INSERT INTO consentimentos_utilizador(id_utilizador,termos_aceites_em,versao_termos) VALUES($1,$2,$3)',
++          [utilizadorId, agora, '2026-10-15'],
++        );
++      await executar(
++        `INSERT INTO perfis (id, id_utilizador, titulo_perfil, e_publico, preferencia_tema)
++         VALUES ($1, $2, '', true, 'light')`,
++        [`prof-${utilizadorId}`, utilizadorId],
++      );
++      await executar(
++        `INSERT INTO notificacoes (id, id_utilizador, tipo, titulo, conteudo, ligacao, esta_lida, criado_em)
++         VALUES ($1, $2, 'welcome', 'Bem-vindo ao NEXO!', 'Explora o catálogo de cursos e conhece a comunidade.', '/explorar', false, $3)`,
++        [randomUUID(), utilizadorId, agora],
++      );
++    });
++
++    return {
++      id: utilizadorId,
++      name: nome.trim(),
++      username: cleanNomeUtilizador,
++      email: cleanEmail,
++      role: destinoCargo,
++      urlAvatar: selecionadoAvatarUrl,
++    };
++  },
++  async compararPalavraPasse(simplesPalavraPasse, resumo) {
++    return bcrypt.compare(simplesPalavraPasse, resumo);
++  },
++  async atualizar(id, campos = {}) {
++    const COLUMN_MAP = {
++      name: 'nome',
++      bio: 'biografia',
++      location: 'localizacao',
++      urlAvatar: 'url_avatar',
++      role: 'papel',
++      estaSuspenso: 'esta_suspenso',
++    };
++    const seguroKeys = Object.keys(campos).filter((k) => COLUMN_MAP[k]);
++    if (seguroKeys.length === 0) return;
++    const definirClauses = seguroKeys
++      .map((k, indice) => `${COLUMN_MAP[k]} = $${indice + 1}`)
++      .join(', ');
++    const values = seguroKeys.map((k) => campos[k]);
++
++    await executar(
++      `UPDATE utilizadores SET ${definirClauses}, atualizado_em = $${seguroKeys.length + 1} WHERE id = $${seguroKeys.length + 2}`,
++      [...values, new Date().toISOString(), id],
++    );
++
++    return this.procurarPorId(id);
++  },
++  async listarTodos(limite = 100, offset = 0) {
++    return await consultarTodos(
++      `SELECT id, nome AS name, nome_utilizador AS username, email, papel AS role,
++             esta_suspenso AS "estaSuspenso", criado_em AS "criadoEm"
++      FROM utilizadores
++      ORDER BY criado_em DESC
++      LIMIT $1 OFFSET $2`,
++      [limite, offset],
++    );
++  },
++};
++
++module.exports = Utilizador;
+diff --git a/backend/src/routes/authentication.routes.js b/backend/src/routes/authentication.routes.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..c2cde6666ff98e957f1df304036665e722a8de22
+--- /dev/null
++++ b/backend/src/routes/authentication.routes.js
+@@ -0,0 +1,89 @@
++const { assincronoTratador } = require('../middleware/asyncHandler.js');
++const { isSeguroImagem } = require('../validation/content.js');
++const { erroPalavraPasse } = require('../validation/password.js');
++const { Router } = require('express');
++const { body } = require('express-validator');
++const {
++  registar: registar,
++  iniciarSessao: iniciarSessao,
++  obterUtilizadorAtual: obterMe,
++  demonstracaoIniciarSessao,
++} = require('../controllers/authentication.controller.js');
++const { proteger: proteger } = require('../middleware/authentication.js');
++const perfilRotas = require('./profile.routes.js');
++const router = Router();
++
++const registarValidation = [
++  body('termosAceites')
++    .custom((valor) => valor === true)
++    .withMessage('É necessário aceitar os termos para criar a conta.'),
++  body('name')
++    .trim()
++    .notEmpty()
++    .withMessage('Nome é obrigatório')
++    .isLength({
++      min: 2,
++      max: 80,
++    })
++    .withMessage('Nome deve ter entre 2 e 80 caracteres'),
++  body('username')
++    .trim()
++    .notEmpty()
++    .withMessage('Nome de utilizador é obrigatório')
++    .matches(/^[a-zA-Z0-9_]{3,30}$/)
++    .withMessage('Nome de utilizador deve ter 3–30 caracteres (letras, números ou _)'),
++  body('email').isEmail().withMessage('Endereço de email inválido').normalizeEmail(),
++  body('password').custom((valor) => {
++    const erro = erroPalavraPasse(valor);
++    if (erro) throw new Error(erro);
++    return true;
++  }),
++  body('urlAvatar')
++    .optional({
++      nullable: true,
++      checkFalsy: true,
++    })
++    .custom((val) => {
++      if (!isSeguroImagem(val)) throw new Error('Escolha uma imagem JPG, PNG ou WebP válida');
++
++      return true;
++    }),
++];
++const iniciarSessaoValidation = [
++  body(['iniciarSessao', 'email']).custom((val, { req: pedido }) => {
++    if (
++      (typeof pedido.body.iniciarSessao !== 'string' || !pedido.body.iniciarSessao.trim()) &&
++      (typeof pedido.body.email !== 'string' || !pedido.body.email.trim())
++    ) {
++      throw new Error('Email ou nome de utilizador é obrigatório');
++    }
++
++    return true;
++  }),
++  body('password')
++    .isString()
++    .bail()
++    .isLength({
++      max: 128,
++    })
++    .bail()
++    .notEmpty()
++    .withMessage('Palavra-passe é obrigatória')
++    .bail()
++    .custom((valor) => Buffer.byteLength(valor, 'utf8') <= 72 && !/\p{Cc}/u.test(valor))
++    .withMessage('Palavra-passe inválida.'),
++];
++
++router.post(['/registar', '/register'], registarValidation, assincronoTratador(registar));
++router.post(['/entrar', '/login'], iniciarSessaoValidation, assincronoTratador(iniciarSessao));
++router.get(['/eu', '/me'], proteger, assincronoTratador(obterMe));
++if (process.env.NODE_ENV === 'development' && process.env.ENABLE_DEMO_LOGIN === 'true') {
++  router.get('/demo/:role?', assincronoTratador(demonstracaoIniciarSessao));
++}
++
++router.use('/', perfilRotas);
++exports.registerValidation = registarValidation;
++exports.loginValidation = iniciarSessaoValidation;
++module.exports = router;
++module.exports.registerValidation = registarValidation;
++module.exports.loginValidation = iniciarSessaoValidation;
+diff --git a/backend/src/services/defaultAvatar.js b/backend/src/services/defaultAvatar.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..aac9c3aecc5f9d5cfbef03edde2a7995f760d502
+--- /dev/null
++++ b/backend/src/services/defaultAvatar.js
+@@ -0,0 +1,8 @@
++const { randomInt } = require('node:crypto');
++const cores = ['azul', 'verde', 'violeta', 'rosa', 'laranja', 'turquesa', 'indigo', 'cinzento'];
++
++function sortearAvatarInicial() {
++  return '/avatars/iniciais/' + cores[randomInt(cores.length)] + '.svg';
++}
++
++module.exports = { sortearAvatarInicial };
+diff --git a/backend/src/services/userRoles.js b/backend/src/services/userRoles.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..e157f67e149d40279b7772e94abfd707d3a176b8
+--- /dev/null
++++ b/backend/src/services/userRoles.js
+@@ -0,0 +1,81 @@
++const { randomUUID } = require('node:crypto');
++const { transacao, bloquearTransacao, consultarUm, executar } = require('../database/connection');
++
++function fail(mensagem, estado) {
++  throw Object.assign(new Error(mensagem), {
++    status: estado,
++  });
++}
++
++async function alterarUtilizadorCargo(actorId, utilizadorId, entrada) {
++  if (
++    !['STUDENT', 'CREATOR', 'ADMIN'].includes(entrada.role) ||
++    typeof entrada.eFormador !== 'boolean' ||
++    (entrada.role === 'STUDENT' && entrada.eFormador) ||
++    (entrada.role === 'CREATOR' && !entrada.eFormador)
++  )
++    fail('Escolha um cargo válido.', 400);
++
++  return transacao(async () => {
++    await bloquearTransacao('admin-user-roles');
++
++    const actor = await consultarUm('SELECT papel, esta_suspenso FROM utilizadores WHERE id=$1', [
++      actorId,
++    ]);
++    if (actor?.papel !== 'ADMIN' || actor.esta_suspenso)
++      fail('Sem permissão para alterar cargos.', 403);
++    const utilizador = await consultarUm('SELECT * FROM consulta_utilizadores WHERE id=$1', [
++      utilizadorId,
++    ]);
++    if (!utilizador) fail('Utilizador não encontrado.', 404);
++    if (actorId === utilizadorId) fail('Não pode alterar o cargo da sua própria conta.', 403);
++    if (entrada.role === 'ADMIN' && utilizador.estaSuspenso)
++      fail('Reative a conta antes de a tornar administradora.', 409);
++    if (utilizador.role === 'ADMIN' && entrada.role !== 'ADMIN') {
++      const contar = await consultarUm(
++        'SELECT COUNT(*) AS total FROM consulta_utilizadores WHERE role=\'ADMIN\' AND "estaSuspenso"=0',
++      );
++      if (contar.total <= 1) fail('Tem de existir pelo menos um administrador ativo.', 409);
++    }
++
++    if (utilizador.role === entrada.role && utilizador.eFormador === entrada.eFormador)
++      return {
++        id: utilizador.id,
++        role: utilizador.role,
++        eFormador: utilizador.eFormador,
++      };
++    const agora = new Date().toISOString();
++
++    await executar(
++      'UPDATE utilizadores SET papel=$1,admin_formador=$2,versao_sessao=versao_sessao+1,atualizado_em=$3 WHERE id=$4',
++      [entrada.role, entrada.role === 'ADMIN' && entrada.eFormador ? 1 : 0, agora, utilizadorId],
++    );
++
++    const label =
++      entrada.role === 'ADMIN'
++        ? entrada.eFormador
++          ? 'Administrador e formador'
++          : 'Administrador'
++        : entrada.role === 'CREATOR'
++          ? 'Formador'
++          : 'Aluno';
++
++    await executar(
++      "INSERT INTO notificacoes(id,id_utilizador,tipo,titulo,conteudo,ligacao,esta_lida,criado_em) VALUES($1,$2,'system','Permissões da conta atualizadas',$3,'/perfil',false,$4)",
++      [
++        randomUUID(),
++        utilizadorId,
++        `O seu cargo passou a ${label}. Inicie sessão novamente para atualizar as permissões.`,
++        agora,
++      ],
++    );
++
++    return {
++      id: utilizadorId,
++      role: entrada.role,
++      eFormador: entrada.eFormador,
++    };
++  });
++}
++
++exports.alterarUtilizadorCargo = alterarUtilizadorCargo;
+diff --git a/backend/src/validation/password.js b/backend/src/validation/password.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..f43f37612601ac2c83ec619f749665dd431315a1
+--- /dev/null
++++ b/backend/src/validation/password.js
+@@ -0,0 +1,12 @@
++function erroPalavraPasse(valor) {
++  if (typeof valor !== 'string' || [...valor].length < 13) return 'Usa pelo menos 13 caracteres.';
++  if (Buffer.byteLength(valor, 'utf8') > 72) return 'Usa no máximo 72 bytes.';
++  if (/\p{Cc}/u.test(valor)) return 'Remove os caracteres de controlo.';
++  if (!/\p{Lu}/u.test(valor)) return 'Inclui uma letra maiúscula.';
++  if (!/\p{Ll}/u.test(valor)) return 'Inclui uma letra minúscula.';
++  if (!/\p{Nd}/u.test(valor)) return 'Inclui um número.';
++  if (!/[\p{P}\p{S}]/u.test(valor)) return 'Inclui um símbolo, como !, # ou ?.';
++  return '';
++}
++
++exports.erroPalavraPasse = erroPalavraPasse;

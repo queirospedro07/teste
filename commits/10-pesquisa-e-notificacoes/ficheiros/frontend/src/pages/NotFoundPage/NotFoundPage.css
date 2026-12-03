@@ -1,0 +1,34 @@
+@layer overrides {
+  .not-found-page {
+    --public-line: var(--interface-linha);
+    --public-muted: var(--interface-secundario);
+    width: min(100%, 31rem);
+    margin-inline: auto;
+    padding-block: clamp(4rem, 15svh, 9rem) 1rem;
+    text-align: center;
+  }
+
+  :root .interface-interna .not-found-page h1 {
+    color: var(--interface-texto);
+    font-size: clamp(2rem, 4.4vw, 3.2rem);
+    line-height: 1.1;
+    letter-spacing: -0.045em;
+  }
+
+  .not-found-page p {
+    margin-top: 0.8rem;
+    color: var(--interface-secundario);
+  }
+
+  .not-found-page__actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.6rem;
+    margin-top: 1.55rem;
+  }
+
+  .not-found-page .public-links {
+    justify-content: center;
+  }
+}

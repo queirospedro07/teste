@@ -1,0 +1,5595 @@
+From d5928d200c4586d052f68802e8b84a9730af3abc Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Mariana=20Rocha=20=28Simula=C3=A7=C3=A3o=29?=
+ <mariana.rocha@example.invalid>
+Date: Sun, 15 Nov 2026 16:40:00 +0000
+Subject: [PATCH] =?UTF-8?q?Criar=20o=20est=C3=BAdio,=20as=20candidaturas?=
+ =?UTF-8?q?=20e=20a=20gest=C3=A3o=20de=20alunos?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Dar ao formador um ponto de entrada para cursos, membros e avaliações. A candidatura liga a conta de aluno ao processo de decisão administrativa.
+
+Cria as candidaturas a formador.
+---
+ .../migrations/001_15_candidaturas.sql        |   68 +
+ .../InstructorTools/InstructorTools.css       |  147 ++
+ .../InstructorTools/InstructorTools.jsx       |  427 ++++++
+ .../src/components/InstructorTools/index.js   |    1 +
+ .../InstructorApplicationPage.css             | 1363 +++++++++++++++++
+ .../InstructorApplicationPage.jsx             |  890 +++++++++++
+ .../pages/InstructorApplicationPage/index.js  |    3 +
+ .../InstructorDashboardPage.css               |  776 ++++++++++
+ .../InstructorDashboardPage.jsx               |  296 ++++
+ .../pages/InstructorDashboardPage/index.js    |    3 +
+ .../InstructorMembersPage.css                 |  898 +++++++++++
+ .../InstructorMembersPage.jsx                 |  600 ++++++++
+ .../src/pages/InstructorMembersPage/index.js  |    3 +
+ 13 files changed, 5475 insertions(+)
+ create mode 100644 backend/src/database/migrations/001_15_candidaturas.sql
+ create mode 100644 frontend/src/components/InstructorTools/InstructorTools.css
+ create mode 100644 frontend/src/components/InstructorTools/InstructorTools.jsx
+ create mode 100644 frontend/src/components/InstructorTools/index.js
+ create mode 100644 frontend/src/pages/InstructorApplicationPage/InstructorApplicationPage.css
+ create mode 100644 frontend/src/pages/InstructorApplicationPage/InstructorApplicationPage.jsx
+ create mode 100644 frontend/src/pages/InstructorApplicationPage/index.js
+ create mode 100644 frontend/src/pages/InstructorDashboardPage/InstructorDashboardPage.css
+ create mode 100644 frontend/src/pages/InstructorDashboardPage/InstructorDashboardPage.jsx
+ create mode 100644 frontend/src/pages/InstructorDashboardPage/index.js
+ create mode 100644 frontend/src/pages/InstructorMembersPage/InstructorMembersPage.css
+ create mode 100644 frontend/src/pages/InstructorMembersPage/InstructorMembersPage.jsx
+ create mode 100644 frontend/src/pages/InstructorMembersPage/index.js
+
+diff --git a/backend/src/database/migrations/001_15_candidaturas.sql b/backend/src/database/migrations/001_15_candidaturas.sql
+new file mode 100644
+index 0000000000000000000000000000000000000000..84382c6988edd1fac88c8d9f493c82524686b8bb
+--- /dev/null
++++ b/backend/src/database/migrations/001_15_candidaturas.sql
+@@ -0,0 +1,68 @@
++CREATE TABLE candidaturas_criador (
++  id text CONSTRAINT candidaturas_criador_id_not_null NOT NULL,
++  id_utilizador text CONSTRAINT candidaturas_criador_id_utilizador_not_null NOT NULL,
++  nome_completo text CONSTRAINT candidaturas_criador_nome_completo_not_null NOT NULL,
++  biografia text,
++  especialidade text CONSTRAINT candidaturas_criador_especialidade_not_null NOT NULL,
++  anos_experiencia integer DEFAULT 0 CONSTRAINT candidaturas_criador_anos_experiencia_not_null NOT NULL,
++  url_portfolio text,
++  motivacao text CONSTRAINT candidaturas_criador_motivacao_not_null NOT NULL,
++  cursos_propostos text CONSTRAINT candidaturas_criador_cursos_propostos_not_null NOT NULL,
++  url_video_amostra text,
++  estado text DEFAULT 'PENDING'::text CONSTRAINT candidaturas_criador_estado_not_null NOT NULL,
++  parecer_admin text,
++  revisto_por text,
++  revisto_em timestamp with time zone,
++  criado_em timestamp with time zone CONSTRAINT candidaturas_criador_criado_em_not_null NOT NULL,
++  atualizado_em timestamp with time zone CONSTRAINT candidaturas_criador_atualizado_em_not_null NOT NULL
++);
++
++ALTER TABLE candidaturas_criador ADD CONSTRAINT candidaturas_criador_pkey PRIMARY KEY (id);
++
++ALTER TABLE candidaturas_criador ADD CONSTRAINT candidaturas_experiencia_valida CHECK ((anos_experiencia >= 0));
++
++ALTER TABLE candidaturas_criador ADD CONSTRAINT candidaturas_criador_id_utilizador_fkey FOREIGN KEY (id_utilizador) REFERENCES utilizadores(id) ON DELETE CASCADE;
++
++ALTER TABLE candidaturas_criador ADD CONSTRAINT candidaturas_revisor_fk FOREIGN KEY (revisto_por) REFERENCES utilizadores(id) ON DELETE SET NULL;
++
++CREATE INDEX idx_candidaturas_criador_estado ON candidaturas_criador USING btree (estado);
++
++CREATE INDEX idx_candidaturas_criador_utilizador ON candidaturas_criador USING btree (id_utilizador);
++
++CREATE VIEW creator_applications AS
++ SELECT id,
++    id_utilizador AS "userId",
++    nome_completo AS "fullName",
++    biografia AS bio,
++    especialidade AS expertise,
++    anos_experiencia AS "experienceYears",
++    url_portfolio AS "portfolioUrl",
++    motivacao AS motivation,
++    cursos_propostos AS "proposedCourses",
++    url_video_amostra AS "sampleVideoUrl",
++    estado AS status,
++    parecer_admin AS "adminFeedback",
++    revisto_por AS "reviewedBy",
++    revisto_em AS "reviewedAt",
++    criado_em AS "createdAt",
++    atualizado_em AS "updatedAt"
++   FROM candidaturas_criador;
++
++CREATE VIEW consulta_candidaturas_formador AS
++ SELECT id,
++    "userId" AS "idUtilizador",
++    "fullName" AS "nomeCompleto",
++    bio,
++    expertise,
++    "experienceYears" AS "anosExperiencia",
++    "portfolioUrl" AS "urlPortefolio",
++    motivation,
++    "proposedCourses" AS "cursosPropostos",
++    "sampleVideoUrl" AS "urlVideoExemplo",
++    status,
++    "adminFeedback" AS "parecerAdministracao",
++    "reviewedBy" AS "revistoPor",
++    "reviewedAt" AS "revistoEm",
++    "createdAt" AS "criadoEm",
++    "updatedAt" AS "atualizadoEm"
++   FROM creator_applications;
+diff --git a/frontend/src/components/InstructorTools/InstructorTools.css b/frontend/src/components/InstructorTools/InstructorTools.css
+new file mode 100644
+index 0000000000000000000000000000000000000000..1fb3b076301e68a9e65d0ca36b6ef1860c97e435
+--- /dev/null
++++ b/frontend/src/components/InstructorTools/InstructorTools.css
+@@ -0,0 +1,147 @@
++@layer components {
++  .creator-review-filters {
++    display: grid;
++    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 0.8fr);
++    align-items: end;
++    gap: 1rem;
++    padding: 1rem;
++    margin-block: 1.25rem;
++    border: 1px solid #e5e5e5;
++    border-radius: 0.875rem;
++    background: #fafafa;
++  }
++
++  .creator-review-filters > label {
++    min-width: 0;
++  }
++
++  .creator-review-filters .custom-select-trigger,
++  .creator-review-filters input {
++    width: 100%;
++    min-width: 0;
++    min-height: 2.75rem;
++  }
++
++  .creator-review-filters input,
++  .creator-review textarea,
++  .creator-review input {
++    background: #fff;
++    color: #171717;
++  }
++
++  .creator-review-filters input:focus-visible,
++  .creator-review textarea:focus-visible,
++  .creator-review input:focus-visible {
++    outline: 2px solid #2563eb;
++    outline-offset: 2px;
++  }
++
++  @media (max-width: 767px) {
++    .creator-review-filters {
++      grid-template-columns: minmax(0, 1fr);
++    }
++  }
++
++  .creator-tool {
++    padding: 1.5rem;
++    border: 1px solid #e5e5e5;
++    border-radius: 1rem;
++    background: #fff;
++    margin-top: 1.5rem;
++  }
++  .creator-tool header {
++    display: flex;
++    align-items: start;
++    justify-content: space-between;
++    gap: 1rem;
++    margin-bottom: 1rem;
++  }
++  .creator-tool header span {
++    font-size: 0.625rem;
++    color: #2563eb;
++    letter-spacing: 0.12em;
++    font-weight: 600;
++  }
++  .creator-tool h2 {
++    font-size: 1.15rem;
++    margin: 0.35rem 0;
++  }
++  .creator-tool p {
++    font-size: 0.8125rem;
++    line-height: 1.7;
++    color: #737373;
++  }
++  .creator-review {
++    display: flex;
++    flex-direction: column;
++    align-items: start;
++    gap: 0.75rem;
++    border-top: 1px solid #d4d4d4;
++    padding-block: 1rem;
++    margin-top: 1rem;
++  }
++  .creator-review h3 {
++    font-size: 1rem;
++    margin: 0;
++  }
++  .creator-review p {
++    margin: 0;
++  }
++  .creator-review dl {
++    width: 100%;
++    font-size: 0.8125rem;
++  }
++  .creator-review dt {
++    font-weight: 600;
++  }
++  .creator-review dd {
++    margin: 0.25rem 0 1rem;
++    white-space: pre-wrap;
++    overflow-wrap: anywhere;
++  }
++  .creator-tool input,
++  .creator-tool textarea,
++  .creator-tool select {
++    border: 1px solid #d4d4d4;
++    border-radius: 0.65rem;
++    padding: 0.65rem 0.75rem;
++    font-size: 0.8125rem;
++    width: 100%;
++  }
++  .creator-tool input[type='number'] {
++    max-width: 150px;
++  }
++  .creator-tool label {
++    display: flex;
++    flex-direction: column;
++    gap: 0.45rem;
++    font-size: 0.75rem;
++  }
++  .creator-review a {
++    color: #2563eb;
++    font-size: 0.8125rem;
++    text-decoration: underline;
++  }
++  .creator-tool-actions {
++    display: flex;
++    flex-wrap: wrap;
++    gap: 0.65rem;
++  }
++  .creator-access-form {
++    display: grid;
++    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
++    align-items: end;
++    gap: 1rem;
++  }
++  .creator-tool .creator-tool-error {
++    color: #dc2626;
++  }
++  @media (max-width: 767px) {
++    .creator-access-form {
++      grid-template-columns: minmax(0, 1fr);
++    }
++    .creator-tool {
++      padding: 1.1rem;
++    }
++  }
++}
+diff --git a/frontend/src/components/InstructorTools/InstructorTools.jsx b/frontend/src/components/InstructorTools/InstructorTools.jsx
+new file mode 100644
+index 0000000000000000000000000000000000000000..744bca6b0af46ad8973d48b38f5b83b7ba17f812
+--- /dev/null
++++ b/frontend/src/components/InstructorTools/InstructorTools.jsx
+@@ -0,0 +1,427 @@
++import { Link } from 'react-router-dom';
++import { useEffect, useState } from 'react';
++import { api } from '../../services/api';
++import { Botao } from '../Button';
++import { EsqueletoLinhas } from '../Skeleton';
++import { Seletor } from '../Select';
++import { seguroExternoUrl } from '../../utils/safeUrl';
++import './InstructorTools.css';
++
++export function ReverFila() {
++  const [kind, definirKind] = useState('all');
++  const [cursoFiltrar, definirCursoFiltrar] = useState('all');
++  const [pesquisar, definirPesquisar] = useState('');
++  const [itens, definirItens] = useState([]);
++  const [cursoCatalog, definirCursoCatalog] = useState([]);
++  const [erro, definirErro] = useState('');
++  const [busy, definirBusy] = useState(true);
++  const [scores, definirScores] = useState({});
++  const [parecer, definirParecer] = useState({});
++  const carregar = async () => {
++    definirBusy(true);
++    definirErro('');
++    try {
++      const [questionarios, projetos, catalog] = await Promise.all([
++        api.get('/questionarios/avaliacoes').then(({ data: dados }) => dados),
++        api.get('/projetos/avaliacoes').then(({ data: dados }) => dados),
++        api
++          .get('/formador/cursos')
++          .then(({ data: dados }) => dados)
++          .catch(() => []),
++      ]);
++
++      definirCursoCatalog((anterior) => (catalog.length ? catalog : anterior));
++      definirItens([
++        ...questionarios.map((q) => ({
++          ...q,
++          kind: 'quiz',
++        })),
++        ...projetos.map((p) => ({
++          ...p,
++          kind: 'project',
++        })),
++      ]);
++    } catch (evento) {
++      definirErro(evento.message);
++    } finally {
++      definirBusy(false);
++    }
++  };
++
++  useEffect(() => {
++    carregar();
++  }, []);
++
++  const rever = async (item, estado) => {
++    if (busy) return;
++    definirBusy(true);
++    definirErro('');
++    try {
++      if (item.kind === 'quiz') {
++        const pontuacao = Number(scores[item.id]);
++        if (
++          String(scores[item.id] ?? '').trim() === '' ||
++          !Number.isInteger(pontuacao) ||
++          pontuacao < 0 ||
++          pontuacao > 100
++        )
++          throw new Error('Introduza uma nota entre 0 e 100.');
++        await api
++          .put(`/questionarios/avaliacoes/${item.id}`, {
++            score: pontuacao,
++          })
++          .then(({ data: dados }) => dados);
++      } else {
++        if (estado === 'CHANGES_REQUESTED' && !parecer[item.id]?.trim())
++          throw new Error('Escreva o feedback com as alterações necessárias.');
++        await api
++          .put(`/projetos/avaliacoes/${item.id}`, {
++            status: estado,
++            feedback: parecer[item.id] || '',
++          })
++          .then(({ data: dados }) => dados);
++      }
++
++      await carregar();
++    } catch (evento) {
++      definirErro(evento.message);
++      definirBusy(false);
++    }
++  };
++
++  const normalizar = (valor) =>
++    String(valor || '')
++      .normalize('NFD')
++      .replace(/[\u0300-\u036f]/g, '')
++      .toLowerCase();
++  const filtered = itens.filter(
++    (item) =>
++      (kind === 'all' || item.kind === kind) &&
++      (cursoFiltrar === 'all' || item.idCurso === cursoFiltrar) &&
++      normalizar(`${item.studentName} ${item.lessonTitle} ${item.tituloCurso}`).includes(
++        normalizar(pesquisar),
++      ),
++  );
++  const cursos = [
++    ...new Map([
++      ...itens.map((item) => [item.idCurso, item.tituloCurso || 'Curso']),
++      ...cursoCatalog.map((curso) => [curso.id, curso.title]),
++    ]).entries(),
++  ].sort((a, b) => a[1].localeCompare(b[1], 'pt'));
++  const cursoOpcoes =
++    cursos.some(([id]) => id === cursoFiltrar) || cursoFiltrar === 'all'
++      ? cursos
++      : [...cursos, [cursoFiltrar, 'Curso selecionado']];
++
++  return (
++    <section className="creator-tool fila-avaliacoes">
++      <header>
++        <div>
++          <h2>Trabalhos para rever</h2>
++          <p>Respostas de desenvolvimento e projetos dos seus alunos.</p>
++        </div>
++        <Botao
++          variant="outline"
++          size="sm"
++          onClick={carregar}
++          disabled={busy}
++        >
++          Atualizar
++        </Botao>
++      </header>
++      <div className="creator-review-filters">
++        <label
++          htmlFor="review-course"
++          className="creator-review-course-filter"
++        >
++          Curso a avaliar
++          <Seletor
++            id="review-course"
++            value={cursoFiltrar}
++            onChange={(evento) => definirCursoFiltrar(evento.target.value)}
++          >
++            <option value="all">Todos os cursos</option>
++            {cursoOpcoes.map(([id, titulo]) => (
++              <option
++                key={id}
++                value={id}
++              >
++                {titulo}
++              </option>
++            ))}
++          </Seletor>
++        </label>
++        <label htmlFor="review-search">
++          Pesquisar aluno ou trabalho
++          <input
++            id="review-search"
++            type="search"
++            maxLength={120}
++            value={pesquisar}
++            onChange={(evento) => definirPesquisar(evento.target.value)}
++          />
++        </label>
++        <label htmlFor="review-kind">
++          Tipo de trabalho
++          <Seletor
++            id="review-kind"
++            value={kind}
++            onChange={(evento) => definirKind(evento.target.value)}
++          >
++            <option value="all">Todos</option>
++            <option value="project">Projetos</option>
++            <option value="quiz">Questionários</option>
++          </Seletor>
++        </label>
++      </div>
++      {!busy && !erro && (
++        <p role="status">
++          {filtered.length} {filtered.length === 1 ? 'trabalho pendente' : 'trabalhos pendentes'}{' '}
++          {cursoFiltrar === 'all' ? 'em todos os cursos' : 'no curso selecionado'}.
++        </p>
++      )}
++      {erro && (
++        <p
++          role="alert"
++          className="creator-tool-error"
++        >
++          {erro}
++        </p>
++      )}
++      {!filtered.length && !erro && (
++        busy ? (
++          <EsqueletoLinhas count={4} label="A carregar trabalhos para avaliar" />
++        ) : (
++          <p role="status">Não existem trabalhos pendentes para os filtros selecionados.</p>
++        )
++      )}
++      {filtered.map((item) => (
++        <article
++          key={`${item.kind}:${item.id}`}
++          className="creator-review"
++        >
++          <header className="avaliacao-cabecalho">
++            <h3>{item.lessonTitle}</h3>
++            <span>{item.kind === 'quiz' ? 'Questionário' : 'Projeto'}</span>
++          </header>
++          <p>
++            {item.studentUsername ? (
++              <Link to={`/perfil/${encodeURIComponent(item.studentUsername)}`}>
++                {item.studentName}
++              </Link>
++            ) : (
++              item.studentName
++            )}
++          </p>
++          <p>
++            {item.tituloCurso}
++            {(item.submittedAt || item.criado_em) &&
++              ` · Entregue em ${new Date(item.submittedAt || item.criado_em).toLocaleString('pt-PT')}`}
++          </p>
++          {item.kind === 'quiz' ? (
++            <>
++              <dl>
++                {item.quiz?.questions.map((q) => (
++                  <div key={q.id}>
++                    <dt>{q.question}</dt>
++                    <dd>
++                      {q.type === 'open-ended'
++                        ? item.answers[q.id]
++                        : q.options
++                            .filter((o) =>
++                              (Array.isArray(item.answers[q.id])
++                                ? item.answers[q.id]
++                                : [item.answers[q.id]]
++                              ).includes(o.id),
++                            )
++                            .map((o) => o.text)
++                            .join(', ')}
++                    </dd>
++                  </div>
++                ))}
++              </dl>
++              <label htmlFor={`grade-${item.id}`}>Nota final (0–100)</label>
++              <input
++                id={`grade-${item.id}`}
++                type="number"
++                min="0"
++                max="100"
++                value={scores[item.id] ?? ''}
++                onChange={(evento) =>
++                  definirScores((s) => ({
++                    ...s,
++                    [item.id]: evento.target.value,
++                  }))
++                }
++              />
++              <Botao
++                size="sm"
++                onClick={() => rever(item)}
++                disabled={busy}
++              >
++                Guardar avaliação
++              </Botao>
++            </>
++          ) : (
++            <>
++              <a
++                href={seguroExternoUrl(item.url)}
++                target="_blank"
++                rel="noopener noreferrer"
++              >
++                Abrir projeto
++              </a>
++              <label htmlFor={`feedback-${item.id}`}>Parecer para o aluno</label>
++              <textarea
++                id={`feedback-${item.id}`}
++                maxLength={2000}
++                rows={3}
++                value={parecer[item.id] || ''}
++                onChange={(evento) =>
++                  definirParecer((s) => ({
++                    ...s,
++                    [item.id]: evento.target.value,
++                  }))
++                }
++              />
++              <div className="creator-tool-actions">
++                <Botao
++                  size="sm"
++                  onClick={() => rever(item, 'APPROVED')}
++                  disabled={busy}
++                >
++                  Aprovar projeto
++                </Botao>
++                <Botao
++                  size="sm"
++                  variant="outline"
++                  onClick={() => rever(item, 'CHANGES_REQUESTED')}
++                  disabled={busy}
++                >
++                  Pedir alterações
++                </Botao>
++              </div>
++            </>
++          )}
++        </article>
++      ))}
++    </section>
++  );
++}
++
++export function CursoAcessoGestor() {
++  const [cursos, definirCursos] = useState([]);
++  const [cursoId, definirCursoId] = useState('');
++  const [identificador, definirIdentificador] = useState('');
++  const [busy, definirBusy] = useState(false);
++  const [mensagem, definirMensagem] = useState('');
++  const [erro, definirErro] = useState('');
++
++  useEffect(() => {
++    let ativo = true;
++
++    api
++      .get('/formador/cursos')
++      .then(({ data: dados }) => dados)
++      .then((dados) => {
++        if (ativo) {
++          definirCursos(dados || []);
++          definirCursoId(dados?.[0]?.id || '');
++        }
++      })
++      .catch((evento) => {
++        if (ativo) definirErro(evento.message);
++      });
++
++    return () => {
++      ativo = false;
++    };
++  }, []);
++
++  const submeter = async (evento) => {
++    evento.preventDefault();
++    definirBusy(true);
++    definirErro('');
++    definirMensagem('');
++    try {
++      await api
++        .post(`/formador/cursos/${cursoId}/inscricoes`, {
++          identifier: identificador.trim(),
++        })
++        .then(({ data: dados }) => dados);
++      definirMensagem('Acesso concedido. O aluno já pode encontrar o curso na biblioteca.');
++      definirIdentificador('');
++    } catch (erro2) {
++      definirErro(erro2.message);
++    } finally {
++      definirBusy(false);
++    }
++  };
++
++  return (
++    <section className="creator-tool">
++      <header>
++        <div>
++          <h2>Conceder acesso a um aluno</h2>
++          <p>
++            Confirme uma inscrição acordada diretamente com o aluno. Esta ação não cobra qualquer
++            pagamento.
++          </p>
++        </div>
++      </header>
++      {erro && (
++        <p
++          className="creator-tool-error"
++          role="alert"
++        >
++          {erro}
++        </p>
++      )}
++      {mensagem && <p role="status">{mensagem}</p>}
++      {cursos.length > 0 ? (
++        <form
++          className="creator-access-form"
++          onSubmit={submeter}
++        >
++          <label htmlFor="access-course">
++            Curso
++            <Seletor
++              id="access-course"
++              value={cursoId}
++              onChange={(evento) => definirCursoId(evento.target.value)}
++              disabled={busy}
++            >
++              {cursos.map((c) => (
++                <option
++                  key={c.id}
++                  value={c.id}
++                >
++                  {c.title}
++                </option>
++              ))}
++            </Seletor>
++          </label>
++          <label htmlFor="access-student">
++            Email ou nome de utilizador
++            <input
++              id="access-student"
++              value={identificador}
++              onChange={(evento) => definirIdentificador(evento.target.value)}
++              required
++              maxLength={254}
++              disabled={busy}
++            />
++          </label>
++          <Botao
++            type="submit"
++            isLoading={busy}
++          >
++            Conceder acesso
++          </Botao>
++        </form>
++      ) : (
++        <p>Crie um curso para gerir inscrições.</p>
++      )}
++    </section>
++  );
++}
+diff --git a/frontend/src/components/InstructorTools/index.js b/frontend/src/components/InstructorTools/index.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..5906c3b015e72870c3255d03d3e487c5faa05418
+--- /dev/null
++++ b/frontend/src/components/InstructorTools/index.js
+@@ -0,0 +1 @@
++export * from './InstructorTools';
+diff --git a/frontend/src/pages/InstructorApplicationPage/InstructorApplicationPage.css b/frontend/src/pages/InstructorApplicationPage/InstructorApplicationPage.css
+new file mode 100644
+index 0000000000000000000000000000000000000000..463cb78e7b0ce20bc514df24a11e1033f8055acb
+--- /dev/null
++++ b/frontend/src/pages/InstructorApplicationPage/InstructorApplicationPage.css
+@@ -0,0 +1,1363 @@
++@layer pages {
++  .apply-creator-panel {
++    display: flex;
++    min-height: 60vh;
++    flex-direction: column;
++    align-items: center;
++    justify-content: center;
++    gap: 0.75rem;
++  }
++
++  .apply-creator-panel-2 {
++    height: 2.25rem;
++    width: 2.25rem;
++    animation: spin 1s linear infinite;
++    border-radius: 9999px;
++    border-width: 2px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(37 99 235 / var(--nexo-border-opacity, 1));
++    border-top-color: transparent;
++  }
++
++  .apply-creator-label {
++    font-family: var(--font-sans);
++    font-size: 0.75rem;
++    line-height: 1rem;
++    --nexo-text-opacity: 1;
++    color: rgb(150 150 150 / var(--nexo-text-opacity, 1));
++  }
++
++  .apply-creator-panel-3 {
++    margin-left: auto;
++    margin-right: auto;
++    max-width: 48rem;
++    animation: fadeIn 0.15s ease-out forwards;
++    padding-top: 4rem;
++    padding-bottom: 4rem;
++    padding-left: 1rem;
++    padding-right: 1rem;
++  }
++
++  @media (min-width: 640px) {
++    .apply-creator-panel-3 {
++      padding-left: 1.5rem;
++      padding-right: 1.5rem;
++    }
++  }
++
++  .apply-creator-card {
++    display: flex;
++    flex-direction: column;
++    align-items: center;
++    border-radius: 1rem;
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(255 255 255 / var(--nexo-bg-opacity, 1));
++    padding: 2rem;
++    text-align: center;
++    --nexo-shadow: 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);
++    --nexo-shadow-colored:
++      0 20px 25px -5px var(--nexo-shadow-color), 0 8px 10px -6px var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++  }
++
++  @media (min-width: 640px) {
++    .apply-creator-card {
++      padding: 3rem;
++    }
++  }
++
++  .apply-creator-panel-4 {
++    margin-bottom: 1.25rem;
++    display: flex;
++    height: 4rem;
++    width: 4rem;
++    align-items: center;
++    justify-content: center;
++    border-radius: 1rem;
++    border-width: 1px;
++    border-color: rgb(16 185 129 / 0.2);
++    background-color: rgb(16 185 129 / 0.1);
++    --nexo-text-opacity: 1;
++    color: rgb(5 150 105 / var(--nexo-text-opacity, 1));
++  }
++
++  .apply-creator-user-check {
++    height: 2rem;
++    width: 2rem;
++  }
++
++  .apply-creator-badge {
++    margin-bottom: 0.75rem;
++    border-width: 1px;
++    border-color: rgb(16 185 129 / 0.2);
++    background-color: rgb(16 185 129 / 0.1);
++    --nexo-text-opacity: 1;
++    color: rgb(5 150 105 / var(--nexo-text-opacity, 1));
++  }
++
++  .apply-creator-heading {
++    margin-bottom: 0.75rem;
++    font-size: 1.5rem;
++    line-height: 2rem;
++    font-weight: 650;
++    letter-spacing: -0.025em;
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++  }
++
++  @media (min-width: 640px) {
++    .apply-creator-heading {
++      font-size: 1.875rem;
++      line-height: 2.25rem;
++    }
++  }
++
++  .apply-creator-description {
++    margin-bottom: 2rem;
++    max-width: 32rem;
++    font-size: 0.875rem;
++    line-height: 1.25rem;
++    line-height: 1.625;
++    --nexo-text-opacity: 1;
++    color: rgb(82 82 82 / var(--nexo-text-opacity, 1));
++  }
++
++  .apply-creator-button {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(28 28 28 / var(--nexo-bg-opacity, 1));
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(255 255 255 / var(--nexo-text-opacity, 1));
++  }
++
++  .apply-creator-button:hover {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(41 41 41 / var(--nexo-bg-opacity, 1));
++  }
++
++  .apply-creator-arrow-right {
++    margin-left: 0.5rem;
++    height: 1rem;
++    width: 1rem;
++  }
++
++  .apply-creator-panel-5 {
++    margin-left: auto;
++    margin-right: auto;
++    max-width: 48rem;
++    animation: fadeIn 0.15s ease-out forwards;
++    padding-top: 3rem;
++    padding-bottom: 3rem;
++    padding-left: 1rem;
++    padding-right: 1rem;
++  }
++
++  @media (min-width: 640px) {
++    .apply-creator-panel-5 {
++      padding-left: 1.5rem;
++      padding-right: 1.5rem;
++    }
++  }
++
++  .apply-creator-panel-6 {
++    border-radius: 1.5rem;
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(255 255 255 / var(--nexo-bg-opacity, 1));
++    padding: 2rem;
++    --nexo-shadow: 0 25px 50px -12px rgb(0 0 0 / 0.25);
++    --nexo-shadow-colored: 0 25px 50px -12px var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++  }
++
++  @media (min-width: 640px) {
++    .apply-creator-panel-6 {
++      padding: 2.5rem;
++    }
++  }
++
++  .apply-creator-panel-7 {
++    margin-bottom: 1.5rem;
++    display: flex;
++    align-items: center;
++    gap: 0.75rem;
++    border-bottom-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(243 243 243 / var(--nexo-border-opacity, 1));
++    padding-bottom: 1.5rem;
++  }
++
++  .apply-creator-panel-8 {
++    display: flex;
++    height: 3rem;
++    width: 3rem;
++    flex-shrink: 0;
++    align-items: center;
++    justify-content: center;
++    border-radius: 1rem;
++    border-width: 1px;
++    border-color: rgb(245 158 11 / 0.2);
++    background-color: rgb(245 158 11 / 0.1);
++    --nexo-text-opacity: 1;
++    color: rgb(245 158 11 / var(--nexo-text-opacity, 1));
++  }
++
++  .apply-creator-clock {
++    height: 1.5rem;
++    width: 1.5rem;
++  }
++
++  .apply-creator-label-2 {
++    border-radius: 0.375rem;
++    border-width: 1px;
++    border-color: rgb(245 158 11 / 0.3);
++    background-color: rgb(245 158 11 / 0.1);
++    padding-left: 0.625rem;
++    padding-right: 0.625rem;
++    padding-top: 0.125rem;
++    padding-bottom: 0.125rem;
++    font-size: 10px;
++    font-weight: 700;
++    text-transform: uppercase;
++    letter-spacing: 0.05em;
++    --nexo-text-opacity: 1;
++    color: rgb(217 119 6 / var(--nexo-text-opacity, 1));
++  }
++
++  .apply-creator-heading-2 {
++    margin-top: 0.25rem;
++    font-size: 1.25rem;
++    line-height: 1.75rem;
++    font-weight: 700;
++    --nexo-text-opacity: 1;
++    color: rgb(23 23 23 / var(--nexo-text-opacity, 1));
++  }
++
++  @media (min-width: 640px) {
++    .apply-creator-heading-2 {
++      font-size: 1.5rem;
++      line-height: 2rem;
++    }
++  }
++
++  .apply-creator-description-2 {
++    margin-bottom: 2rem;
++    font-size: 0.875rem;
++    line-height: 1.25rem;
++    line-height: 1.625;
++    --nexo-text-opacity: 1;
++    color: rgb(82 82 82 / var(--nexo-text-opacity, 1));
++  }
++
++  .apply-creator-panel-9 {
++    position: relative;
++    margin-left: 1rem;
++    margin-bottom: 2rem;
++  }
++
++  .apply-creator-panel-9 > :not([hidden]) ~ :not([hidden]) {
++    --nexo-space-y-reverse: 0;
++    margin-top: calc(2rem * calc(1 - var(--nexo-space-y-reverse)));
++    margin-bottom: calc(2rem * var(--nexo-space-y-reverse));
++  }
++
++  .apply-creator-panel-9 {
++    border-left-width: 2px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++  }
++
++  .apply-creator-panel-10 {
++    position: relative;
++    padding-left: 1.5rem;
++  }
++
++  .apply-creator-panel-11 {
++    position: absolute;
++    left: -9px;
++    top: 0px;
++    display: flex;
++    height: 1rem;
++    width: 1rem;
++    align-items: center;
++    justify-content: center;
++    border-radius: 9999px;
++    --nexo-bg-opacity: 1;
++    background-color: rgb(16 185 129 / var(--nexo-bg-opacity, 1));
++    --nexo-text-opacity: 1;
++    color: rgb(255 255 255 / var(--nexo-text-opacity, 1));
++    --nexo-ring-offset-shadow: var(--nexo-ring-inset) 0 0 0 var(--nexo-ring-offset-width)
++      var(--nexo-ring-offset-color);
++    --nexo-ring-shadow: var(--nexo-ring-inset) 0 0 0 calc(4px + var(--nexo-ring-offset-width))
++      var(--nexo-ring-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow), var(--nexo-ring-shadow), var(--nexo-shadow, 0 0 #0000);
++    --nexo-ring-opacity: 1;
++    --nexo-ring-color: rgb(255 255 255 / var(--nexo-ring-opacity, 1));
++  }
++
++  .apply-creator-check {
++    height: 0.625rem;
++    width: 0.625rem;
++    stroke-width: 3;
++  }
++
++  .apply-creator-caption {
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 600;
++    text-transform: uppercase;
++    letter-spacing: 0.05em;
++    --nexo-text-opacity: 1;
++    color: rgb(5 150 105 / var(--nexo-text-opacity, 1));
++  }
++
++  .apply-creator-description-3 {
++    margin-top: 0.125rem;
++    font-size: 0.875rem;
++    line-height: 1.25rem;
++    font-weight: 500;
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++  }
++
++  .apply-creator-label-3 {
++    font-family: var(--font-sans);
++    font-size: 0.75rem;
++    line-height: 1rem;
++    --nexo-text-opacity: 1;
++    color: rgb(150 150 150 / var(--nexo-text-opacity, 1));
++  }
++
++  .apply-creator-panel-12 {
++    position: absolute;
++    left: -9px;
++    top: 0px;
++    height: 1rem;
++    width: 1rem;
++    animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
++    border-radius: 9999px;
++    --nexo-bg-opacity: 1;
++    background-color: rgb(245 158 11 / var(--nexo-bg-opacity, 1));
++    --nexo-ring-offset-shadow: var(--nexo-ring-inset) 0 0 0 var(--nexo-ring-offset-width)
++      var(--nexo-ring-offset-color);
++    --nexo-ring-shadow: var(--nexo-ring-inset) 0 0 0 calc(4px + var(--nexo-ring-offset-width))
++      var(--nexo-ring-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow), var(--nexo-ring-shadow), var(--nexo-shadow, 0 0 #0000);
++    --nexo-ring-opacity: 1;
++    --nexo-ring-color: rgb(255 255 255 / var(--nexo-ring-opacity, 1));
++  }
++
++  .apply-creator-caption-2 {
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 600;
++    text-transform: uppercase;
++    letter-spacing: 0.05em;
++    --nexo-text-opacity: 1;
++    color: rgb(217 119 6 / var(--nexo-text-opacity, 1));
++  }
++
++  .apply-creator-description-4 {
++    margin-top: 0.25rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    --nexo-text-opacity: 1;
++    color: rgb(115 115 115 / var(--nexo-text-opacity, 1));
++  }
++
++  .apply-creator-panel-13 {
++    position: absolute;
++    left: -9px;
++    top: 0px;
++    height: 1rem;
++    width: 1rem;
++    border-radius: 9999px;
++    --nexo-bg-opacity: 1;
++    background-color: rgb(212 212 212 / var(--nexo-bg-opacity, 1));
++    --nexo-ring-offset-shadow: var(--nexo-ring-inset) 0 0 0 var(--nexo-ring-offset-width)
++      var(--nexo-ring-offset-color);
++    --nexo-ring-shadow: var(--nexo-ring-inset) 0 0 0 calc(4px + var(--nexo-ring-offset-width))
++      var(--nexo-ring-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow), var(--nexo-ring-shadow), var(--nexo-shadow, 0 0 #0000);
++    --nexo-ring-opacity: 1;
++    --nexo-ring-color: rgb(255 255 255 / var(--nexo-ring-opacity, 1));
++  }
++
++  .apply-creator-caption-3 {
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 600;
++    text-transform: uppercase;
++    letter-spacing: 0.05em;
++    --nexo-text-opacity: 1;
++    color: rgb(150 150 150 / var(--nexo-text-opacity, 1));
++  }
++
++  .apply-creator-description-5 {
++    margin-top: 0.125rem;
++    font-size: 0.875rem;
++    line-height: 1.25rem;
++    font-weight: 500;
++    --nexo-text-opacity: 1;
++    color: rgb(82 82 82 / var(--nexo-text-opacity, 1));
++  }
++
++  .apply-creator-panel-14 {
++    margin-bottom: 2rem;
++  }
++
++  .apply-creator-panel-14 > :not([hidden]) ~ :not([hidden]) {
++    --nexo-space-y-reverse: 0;
++    margin-top: calc(0.75rem * calc(1 - var(--nexo-space-y-reverse)));
++    margin-bottom: calc(0.75rem * var(--nexo-space-y-reverse));
++  }
++
++  .apply-creator-panel-14 {
++    border-radius: 1rem;
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(250 250 250 / var(--nexo-bg-opacity, 1));
++    padding: 1.25rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++  }
++
++  .apply-creator-panel-15 {
++    display: flex;
++    align-items: center;
++    justify-content: space-between;
++    border-bottom-width: 1px;
++    border-color: rgb(229 229 229 / 0.6);
++    padding-bottom: 0.5rem;
++  }
++
++  .apply-creator-label-4 {
++    --nexo-text-opacity: 1;
++    color: rgb(115 115 115 / var(--nexo-text-opacity, 1));
++  }
++
++  .apply-creator-label-5 {
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++  }
++
++  .apply-creator-label-6 {
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(37 99 235 / var(--nexo-text-opacity, 1));
++  }
++
++  .apply-creator-label-7 {
++    margin-bottom: 0.25rem;
++    display: block;
++    --nexo-text-opacity: 1;
++    color: rgb(115 115 115 / var(--nexo-text-opacity, 1));
++  }
++
++  .apply-creator-description-6 {
++    overflow: hidden;
++    display: -webkit-box;
++    -webkit-box-orient: vertical;
++    -webkit-line-clamp: 3;
++    font-weight: 450;
++    line-height: 1.625;
++    --nexo-text-opacity: 1;
++    color: rgb(41 41 41 / var(--nexo-text-opacity, 1));
++  }
++
++  .apply-creator-panel-16 {
++    text-align: center;
++  }
++
++  .apply-creator-button-2 {
++    font-weight: 500;
++  }
++
++  .apply-creator-panel-17 {
++    margin-left: auto;
++    margin-right: auto;
++    max-width: 56rem;
++    animation: fadeIn 0.15s ease-out forwards;
++    padding-top: 2.5rem;
++    padding-bottom: 2.5rem;
++    padding-left: 1rem;
++    padding-right: 1rem;
++  }
++
++  @media (min-width: 640px) {
++    .apply-creator-panel-17 {
++      padding-left: 1.5rem;
++      padding-right: 1.5rem;
++    }
++  }
++
++  .apply-creator-panel-18 {
++    margin-left: auto;
++    margin-right: auto;
++    margin-bottom: 2.5rem;
++    max-width: 42rem;
++    text-align: center;
++  }
++
++  .apply-creator-panel-19 {
++    margin-bottom: 0.75rem;
++    display: inline-flex;
++    align-items: center;
++    gap: 0.375rem;
++    border-radius: 9999px;
++    border-width: 1px;
++    border-color: rgb(59 130 246 / 0.2);
++    background-color: rgb(59 130 246 / 0.1);
++    padding-left: 0.75rem;
++    padding-right: 0.75rem;
++    padding-top: 0.25rem;
++    padding-bottom: 0.25rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 600;
++    text-transform: uppercase;
++    letter-spacing: 0.05em;
++    --nexo-text-opacity: 1;
++    color: rgb(37 99 235 / var(--nexo-text-opacity, 1));
++  }
++
++  .apply-creator-sparkles {
++    height: 0.875rem;
++    width: 0.875rem;
++  }
++
++  .apply-creator-title {
++    font-size: 1.875rem;
++    line-height: 2.25rem;
++    font-weight: 700;
++    line-height: 1.25;
++    letter-spacing: -0.025em;
++    --nexo-text-opacity: 1;
++    color: rgb(23 23 23 / var(--nexo-text-opacity, 1));
++  }
++
++  @media (min-width: 640px) {
++    .apply-creator-title {
++      font-size: 2.25rem;
++      line-height: 2.5rem;
++    }
++  }
++
++  .apply-creator-description-7 {
++    margin-top: 0.5rem;
++    font-size: 0.875rem;
++    line-height: 1.25rem;
++    line-height: 1.625;
++    --nexo-text-opacity: 1;
++    color: rgb(82 82 82 / var(--nexo-text-opacity, 1));
++  }
++
++  .apply-creator-panel-20 {
++    margin-bottom: 2rem;
++    display: flex;
++    align-items: flex-start;
++    gap: 1rem;
++    border-radius: 1rem;
++    border-width: 1px;
++    border-color: rgb(239 68 68 / 0.3);
++    background-color: rgb(239 68 68 / 0.1);
++    padding: 1.25rem;
++  }
++
++  .apply-creator-panel-21 {
++    margin-top: 0.125rem;
++    display: flex;
++    height: 2.5rem;
++    width: 2.5rem;
++    flex-shrink: 0;
++    align-items: center;
++    justify-content: center;
++    border-radius: 0.75rem;
++    background-color: rgb(239 68 68 / 0.2);
++    --nexo-text-opacity: 1;
++    color: rgb(239 68 68 / var(--nexo-text-opacity, 1));
++  }
++
++  .apply-creator-alert-circle {
++    height: 1.25rem;
++    width: 1.25rem;
++  }
++
++  .apply-creator-caption-4 {
++    font-size: 0.875rem;
++    line-height: 1.25rem;
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(220 38 38 / var(--nexo-text-opacity, 1));
++  }
++
++  .apply-creator-description-8 {
++    margin-top: 0.25rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    line-height: 1.625;
++    --nexo-text-opacity: 1;
++    color: rgb(64 64 64 / var(--nexo-text-opacity, 1));
++  }
++
++  .apply-creator-description-9 {
++    margin-top: 0.5rem;
++    font-size: 11px;
++    --nexo-text-opacity: 1;
++    color: rgb(115 115 115 / var(--nexo-text-opacity, 1));
++  }
++
++  .apply-creator-panel-22 {
++    margin-bottom: 2.5rem;
++    border-radius: 1rem;
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(255 255 255 / var(--nexo-bg-opacity, 1));
++    padding: 1rem;
++    --nexo-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
++    --nexo-shadow-colored: 0 1px 2px 0 var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++  }
++
++  .apply-creator-panel-23 {
++    display: grid;
++    grid-template-columns: repeat(2, minmax(0, 1fr));
++    gap: 0.75rem;
++  }
++
++  @media (min-width: 768px) {
++    .apply-creator-panel-23 {
++      grid-template-columns: repeat(4, minmax(0, 1fr));
++    }
++  }
++
++  .apply-creator-button-3 {
++    display: flex;
++    align-items: center;
++    gap: 0.75rem;
++    border-radius: 0.75rem;
++    padding: 0.625rem;
++    text-align: left;
++    transition-property: all;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 150ms;
++  }
++
++  .apply-creator-button-4 {
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(191 219 254 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(239 246 255 / var(--nexo-bg-opacity, 1));
++  }
++
++  .apply-creator-button-5 {
++    cursor: pointer;
++  }
++
++  .apply-creator-button-5:hover {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(250 250 250 / var(--nexo-bg-opacity, 1));
++  }
++
++  .apply-creator-button-6 {
++    cursor: not-allowed;
++    opacity: 0.5;
++  }
++
++  .apply-creator-panel-24 {
++    display: flex;
++    height: 2rem;
++    width: 2rem;
++    flex-shrink: 0;
++    align-items: center;
++    justify-content: center;
++    border-radius: 0.5rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 600;
++    transition-property: color, background-color, border-color, text-decoration-color, fill, stroke;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 150ms;
++  }
++
++  .apply-creator-panel-25 {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(16 185 129 / var(--nexo-bg-opacity, 1));
++    --nexo-text-opacity: 1;
++    color: rgb(255 255 255 / var(--nexo-text-opacity, 1));
++  }
++
++  .apply-creator-panel-26 {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(37 99 235 / var(--nexo-bg-opacity, 1));
++    --nexo-text-opacity: 1;
++    color: rgb(255 255 255 / var(--nexo-text-opacity, 1));
++    --nexo-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
++    --nexo-shadow-colored:
++      0 4px 6px -1px var(--nexo-shadow-color), 0 2px 4px -2px var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++  }
++
++  .apply-creator-panel-27 {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(229 229 229 / var(--nexo-bg-opacity, 1));
++    --nexo-text-opacity: 1;
++    color: rgb(82 82 82 / var(--nexo-text-opacity, 1));
++  }
++
++  .apply-creator-check-2 {
++    height: 1rem;
++    width: 1rem;
++    stroke-width: 3;
++  }
++
++  .apply-creator-panel-28 {
++    display: none;
++    min-width: 0px;
++  }
++
++  @media (min-width: 480px) {
++    .apply-creator-panel-28 {
++      display: block;
++    }
++  }
++
++  .apply-creator-description-10 {
++    overflow: hidden;
++    text-overflow: ellipsis;
++    white-space: nowrap;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 600;
++  }
++
++  .apply-creator-description-11 {
++    --nexo-text-opacity: 1;
++    color: rgb(37 99 235 / var(--nexo-text-opacity, 1));
++  }
++
++  .apply-creator-description-12 {
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++  }
++
++  .apply-creator-description-13 {
++    overflow: hidden;
++    text-overflow: ellipsis;
++    white-space: nowrap;
++    font-size: 11px;
++    --nexo-text-opacity: 1;
++    color: rgb(150 150 150 / var(--nexo-text-opacity, 1));
++  }
++
++  .apply-creator-card-2 {
++    border-radius: 1.5rem;
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(255 255 255 / var(--nexo-bg-opacity, 1));
++    padding: 1.5rem;
++    --nexo-shadow: 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);
++    --nexo-shadow-colored:
++      0 20px 25px -5px var(--nexo-shadow-color), 0 8px 10px -6px var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++  }
++
++  @media (min-width: 640px) {
++    .apply-creator-card-2 {
++      padding: 2.5rem;
++    }
++  }
++
++  .apply-creator-panel-29 {
++    animation: fadeIn 0.15s ease-out forwards;
++  }
++
++  .apply-creator-panel-29 > :not([hidden]) ~ :not([hidden]) {
++    --nexo-space-y-reverse: 0;
++    margin-top: calc(1.5rem * calc(1 - var(--nexo-space-y-reverse)));
++    margin-bottom: calc(1.5rem * var(--nexo-space-y-reverse));
++  }
++
++  .apply-creator-panel-30 {
++    border-bottom-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(243 243 243 / var(--nexo-border-opacity, 1));
++    padding-bottom: 1rem;
++  }
++
++  .apply-creator-subheading {
++    font-size: 1.25rem;
++    line-height: 1.75rem;
++    font-weight: 650;
++    --nexo-text-opacity: 1;
++    color: rgb(23 23 23 / var(--nexo-text-opacity, 1));
++  }
++
++  .apply-creator-description-14 {
++    margin-top: 0.25rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    --nexo-text-opacity: 1;
++    color: rgb(115 115 115 / var(--nexo-text-opacity, 1));
++  }
++
++  @media (min-width: 640px) {
++    .apply-creator-description-14 {
++      font-size: 0.875rem;
++      line-height: 1.25rem;
++    }
++  }
++
++  .apply-creator-panel-31 > :not([hidden]) ~ :not([hidden]) {
++    --nexo-space-y-reverse: 0;
++    margin-top: calc(1rem * calc(1 - var(--nexo-space-y-reverse)));
++    margin-bottom: calc(1rem * var(--nexo-space-y-reverse));
++  }
++
++  .apply-creator-field-label {
++    margin-bottom: 0.5rem;
++    display: block;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 600;
++    text-transform: uppercase;
++    letter-spacing: 0.05em;
++    --nexo-text-opacity: 1;
++    color: rgb(64 64 64 / var(--nexo-text-opacity, 1));
++  }
++
++  .apply-creator-field {
++    width: 100%;
++    border-radius: 0.75rem;
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(212 212 212 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(250 250 250 / var(--nexo-bg-opacity, 1));
++    padding-left: 1rem;
++    padding-right: 1rem;
++    padding-top: 0.75rem;
++    padding-bottom: 0.75rem;
++    font-size: 0.875rem;
++    line-height: 1.25rem;
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++    transition-property: all;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 150ms;
++  }
++
++  .apply-creator-field:focus {
++    --nexo-border-opacity: 1;
++    border-color: rgb(37 99 235 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(255 255 255 / var(--nexo-bg-opacity, 1));
++    outline: 2px solid transparent;
++    outline-offset: 2px;
++  }
++
++  .apply-creator-textarea {
++    width: 100%;
++    border-radius: 0.75rem;
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(212 212 212 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(250 250 250 / var(--nexo-bg-opacity, 1));
++    padding: 1rem;
++    font-size: 0.875rem;
++    line-height: 1.25rem;
++    line-height: 1.625;
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++    transition-property: all;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 150ms;
++  }
++
++  .apply-creator-textarea:focus {
++    --nexo-border-opacity: 1;
++    border-color: rgb(37 99 235 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(255 255 255 / var(--nexo-bg-opacity, 1));
++    outline: 2px solid transparent;
++    outline-offset: 2px;
++  }
++
++  .apply-creator-panel-32 {
++    margin-top: 0.25rem;
++    display: flex;
++    align-items: center;
++    justify-content: space-between;
++    font-size: 11px;
++    --nexo-text-opacity: 1;
++    color: rgb(150 150 150 / var(--nexo-text-opacity, 1));
++  }
++
++  .apply-creator-field-2 {
++    width: 100%;
++    border-radius: 0.75rem;
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(212 212 212 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(250 250 250 / var(--nexo-bg-opacity, 1));
++    padding-left: 1rem;
++    padding-right: 1rem;
++    padding-top: 0.75rem;
++    padding-bottom: 0.75rem;
++    font-family: var(--font-sans);
++    font-size: 0.75rem;
++    line-height: 1rem;
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++    transition-property: all;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 150ms;
++  }
++
++  .apply-creator-field-2:focus {
++    --nexo-border-opacity: 1;
++    border-color: rgb(37 99 235 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(255 255 255 / var(--nexo-bg-opacity, 1));
++    outline: 2px solid transparent;
++    outline-offset: 2px;
++  }
++
++  .apply-creator-label-8 {
++    margin-top: 0.25rem;
++    display: block;
++    font-size: 11px;
++    --nexo-text-opacity: 1;
++    color: rgb(150 150 150 / var(--nexo-text-opacity, 1));
++  }
++
++  .apply-creator-panel-33 {
++    display: flex;
++    justify-content: flex-end;
++    border-top-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(243 243 243 / var(--nexo-border-opacity, 1));
++    padding-top: 1.5rem;
++  }
++
++  .apply-creator-button-7 {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(28 28 28 / var(--nexo-bg-opacity, 1));
++    padding-left: 1.5rem;
++    padding-right: 1.5rem;
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(255 255 255 / var(--nexo-text-opacity, 1));
++  }
++
++  .apply-creator-button-7:hover {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(41 41 41 / var(--nexo-bg-opacity, 1));
++  }
++
++  .apply-creator-field-label-2 {
++    margin-bottom: 0.75rem;
++    display: block;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 600;
++    text-transform: uppercase;
++    letter-spacing: 0.05em;
++    --nexo-text-opacity: 1;
++    color: rgb(64 64 64 / var(--nexo-text-opacity, 1));
++  }
++
++  .apply-creator-panel-34 {
++    display: grid;
++    grid-template-columns: repeat(1, minmax(0, 1fr));
++    gap: 0.75rem;
++  }
++
++  @media (min-width: 640px) {
++    .apply-creator-panel-34 {
++      grid-template-columns: repeat(2, minmax(0, 1fr));
++    }
++  }
++
++  .apply-creator-button-8 {
++    display: flex;
++    cursor: pointer;
++    align-items: flex-start;
++    gap: 0.875rem;
++    border-radius: 1rem;
++    border-width: 1px;
++    padding: 1rem;
++    text-align: left;
++    transition-property: all;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 150ms;
++  }
++
++  .apply-creator-button-9 {
++    --nexo-border-opacity: 1;
++    border-color: rgb(59 130 246 / var(--nexo-border-opacity, 1));
++    background-color: rgb(59 130 246 / 0.1);
++    --nexo-text-opacity: 1;
++    color: rgb(23 23 23 / var(--nexo-text-opacity, 1));
++    --nexo-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
++    --nexo-shadow-colored: 0 1px 2px 0 var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++    --nexo-ring-offset-shadow: var(--nexo-ring-inset) 0 0 0 var(--nexo-ring-offset-width)
++      var(--nexo-ring-offset-color);
++    --nexo-ring-shadow: var(--nexo-ring-inset) 0 0 0 calc(1px + var(--nexo-ring-offset-width))
++      var(--nexo-ring-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow), var(--nexo-ring-shadow), var(--nexo-shadow, 0 0 #0000);
++    --nexo-ring-opacity: 1;
++    --nexo-ring-color: rgb(59 130 246 / var(--nexo-ring-opacity, 1));
++  }
++
++  .apply-creator-button-10 {
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(250 250 250 / var(--nexo-bg-opacity, 1));
++    --nexo-text-opacity: 1;
++    color: rgb(64 64 64 / var(--nexo-text-opacity, 1));
++  }
++
++  .apply-creator-button-10:hover {
++    --nexo-border-opacity: 1;
++    border-color: rgb(212 212 212 / var(--nexo-border-opacity, 1));
++  }
++
++  .apply-creator-panel-35 {
++    display: flex;
++    height: 2.5rem;
++    width: 2.5rem;
++    flex-shrink: 0;
++    align-items: center;
++    justify-content: center;
++    border-radius: 0.75rem;
++  }
++
++  .apply-creator-panel-36 {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(37 99 235 / var(--nexo-bg-opacity, 1));
++    --nexo-text-opacity: 1;
++    color: rgb(255 255 255 / var(--nexo-text-opacity, 1));
++  }
++
++  .apply-creator-panel-37 {
++    min-width: 0px;
++  }
++
++  .apply-creator-description-15 {
++    font-size: 0.875rem;
++    line-height: 1.25rem;
++    font-weight: 600;
++    line-height: 1.25;
++  }
++
++  .apply-creator-description-16 {
++    margin-top: 0.25rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    line-height: 1.375;
++    --nexo-text-opacity: 1;
++    color: rgb(115 115 115 / var(--nexo-text-opacity, 1));
++  }
++
++  .apply-creator-panel-38 {
++    display: grid;
++    grid-template-columns: repeat(2, minmax(0, 1fr));
++    gap: 0.75rem;
++  }
++
++  @media (min-width: 640px) {
++    .apply-creator-panel-38 {
++      grid-template-columns: repeat(4, minmax(0, 1fr));
++    }
++  }
++
++  .apply-creator-button-11 {
++    cursor: pointer;
++    border-radius: 1rem;
++    border-width: 1px;
++    padding: 0.875rem;
++    text-align: center;
++    transition-property: all;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 150ms;
++  }
++
++  .apply-creator-button-12 {
++    --nexo-border-opacity: 1;
++    border-color: rgb(59 130 246 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(255 255 255 / var(--nexo-bg-opacity, 1));
++    font-weight: 650;
++    --nexo-text-opacity: 1;
++    color: rgb(37 99 235 / var(--nexo-text-opacity, 1));
++    --nexo-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
++    --nexo-shadow-colored:
++      0 4px 6px -1px var(--nexo-shadow-color), 0 2px 4px -2px var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++    --nexo-ring-offset-shadow: var(--nexo-ring-inset) 0 0 0 var(--nexo-ring-offset-width)
++      var(--nexo-ring-offset-color);
++    --nexo-ring-shadow: var(--nexo-ring-inset) 0 0 0 calc(1px + var(--nexo-ring-offset-width))
++      var(--nexo-ring-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow), var(--nexo-ring-shadow), var(--nexo-shadow, 0 0 #0000);
++    --nexo-ring-opacity: 1;
++    --nexo-ring-color: rgb(59 130 246 / var(--nexo-ring-opacity, 1));
++  }
++
++  .apply-creator-button-13 {
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(250 250 250 / var(--nexo-bg-opacity, 1));
++    --nexo-text-opacity: 1;
++    color: rgb(64 64 64 / var(--nexo-text-opacity, 1));
++  }
++
++  .apply-creator-button-13:hover {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(243 243 243 / var(--nexo-bg-opacity, 1));
++  }
++
++  .apply-creator-panel-39 {
++    font-size: 0.875rem;
++    line-height: 1.25rem;
++    font-weight: 600;
++  }
++
++  .apply-creator-label-9 {
++    margin-top: 0.125rem;
++    display: block;
++    font-size: 10px;
++    opacity: 0.75;
++  }
++
++  .apply-creator-panel-40 {
++    display: flex;
++    justify-content: space-between;
++    border-top-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(243 243 243 / var(--nexo-border-opacity, 1));
++    padding-top: 1.5rem;
++  }
++
++  .apply-creator-arrow-left {
++    margin-right: 0.5rem;
++    height: 1rem;
++    width: 1rem;
++  }
++
++  .apply-creator-description-17 {
++    margin-top: 0.25rem;
++    text-align: right;
++    font-size: 11px;
++    --nexo-text-opacity: 1;
++    color: rgb(150 150 150 / var(--nexo-text-opacity, 1));
++  }
++
++  .apply-creator-textarea-2 {
++    width: 100%;
++    border-radius: 0.75rem;
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(212 212 212 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(250 250 250 / var(--nexo-bg-opacity, 1));
++    padding: 1rem;
++    font-family: var(--font-sans);
++    font-size: 0.75rem;
++    line-height: 1rem;
++    line-height: 1.625;
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++    transition-property: all;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 150ms;
++  }
++
++  .apply-creator-textarea-2:focus {
++    --nexo-border-opacity: 1;
++    border-color: rgb(37 99 235 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(255 255 255 / var(--nexo-bg-opacity, 1));
++    outline: 2px solid transparent;
++    outline-offset: 2px;
++  }
++
++  .apply-creator-panel-41 > :not([hidden]) ~ :not([hidden]) {
++    --nexo-space-y-reverse: 0;
++    margin-top: calc(1.25rem * calc(1 - var(--nexo-space-y-reverse)));
++    margin-bottom: calc(1.25rem * var(--nexo-space-y-reverse));
++  }
++
++  .apply-creator-panel-42 > :not([hidden]) ~ :not([hidden]) {
++    --nexo-space-y-reverse: 0;
++    margin-top: calc(1rem * calc(1 - var(--nexo-space-y-reverse)));
++    margin-bottom: calc(1rem * var(--nexo-space-y-reverse));
++  }
++
++  .apply-creator-panel-42 {
++    border-radius: 1rem;
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(250 250 250 / var(--nexo-bg-opacity, 1));
++    padding: 1.25rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++  }
++
++  .apply-creator-panel-43 {
++    margin-bottom: 0.25rem;
++    font-size: 11px;
++    font-weight: 600;
++    text-transform: uppercase;
++    letter-spacing: 0.05em;
++    --nexo-text-opacity: 1;
++    color: rgb(150 150 150 / var(--nexo-text-opacity, 1));
++  }
++
++  .apply-creator-panel-44 {
++    display: flex;
++    justify-content: space-between;
++    border-bottom-width: 1px;
++    border-color: rgb(229 229 229 / 0.6);
++    padding-bottom: 0.5rem;
++  }
++
++  .apply-creator-description-18 {
++    white-space: pre-wrap;
++    line-height: 1.625;
++    --nexo-text-opacity: 1;
++    color: rgb(41 41 41 / var(--nexo-text-opacity, 1));
++  }
++
++  .apply-creator-description-19 {
++    max-height: 10rem;
++    overflow-y: auto;
++    white-space: pre-wrap;
++    font-weight: 450;
++    line-height: 1.625;
++    --nexo-text-opacity: 1;
++    color: rgb(41 41 41 / var(--nexo-text-opacity, 1));
++  }
++
++  .apply-creator-panel-45 {
++    word-break: break-all;
++  }
++
++  .apply-creator-label-10 {
++    font-weight: 450;
++    --nexo-text-opacity: 1;
++    color: rgb(37 99 235 / var(--nexo-text-opacity, 1));
++  }
++
++  .apply-creator-field-label-3 {
++    display: flex;
++    cursor: pointer;
++    align-items: flex-start;
++    gap: 0.75rem;
++    border-radius: 1rem;
++    border-width: 1px;
++    border-color: rgb(191 219 254 / 0.6);
++    background-color: rgb(239 246 255 / 0.5);
++    padding: 1rem;
++  }
++
++  .apply-creator-field-3 {
++    margin-top: 0.125rem;
++    height: 1rem;
++    width: 1rem;
++    cursor: pointer;
++    border-radius: 0.25rem;
++    --nexo-text-opacity: 1;
++    color: rgb(37 99 235 / var(--nexo-text-opacity, 1));
++  }
++
++  .apply-creator-field-3:focus {
++    --nexo-ring-opacity: 1;
++    --nexo-ring-color: rgb(59 130 246 / var(--nexo-ring-opacity, 1));
++  }
++
++  .apply-creator-panel-46 {
++    font-size: 0.75rem;
++    line-height: 1rem;
++    line-height: 1.625;
++    --nexo-text-opacity: 1;
++    color: rgb(64 64 64 / var(--nexo-text-opacity, 1));
++  }
++
++  .apply-creator-strong {
++    margin-bottom: 0.125rem;
++    display: block;
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++  }
++
++  .apply-creator-panel-47 {
++    display: flex;
++    align-items: center;
++    justify-content: space-between;
++    border-top-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(243 243 243 / var(--nexo-border-opacity, 1));
++    padding-top: 1.5rem;
++  }
++
++  .apply-creator-button-14 {
++    cursor: pointer;
++    --nexo-bg-opacity: 1;
++    background-color: rgb(28 28 28 / var(--nexo-bg-opacity, 1));
++    padding-left: 2rem;
++    padding-right: 2rem;
++    font-weight: 650;
++    --nexo-text-opacity: 1;
++    color: rgb(255 255 255 / var(--nexo-text-opacity, 1));
++    --nexo-shadow: 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);
++    --nexo-shadow-colored:
++      0 20px 25px -5px var(--nexo-shadow-color), 0 8px 10px -6px var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++  }
++
++  .apply-creator-button-14:hover {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(41 41 41 / var(--nexo-bg-opacity, 1));
++  }
++}
+diff --git a/frontend/src/pages/InstructorApplicationPage/InstructorApplicationPage.jsx b/frontend/src/pages/InstructorApplicationPage/InstructorApplicationPage.jsx
+new file mode 100644
+index 0000000000000000000000000000000000000000..545a36723288173a79d3c77c01dd3f37b5fd4cdf
+--- /dev/null
++++ b/frontend/src/pages/InstructorApplicationPage/InstructorApplicationPage.jsx
+@@ -0,0 +1,890 @@
++import './InstructorApplicationPage.css';
++import { useState, useEffect } from 'react';
++import { Link } from 'react-router-dom';
++import {
++  LuSparkles as Sparkles,
++  LuClock as Clock,
++  LuCircleAlert as AlertCircle,
++  LuArrowRight as ArrowRight,
++  LuArrowLeft as ArrowLeft,
++  LuSend as Send,
++  LuCodeXml as Code2,
++  LuCpu as Cpu,
++  LuShield as Shield,
++  LuCloud as Cloud,
++  LuPalette as Palette,
++  LuCoins as Coins,
++  LuCheck as Check,
++  LuUserCheck as UserCheck,
++} from 'react-icons/lu';
++import { Cartao } from '../../components/Card';
++import { Botao } from '../../components/Button';
++import { Distintivo } from '../../components/Badge';
++import { useAvisos } from '../../components/Alerts';
++import { useAutenticacao } from '../../contexts/AuthContext';
++import { api } from '../../services/api';
++import { EsqueletoPagina } from '../../components/Skeleton';
++
++const EXPERTISE_OPTIONS = [
++  {
++    id: 'web',
++    label: 'Engenharia Web & Full-Stack',
++    desc: 'React, Node.js, TypeScript, Next.js, APIs',
++    icon: Code2,
++  },
++  {
++    id: 'ai',
++    label: 'Inteligência Artificial & Dados',
++    desc: 'LLMs, Python, Machine Learning, Análise de Dados',
++    icon: Cpu,
++  },
++  {
++    id: 'security',
++    label: 'Cibersegurança & Red Team',
++    desc: 'Pentesting, Ethical Hacking, DevSecOps, Auditoria',
++    icon: Shield,
++  },
++  {
++    id: 'cloud',
++    label: 'Cloud Computing & DevOps',
++    desc: 'AWS, Docker, Kubernetes, CI/CD, Terraform',
++    icon: Cloud,
++  },
++  {
++    id: 'design',
++    label: 'UI/UX Design & Produto',
++    desc: 'Figma, Sistemas de Design, Prototipagem, Usabilidade',
++    icon: Palette,
++  },
++  {
++    id: 'business',
++    label: 'Finanças, Negócios & Web3',
++    desc: 'Gestão Tecnológica, Blockchain, Smart Contracts',
++    icon: Coins,
++  },
++];
++const EXPERIENCE_LEVELS = [
++  {
++    value: 2,
++    label: '1 a 2 Anos',
++    badge: 'Início de Carreira',
++  },
++  {
++    value: 4,
++    label: '3 a 5 Anos',
++    badge: 'Recomendado',
++  },
++  {
++    value: 8,
++    label: '6 a 10 Anos',
++    badge: 'Sénior / Especialista',
++  },
++  {
++    value: 12,
++    label: 'Mais de 10 Anos',
++    badge: 'Veterano da Indústria',
++  },
++];
++
++export const CandidatarFormadorPagina = () => {
++  const { user: utilizador } = useAutenticacao();
++  const { toast: aviso } = useAvisos();
++
++  const [carregamento, definirCarregamento] = useState(true);
++  const [submitting, definirSubmitting] = useState(false);
++  const [candidatura, definirCandidatura] = useState(null);
++  const [atualStep, definirAtualStep] = useState(1);
++  const [formDados, definirFormDados] = useState({
++    nomeCompleto: utilizador?.name || '',
++    bio: utilizador?.bio || '',
++    expertise: 'Engenharia Web & Full-Stack',
++    anosExperiencia: 4,
++    urlPortefolio: '',
++    motivation: '',
++    cursosPropostos: '',
++    urlVideoExemplo: '',
++    agreedTerms: false,
++  });
++  const carregarEstado = async () => {
++    try {
++      const resposta = await api
++        .get('/formador/estado-candidatura')
++        .then(({ data: dados }) => dados);
++      if (resposta?.application) {
++        definirCandidatura(resposta.application);
++        if (resposta.application.status === 'REJECTED') {
++          definirFormDados((anterior) => ({
++            ...anterior,
++            nomeCompleto: resposta.application.nomeCompleto || anterior.nomeCompleto,
++            bio: resposta.application.bio || anterior.bio,
++            expertise: resposta.application.expertise || anterior.expertise,
++            anosExperiencia: resposta.application.anosExperiencia || anterior.anosExperiencia,
++            urlPortefolio: resposta.application.urlPortefolio || anterior.urlPortefolio,
++            motivation: resposta.application.motivation || anterior.motivation,
++            cursosPropostos: resposta.application.cursosPropostos || anterior.cursosPropostos,
++            urlVideoExemplo: resposta.application.urlVideoExemplo || anterior.urlVideoExemplo,
++          }));
++        }
++      }
++    } catch (erro) {
++      console.error(erro);
++    } finally {
++      definirCarregamento(false);
++    }
++  };
++
++  useEffect(() => {
++    carregarEstado();
++  }, []);
++
++  const tratarAlterar = (evento) => {
++    const { name: nome, value: valor, type, checked: selecionado } = evento.target;
++
++    definirFormDados((anterior) => ({
++      ...anterior,
++      [nome]: type === 'checkbox' ? selecionado : valor,
++    }));
++  };
++
++  const validarStep = (step) => {
++    if (step === 1) {
++      if (!formDados.nomeCompleto.trim() || formDados.nomeCompleto.trim().length < 3) {
++        aviso({
++          title: 'Nome Obrigatório',
++          message: 'Indique o seu nome completo com pelo menos 3 caracteres.',
++          type: 'error',
++        });
++
++        return false;
++      }
++
++      if (!formDados.bio.trim() || formDados.bio.trim().length < 20) {
++        aviso({
++          title: 'Biografia Curta',
++          message: 'Descreva resumidamente o seu percurso profissional (mínimo 20 caracteres).',
++          type: 'error',
++        });
++
++        return false;
++      }
++    }
++
++    if (step === 2) {
++      if (!formDados.expertise.trim()) {
++        aviso({
++          title: 'Área Obrigatória',
++          message: 'Selecione ou indique a sua área principal de especialização.',
++          type: 'error',
++        });
++
++        return false;
++      }
++    }
++
++    if (step === 3) {
++      if (!formDados.motivation.trim() || formDados.motivation.trim().length < 20) {
++        aviso({
++          title: 'Motivação Obrigatória',
++          message: 'Partilhe a sua motivação para lecionar no NEXO (mínimo 20 caracteres).',
++          type: 'error',
++        });
++
++        return false;
++      }
++
++      if (!formDados.cursosPropostos.trim() || formDados.cursosPropostos.trim().length < 30) {
++        aviso({
++          title: 'Proposta Incompleta',
++          message:
++            'Apresente os detalhes da proposta pedagógica (título do curso e tópicos previstos).',
++          type: 'error',
++        });
++
++        return false;
++      }
++    }
++
++    return true;
++  };
++
++  const seguinteStep = () => {
++    if (validarStep(atualStep)) {
++      definirAtualStep((anterior) => Math.min(4, anterior + 1));
++      window.scrollTo({
++        top: 120,
++        behavior: 'smooth',
++      });
++    }
++  };
++
++  const anteriorStep = () => {
++    definirAtualStep((anterior) => Math.max(1, anterior - 1));
++    window.scrollTo({
++      top: 120,
++      behavior: 'smooth',
++    });
++  };
++
++  const tratarSubmeter = async (evento) => {
++    evento.preventDefault();
++    if (!validarStep(1) || !validarStep(2) || !validarStep(3)) return;
++    if (!formDados.agreedTerms) {
++      aviso({
++        title: 'Termo Pedagógico',
++        message:
++          'Por favor, assinale o compromisso de rigor pedagógico e ética da plataforma NEXO.',
++        type: 'error',
++      });
++
++      return;
++    }
++
++    definirSubmitting(true);
++    try {
++      const resposta = await api
++        .post('/formador/candidatar', formDados)
++        .then(({ data: dados }) => dados);
++
++      aviso({
++        title: 'Inquérito Submetido!',
++        message:
++          resposta.message ||
++          'O seu inquérito foi submetido com sucesso para análise do Conselho Pedagógico.',
++        type: 'success',
++      });
++      definirCandidatura(resposta.application);
++      window.scrollTo({
++        top: 0,
++        behavior: 'smooth',
++      });
++    } catch (erro) {
++      aviso({
++        title: 'Falha ao Submeter',
++        message: erro.message || 'Não foi possível submeter o inquérito. Tente novamente.',
++        type: 'error',
++      });
++    } finally {
++      definirSubmitting(false);
++    }
++  };
++
++  if (carregamento) {
++    return <EsqueletoPagina label="A carregar candidatura de formador" />;
++  }
++
++  if (utilizador?.role === 'CREATOR' || utilizador?.role === 'ADMIN') {
++    return (
++      <div className="apply-creator-panel-3">
++        <Cartao className="apply-creator-card">
++          <div className="apply-creator-panel-4">
++            <UserCheck className="apply-creator-user-check" />
++          </div>
++          <Distintivo
++            size="md"
++            variant="primary"
++            className="apply-creator-badge"
++          >
++            Estatuto Ativo
++          </Distintivo>
++          <h2 className="apply-creator-heading">
++            Já possui estatuto de{' '}
++            {utilizador?.role === 'ADMIN' ? 'Administrador e Formador' : 'Formador NEXO'}
++          </h2>
++          <p className="apply-creator-description">
++            A sua conta tem permissões completas de publicação de módulos, criação de salas de
++            mentoria WebRTC e emissão de certificados oficiais.
++          </p>
++          <Link to="/formador">
++            <Botao
++              as="span"
++              variant="primary"
++              size="lg"
++              className="apply-creator-button"
++            >
++              Aceder ao Painel do Criador
++              <ArrowRight className="apply-creator-arrow-right" />
++            </Botao>
++          </Link>
++        </Cartao>
++      </div>
++    );
++  }
++
++  if (candidatura && candidatura.status === 'PENDING') {
++    return (
++      <div className="apply-creator-panel-5">
++        <div className="apply-creator-panel-6">
++          <div className="apply-creator-panel-7">
++            <div className="apply-creator-panel-8">
++              <Clock className="apply-creator-clock" />
++            </div>
++            <div>
++              <span className="apply-creator-label-2">Em Análise do Conselho Pedagógico</span>
++              <h2 className="apply-creator-heading-2">Inquérito Submetido com Sucesso</h2>
++            </div>
++          </div>
++
++          <p className="apply-creator-description-2">
++            O seu inquérito foi registado na plataforma. O Conselho Pedagógico da NEXO analisa a
++            proposta metodológica, os tópicos dos cursos e os materiais de apresentação antes de
++            libertar o acesso ao estúdio de publicação.
++          </p>
++
++
++          <div className="apply-creator-panel-9">
++
++            <div className="apply-creator-panel-10">
++              <div className="apply-creator-panel-11">
++                <Check className="apply-creator-check" />
++              </div>
++              <h4 className="apply-creator-caption">1. Submissão Concluída</h4>
++              <p className="apply-creator-description-3">Inquérito e materiais enviados</p>
++              <span className="apply-creator-label-3">
++                {new Date(candidatura.criadoEm || Date.now()).toLocaleDateString('pt-PT', {
++                  day: '2-digit',
++                  month: 'long',
++                  year: 'numeric',
++                })}
++              </span>
++            </div>
++
++
++            <div className="apply-creator-panel-10">
++              <div className="apply-creator-panel-12" />
++              <h4 className="apply-creator-caption-2">2. Moderação Pedagógica em Curso</h4>
++              <p className="apply-creator-description-3">
++                Avaliação de qualidade curricular e didática
++              </p>
++              <p className="apply-creator-description-4">
++                Tempo médio de homologação: 24 a 48 horas úteis.
++              </p>
++            </div>
++
++
++            <div className="apply-creator-panel-10">
++              <div className="apply-creator-panel-13" />
++              <h4 className="apply-creator-caption-3">3. Ativação do Estúdio de Criador</h4>
++              <p className="apply-creator-description-5">
++                Libertação do painel de cursos, salas WebRTC e remuneração
++              </p>
++            </div>
++          </div>
++
++
++          <div className="apply-creator-panel-14">
++            <div className="apply-creator-panel-15">
++              <span className="apply-creator-label-4">Candidato:</span>
++              <span className="apply-creator-label-5">{candidatura.nomeCompleto}</span>
++            </div>
++            <div className="apply-creator-panel-15">
++              <span className="apply-creator-label-4">Área de Especialização:</span>
++              <span className="apply-creator-label-6">{candidatura.expertise}</span>
++            </div>
++            <div className="apply-creator-panel-15">
++              <span className="apply-creator-label-4">Experiência Indicada:</span>
++              <span className="apply-creator-label-5">{candidatura.anosExperiencia} Anos</span>
++            </div>
++            <div>
++              <span className="apply-creator-label-7">Cursos Previstos:</span>
++              <p className="apply-creator-description-6">{candidatura.cursosPropostos}</p>
++            </div>
++          </div>
++
++          <div className="apply-creator-panel-16">
++            <Link to="/painel">
++              <Botao
++                as="span"
++                variant="secondary"
++                size="md"
++                className="apply-creator-button-2"
++              >
++                Voltar ao Painel do Aluno
++              </Botao>
++            </Link>
++          </div>
++        </div>
++      </div>
++    );
++  }
++
++  return (
++    <div className="apply-creator-panel-17">
++
++      <div className="apply-creator-panel-18">
++        <h1 className="apply-creator-title">Inquérito de Candidatura a Criador</h1>
++        <p className="apply-creator-description-7">
++          Submeta o seu perfil e proposta de cursos para validação. Junte-se a uma rede de
++          especialistas que ensinam tecnologia com rigor e prática em tempo real.
++        </p>
++      </div>
++
++
++      {candidatura?.status === 'REJECTED' && (
++        <div className="apply-creator-panel-20">
++          <div className="apply-creator-panel-21">
++            <AlertCircle className="apply-creator-alert-circle" />
++          </div>
++          <div>
++            <h4 className="apply-creator-caption-4">Candidatura Anterior Necessita de Ajustes</h4>
++            <p className="apply-creator-description-8">
++              <strong>Parecer da Administração:</strong>{' '}
++              {candidatura.parecerAdministracao ||
++                'Ajuste a ementa dos cursos propostos e reenvie o inquérito para nova apreciação.'}
++            </p>
++            <p className="apply-creator-description-9">
++              Os seus dados anteriores foram recuperados abaixo para facilitar a retificação.
++            </p>
++          </div>
++        </div>
++      )}
++
++
++      <div className="apply-creator-panel-22">
++        <div className="apply-creator-panel-23">
++          {[
++            {
++              step: 1,
++              title: 'Identificação',
++              desc: 'Dados Pessoais',
++            },
++            {
++              step: 2,
++              title: 'Especialidade',
++              desc: 'Domínio Técnico',
++            },
++            {
++              step: 3,
++              title: 'Pedagogia',
++              desc: 'Proposta de Cursos',
++            },
++            {
++              step: 4,
++              title: 'Revisão',
++              desc: 'Materiais & Envio',
++            },
++          ].map((s) => {
++            const isAtivo = atualStep === s.step;
++            const isConcluido = atualStep > s.step;
++
++            return (
++              <button
++                key={s.step}
++                type="button"
++                onClick={() => {
++                  if (s.step < atualStep) definirAtualStep(s.step);
++                }}
++                disabled={s.step > atualStep}
++                className={`apply-creator-button-3 ${isAtivo ? 'apply-creator-button-4' : isConcluido ? 'apply-creator-button-5' : 'apply-creator-button-6'}`}
++              >
++                <div
++                  className={`apply-creator-panel-24 ${isConcluido ? 'apply-creator-panel-25' : isAtivo ? 'apply-creator-panel-26' : 'apply-creator-panel-27'}`}
++                >
++                  {isConcluido ? <Check className="apply-creator-check-2" /> : s.step}
++                </div>
++                <div className="apply-creator-panel-28">
++                  <p
++                    className={`apply-creator-description-10 ${isAtivo ? 'apply-creator-description-11' : 'apply-creator-description-12'}`}
++                  >
++                    {s.title}
++                  </p>
++                  <p className="apply-creator-description-13">{s.desc}</p>
++                </div>
++              </button>
++            );
++          })}
++        </div>
++      </div>
++
++
++      <Cartao className="apply-creator-card-2">
++        <form onSubmit={tratarSubmeter}>
++
++          {atualStep === 1 && (
++            <div className="apply-creator-panel-29">
++              <div className="apply-creator-panel-30">
++                <h3 className="apply-creator-subheading">
++                  Passo 1: Identificação & Perfil Profissional
++                </h3>
++                <p className="apply-creator-description-14">
++                  Estes dados serão utilizados para compor a ficha técnica de formador na
++                  plataforma.
++                </p>
++              </div>
++
++              <div className="apply-creator-panel-31">
++                <div>
++                  <label className="apply-creator-field-label">Nome Completo Profissional *</label>
++                  <input
++                    type="text"
++                    name="nomeCompleto"
++                    required
++                    value={formDados.nomeCompleto}
++                    onChange={tratarAlterar}
++                    placeholder="Ex.: Engenheiro Pedro Silva"
++                    className="apply-creator-field"
++                  />
++                </div>
++
++                <div>
++                  <label className="apply-creator-field-label">
++                    Biografia Executiva & Trajetória *
++                  </label>
++                  <textarea
++                    name="bio"
++                    required
++                    rows={4}
++                    value={formDados.bio}
++                    onChange={tratarAlterar}
++                    placeholder="Resuma a sua formação académica, certificações, empresas onde trabalhou ou projetos de engenharia de destaque."
++                    className="apply-creator-textarea"
++                  />
++                  <div className="apply-creator-panel-32">
++                    <span>Mínimo recomendado: 20 caracteres</span>
++                    <span>{formDados.bio.length} caracteres</span>
++                  </div>
++                </div>
++
++                <div>
++                  <label className="apply-creator-field-label">
++                    Portfólio Oficial / LinkedIn / GitHub
++                  </label>
++                  <input
++                    type="url"
++                    name="urlPortefolio"
++                    value={formDados.urlPortefolio}
++                    onChange={tratarAlterar}
++                    placeholder="https://linkedin.com/in/seunome ou https://github.com/seunome"
++                    className="apply-creator-field-2"
++                  />
++                  <span className="apply-creator-label-8">
++                    Facilita a validação do seu histórico de código e experiência pelo Conselho.
++                  </span>
++                </div>
++              </div>
++
++              <div className="apply-creator-panel-33">
++                <Botao
++                  type="button"
++                  variant="primary"
++                  size="md"
++                  onClick={seguinteStep}
++                  className="apply-creator-button-7"
++                >
++                  Seguinte: Especialidade Técnica
++                  <ArrowRight className="apply-creator-arrow-right" />
++                </Botao>
++              </div>
++            </div>
++          )}
++
++
++          {atualStep === 2 && (
++            <div className="apply-creator-panel-29">
++              <div className="apply-creator-panel-30">
++                <h3 className="apply-creator-subheading">
++                  Passo 2: Domínio Técnico & Anos de Carreira
++                </h3>
++                <p className="apply-creator-description-14">
++                  Selecione o ecossistema principal em que pretende lecionar e estruturar cursos.
++                </p>
++              </div>
++
++
++              <div>
++                <label className="apply-creator-field-label-2">Área de Ensino *</label>
++                <div className="apply-creator-panel-34">
++                  {EXPERTISE_OPTIONS.map((opt) => {
++                    const isSelecionado = formDados.expertise === opt.label;
++                    const Icon = opt.icon;
++
++                    return (
++                      <button
++                        key={opt.id}
++                        type="button"
++                        onClick={() =>
++                          definirFormDados((anterior) => ({
++                            ...anterior,
++                            expertise: opt.label,
++                          }))
++                        }
++                        className={`apply-creator-button-8 ${isSelecionado ? 'apply-creator-button-9' : 'apply-creator-button-10'}`}
++                      >
++                        <div
++                          className={`apply-creator-panel-35 ${isSelecionado ? 'apply-creator-panel-36' : 'apply-creator-panel-27'}`}
++                        >
++                          <Icon className="apply-creator-alert-circle" />
++                        </div>
++                        <div className="apply-creator-panel-37">
++                          <p className="apply-creator-description-15">{opt.label}</p>
++                          <p className="apply-creator-description-16">{opt.desc}</p>
++                        </div>
++                      </button>
++                    );
++                  })}
++                </div>
++              </div>
++
++
++              <div>
++                <label className="apply-creator-field-label-2">
++                  Tempo de Experiência Prática no Mercado *
++                </label>
++                <div className="apply-creator-panel-38">
++                  {EXPERIENCE_LEVELS.map((lvl) => {
++                    const isSelecionado = Number(formDados.anosExperiencia) === lvl.value;
++
++                    return (
++                      <button
++                        key={lvl.value}
++                        type="button"
++                        onClick={() =>
++                          definirFormDados((anterior) => ({
++                            ...anterior,
++                            anosExperiencia: lvl.value,
++                          }))
++                        }
++                        className={`apply-creator-button-11 ${isSelecionado ? 'apply-creator-button-12' : 'apply-creator-button-13'}`}
++                      >
++                        <div className="apply-creator-panel-39">{lvl.label}</div>
++                        <span className="apply-creator-label-9">{lvl.badge}</span>
++                      </button>
++                    );
++                  })}
++                </div>
++              </div>
++
++              <div className="apply-creator-panel-40">
++                <Botao
++                  type="button"
++                  variant="secondary"
++                  size="md"
++                  onClick={anteriorStep}
++                  className="apply-creator-button-2"
++                >
++                  <ArrowLeft className="apply-creator-arrow-left" />
++                  Anterior
++                </Botao>
++                <Botao
++                  type="button"
++                  variant="primary"
++                  size="md"
++                  onClick={seguinteStep}
++                  className="apply-creator-button-7"
++                >
++                  Seguinte: Proposta Curricular
++                  <ArrowRight className="apply-creator-arrow-right" />
++                </Botao>
++              </div>
++            </div>
++          )}
++
++
++          {atualStep === 3 && (
++            <div className="apply-creator-panel-29">
++              <div className="apply-creator-panel-30">
++                <h3 className="apply-creator-subheading">
++                  Passo 3: Proposta Pedagógica & Estrutura de Aulas
++                </h3>
++                <p className="apply-creator-description-14">
++                  Defina a metodologia de ensino e o primeiro curso prático que planeia lecionar.
++                </p>
++              </div>
++
++              <div className="apply-creator-panel-31">
++                <div>
++                  <label className="apply-creator-field-label">
++                    Metodologia & Motivação: Porque quer ensinar no NEXO? *
++                  </label>
++                  <textarea
++                    name="motivation"
++                    required
++                    minLength={20}
++                    rows={3}
++                    value={formDados.motivation}
++                    onChange={tratarAlterar}
++                    placeholder="Explique como pretende estruturar os desafios práticos, o acompanhamento em salas ao vivo e a metodologia 'aprender fazendo'."
++                    className="apply-creator-textarea"
++                  />
++                  <p className="apply-creator-description-17">
++                    {formDados.motivation.trim().length}/20 caracteres mínimos
++                  </p>
++                </div>
++
++                <div>
++                  <label className="apply-creator-field-label">
++                    Proposta Detalhada do Primeiro Curso (Ementa & Módulos) *
++                  </label>
++                  <textarea
++                    name="cursosPropostos"
++                    required
++                    minLength={30}
++                    rows={6}
++                    value={formDados.cursosPropostos}
++                    onChange={tratarAlterar}
++                    placeholder={`Exemplo estruturado:
++1. Título: Domínio Avançado de Microsserviços e WebRTC
++2. Nível: Intermédio a Avançado
++3. Módulos propostos:
++   - Módulo 1: Arquitetura de Comunicação em Tempo Real
++   - Módulo 2: Implementação de Salas WebRTC P2P e SFU
++   - Módulo 3: Projeto Prático de Fim de Curso e Certificação`}
++                    className="apply-creator-textarea-2"
++                  />
++                  <span className="apply-creator-label-8">
++                    Uma ementa clara com módulos bem definidos acelera a homologação direta pelo
++                    Administrador.
++                  </span>
++                  <p className="apply-creator-description-17">
++                    {formDados.cursosPropostos.trim().length}/30 caracteres mínimos
++                  </p>
++                </div>
++              </div>
++
++              <div className="apply-creator-panel-40">
++                <Botao
++                  type="button"
++                  variant="secondary"
++                  size="md"
++                  onClick={anteriorStep}
++                  className="apply-creator-button-2"
++                >
++                  <ArrowLeft className="apply-creator-arrow-left" />
++                  Anterior
++                </Botao>
++                <Botao
++                  type="button"
++                  variant="primary"
++                  size="md"
++                  onClick={seguinteStep}
++                  className="apply-creator-button-7"
++                >
++                  Seguinte: Materiais & Revisão
++                  <ArrowRight className="apply-creator-arrow-right" />
++                </Botao>
++              </div>
++            </div>
++          )}
++
++
++          {atualStep === 4 && (
++            <div className="apply-creator-panel-29">
++              <div className="apply-creator-panel-30">
++                <h3 className="apply-creator-subheading">
++                  Passo 4: Materiais Piloto, Compromisso & Submissão
++                </h3>
++                <p className="apply-creator-description-14">
++                  Reveja os dados submetidos e confirme o termo de compromisso pedagógico.
++                </p>
++              </div>
++
++              <div className="apply-creator-panel-41">
++                <div>
++                  <label className="apply-creator-field-label">
++                    Vídeo Piloto ou Gravação Demonstrativa (Opcional)
++                  </label>
++                  <input
++                    type="url"
++                    name="urlVideoExemplo"
++                    value={formDados.urlVideoExemplo}
++                    onChange={tratarAlterar}
++                    placeholder="URL de Loom, YouTube (não listado), Vimeo ou Google Drive"
++                    className="apply-creator-field-2"
++                  />
++                  <span className="apply-creator-label-8">
++                    Um vídeo de 3 minutos a demonstrar a sua dicção e capacidade explicativa confere
++                    prioridade máxima na aprovação.
++                  </span>
++                </div>
++
++
++                <div className="apply-creator-panel-42">
++                  <div className="apply-creator-panel-43">Resumo do Inquérito a Enviar</div>
++                  <div className="apply-creator-panel-44">
++                    <span className="apply-creator-label-4">Nome:</span>
++                    <span className="apply-creator-label-5">{formDados.nomeCompleto}</span>
++                  </div>
++                  <div className="apply-creator-panel-44">
++                    <span className="apply-creator-label-4">Área:</span>
++                    <span className="apply-creator-label-6">{formDados.expertise}</span>
++                  </div>
++                  <div className="apply-creator-panel-44">
++                    <span className="apply-creator-label-4">Experiência:</span>
++                    <span className="apply-creator-label-5">{formDados.anosExperiencia} Anos</span>
++                  </div>
++                  <div>
++                    <span className="apply-creator-label-7">Perfil profissional:</span>
++                    <p className="apply-creator-description-18">{formDados.bio}</p>
++                  </div>
++                  <div>
++                    <span className="apply-creator-label-7">Motivação e metodologia:</span>
++                    <p className="apply-creator-description-18">{formDados.motivation}</p>
++                  </div>
++                  <div>
++                    <span className="apply-creator-label-7">Ementa e módulos propostos:</span>
++                    <p className="apply-creator-description-19">{formDados.cursosPropostos}</p>
++                  </div>
++                  {formDados.urlPortefolio && (
++                    <div className="apply-creator-panel-45">
++                      <span className="apply-creator-label-4">Portfólio: </span>
++                      <span className="apply-creator-label-10">{formDados.urlPortefolio}</span>
++                    </div>
++                  )}
++                  {formDados.urlVideoExemplo && (
++                    <div className="apply-creator-panel-45">
++                      <span className="apply-creator-label-4">Vídeo demonstrativo: </span>
++                      <span className="apply-creator-label-10">{formDados.urlVideoExemplo}</span>
++                    </div>
++                  )}
++                </div>
++
++
++                <label className="apply-creator-field-label-3">
++                  <input
++                    type="checkbox"
++                    name="agreedTerms"
++                    checked={formDados.agreedTerms}
++                    onChange={tratarAlterar}
++                    className="apply-creator-field-3"
++                  />
++                  <div className="apply-creator-panel-46">
++                    <strong className="apply-creator-strong">
++                      Compromisso de Excelência Pedagógica NEXO
++                    </strong>
++                    Comprometo-me a fornecer conteúdos técnicos rigorosos, respeitar a propriedade
++                    intelectual, manter conduta ética e prestar suporte atempado aos alunos nos
++                    canais da turma.
++                  </div>
++                </label>
++              </div>
++
++              <div className="apply-creator-panel-47">
++                <Botao
++                  type="button"
++                  variant="secondary"
++                  size="md"
++                  onClick={anteriorStep}
++                  className="apply-creator-button-2"
++                >
++                  <ArrowLeft className="apply-creator-arrow-left" />
++                  Anterior
++                </Botao>
++                <Botao
++                  type="submit"
++                  variant="primary"
++                  size="md"
++                  disabled={submitting}
++                  className="apply-creator-button-14"
++                >
++                  {submitting ? 'A Submeter Inquérito...' : 'Submeter Inquérito Oficial'}
++                  <Send className="apply-creator-arrow-right" />
++                </Botao>
++              </div>
++            </div>
++          )}
++        </form>
++      </Cartao>
++    </div>
++  );
++};
++
++export default CandidatarFormadorPagina;
+diff --git a/frontend/src/pages/InstructorApplicationPage/index.js b/frontend/src/pages/InstructorApplicationPage/index.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..47adbb3918ccdaf00deb7ac7200ed773e83908fe
+--- /dev/null
++++ b/frontend/src/pages/InstructorApplicationPage/index.js
+@@ -0,0 +1,3 @@
++export { default } from './InstructorApplicationPage.jsx';
++
++export * from './InstructorApplicationPage.jsx';
+diff --git a/frontend/src/pages/InstructorDashboardPage/InstructorDashboardPage.css b/frontend/src/pages/InstructorDashboardPage/InstructorDashboardPage.css
+new file mode 100644
+index 0000000000000000000000000000000000000000..3c459197cf2711425900b9b9468d60f4478d3d54
+--- /dev/null
++++ b/frontend/src/pages/InstructorDashboardPage/InstructorDashboardPage.css
+@@ -0,0 +1,776 @@
++@layer pages {
++  .creator-dashboard-panel {
++    margin-left: auto;
++    margin-right: auto;
++    display: flex;
++    max-width: 80rem;
++    animation: fadeIn 0.15s ease-out forwards;
++    flex-direction: column;
++    gap: 2rem;
++    padding-bottom: 4rem;
++  }
++
++  .creator-dashboard-panel-2 {
++    display: flex;
++    flex-direction: column;
++    justify-content: space-between;
++    gap: 1rem;
++    border-bottom-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    padding-bottom: 1.5rem;
++  }
++
++  @media (min-width: 640px) {
++    .creator-dashboard-panel-2 {
++      flex-direction: row;
++      align-items: center;
++    }
++  }
++
++  .creator-dashboard-label {
++    border-radius: 0.375rem;
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(224 231 255 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(238 242 255 / var(--nexo-bg-opacity, 1));
++    padding-left: 0.625rem;
++    padding-right: 0.625rem;
++    padding-top: 0.125rem;
++    padding-bottom: 0.125rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 600;
++    text-transform: uppercase;
++    letter-spacing: 0.05em;
++    --nexo-text-opacity: 1;
++    color: rgb(79 70 229 / var(--nexo-text-opacity, 1));
++  }
++
++  .creator-dashboard-title {
++    margin-top: 0.375rem;
++    font-size: 1.875rem;
++    line-height: 2.25rem;
++    font-weight: 700;
++    letter-spacing: -0.025em;
++    --nexo-text-opacity: 1;
++    color: rgb(23 23 23 / var(--nexo-text-opacity, 1));
++  }
++
++  @media (min-width: 640px) {
++    .creator-dashboard-title {
++      font-size: 2.25rem;
++      line-height: 2.5rem;
++    }
++  }
++
++  .creator-dashboard-description {
++    margin-top: 0.25rem;
++    font-size: 0.875rem;
++    line-height: 1.25rem;
++    --nexo-text-opacity: 1;
++    color: rgb(82 82 82 / var(--nexo-text-opacity, 1));
++  }
++
++  @media (min-width: 640px) {
++    .creator-dashboard-description {
++      font-size: 1rem;
++      line-height: 1.5rem;
++    }
++  }
++
++  .creator-dashboard-panel-3 {
++    display: flex;
++    align-items: center;
++    gap: 0.75rem;
++  }
++
++  .creator-dashboard-button {
++    display: flex;
++    cursor: pointer;
++    align-items: center;
++    gap: 0.5rem;
++    border-radius: 0.5rem;
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(255 255 255 / var(--nexo-bg-opacity, 1));
++    padding-left: 1rem;
++    padding-right: 1rem;
++    padding-top: 0.625rem;
++    padding-bottom: 0.625rem;
++    font-size: 0.875rem;
++    line-height: 1.25rem;
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(41 41 41 / var(--nexo-text-opacity, 1));
++    --nexo-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
++    --nexo-shadow-colored: 0 1px 2px var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++    transition-property: color, background-color, border-color, text-decoration-color, fill, stroke;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 150ms;
++  }
++
++  .creator-dashboard-button:hover {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(250 250 250 / var(--nexo-bg-opacity, 1));
++  }
++
++  .creator-dashboard-users {
++    height: 1rem;
++    width: 1rem;
++    --nexo-text-opacity: 1;
++    color: rgb(115 115 115 / var(--nexo-text-opacity, 1));
++  }
++
++  .creator-dashboard-button-2 {
++    display: flex;
++    cursor: pointer;
++    align-items: center;
++    gap: 0.5rem;
++    border-radius: 0.5rem;
++    --nexo-bg-opacity: 1;
++    background-color: rgb(37 99 235 / var(--nexo-bg-opacity, 1));
++    padding-left: 1.25rem;
++    padding-right: 1.25rem;
++    padding-top: 0.625rem;
++    padding-bottom: 0.625rem;
++    font-size: 0.875rem;
++    line-height: 1.25rem;
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(255 255 255 / var(--nexo-text-opacity, 1));
++    --nexo-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
++    --nexo-shadow-colored: 0 1px 2px var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++    transition-property: all;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 150ms;
++  }
++
++  .creator-dashboard-button-2:hover {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(29 78 216 / var(--nexo-bg-opacity, 1));
++  }
++
++  .creator-dashboard-plus-circle {
++    height: 1rem;
++    width: 1rem;
++  }
++
++  .creator-dashboard-panel-4 {
++    display: grid;
++    grid-template-columns: repeat(1, minmax(0, 1fr));
++    gap: 1.5rem;
++  }
++
++  @media (min-width: 640px) {
++    .creator-dashboard-panel-4 {
++      grid-template-columns: repeat(3, minmax(0, 1fr));
++    }
++  }
++
++  .creator-dashboard-panel-5 {
++    display: flex;
++    align-items: center;
++    gap: 1rem;
++    border-radius: 0.75rem;
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(255 255 255 / var(--nexo-bg-opacity, 1));
++    padding: 1.5rem;
++    --nexo-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
++    --nexo-shadow-colored: 0 1px 2px var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++  }
++
++  .creator-dashboard-panel-6 {
++    display: flex;
++    height: 3rem;
++    width: 3rem;
++    align-items: center;
++    justify-content: center;
++    border-radius: 0.5rem;
++    --nexo-bg-opacity: 1;
++    background-color: rgb(236 253 245 / var(--nexo-bg-opacity, 1));
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(5 150 105 / var(--nexo-text-opacity, 1));
++  }
++
++  .creator-dashboard-dollar-sign {
++    height: 1.5rem;
++    width: 1.5rem;
++  }
++
++  .creator-dashboard-description-2 {
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 600;
++    text-transform: uppercase;
++    letter-spacing: 0.05em;
++    --nexo-text-opacity: 1;
++    color: rgb(150 150 150 / var(--nexo-text-opacity, 1));
++  }
++
++  .creator-dashboard-description-3 {
++    margin-top: 0.125rem;
++    font-family: var(--font-sans);
++    font-size: 1.5rem;
++    line-height: 2rem;
++    font-weight: 700;
++    --nexo-text-opacity: 1;
++    color: rgb(23 23 23 / var(--nexo-text-opacity, 1));
++  }
++
++  .creator-dashboard-panel-7 {
++    display: flex;
++    height: 3rem;
++    width: 3rem;
++    align-items: center;
++    justify-content: center;
++    border-radius: 0.5rem;
++    --nexo-bg-opacity: 1;
++    background-color: rgb(239 246 255 / var(--nexo-bg-opacity, 1));
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(37 99 235 / var(--nexo-text-opacity, 1));
++  }
++
++  .creator-dashboard-description-4 {
++    margin-top: 0.125rem;
++    font-size: 1.5rem;
++    line-height: 2rem;
++    font-weight: 700;
++    --nexo-text-opacity: 1;
++    color: rgb(23 23 23 / var(--nexo-text-opacity, 1));
++  }
++
++  .creator-dashboard-panel-8 {
++    display: flex;
++    height: 3rem;
++    width: 3rem;
++    align-items: center;
++    justify-content: center;
++    border-radius: 0.5rem;
++    --nexo-bg-opacity: 1;
++    background-color: rgb(238 242 255 / var(--nexo-bg-opacity, 1));
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(79 70 229 / var(--nexo-text-opacity, 1));
++  }
++
++  .creator-dashboard-panel-9 > :not([hidden]) ~ :not([hidden]) {
++    --nexo-space-y-reverse: 0;
++    margin-top: calc(1rem * calc(1 - var(--nexo-space-y-reverse)));
++    margin-bottom: calc(1rem * var(--nexo-space-y-reverse));
++  }
++
++  .creator-dashboard-panel-10 {
++    display: flex;
++    align-items: center;
++    justify-content: space-between;
++  }
++
++  .creator-dashboard-heading {
++    font-size: 1.25rem;
++    line-height: 1.75rem;
++    font-weight: 700;
++    letter-spacing: -0.025em;
++    --nexo-text-opacity: 1;
++    color: rgb(23 23 23 / var(--nexo-text-opacity, 1));
++  }
++
++  .creator-dashboard-description-5 {
++    margin-top: 0.125rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    --nexo-text-opacity: 1;
++    color: rgb(115 115 115 / var(--nexo-text-opacity, 1));
++  }
++
++  @media (min-width: 640px) {
++    .creator-dashboard-description-5 {
++      font-size: 0.875rem;
++      line-height: 1.25rem;
++    }
++  }
++
++  .creator-dashboard-button-3 {
++    display: flex;
++    cursor: pointer;
++    align-items: center;
++    gap: 0.375rem;
++    border-radius: 0.5rem;
++    --nexo-bg-opacity: 1;
++    background-color: rgb(37 99 235 / var(--nexo-bg-opacity, 1));
++    padding-left: 1rem;
++    padding-right: 1rem;
++    padding-top: 0.5rem;
++    padding-bottom: 0.5rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(255 255 255 / var(--nexo-text-opacity, 1));
++    --nexo-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
++    --nexo-shadow-colored: 0 1px 2px var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++    transition-property: color, background-color, border-color, text-decoration-color, fill, stroke;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 150ms;
++  }
++
++  .creator-dashboard-button-3:hover {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(29 78 216 / var(--nexo-bg-opacity, 1));
++  }
++
++  .creator-dashboard-panel-11 {
++    overflow: hidden;
++    border-radius: 0.75rem;
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(255 255 255 / var(--nexo-bg-opacity, 1));
++    --nexo-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
++    --nexo-shadow-colored: 0 1px 2px var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++  }
++
++  .creator-dashboard-panel-12 {
++    padding: 3rem;
++    text-align: center;
++  }
++
++  .creator-dashboard-panel-13 {
++    margin-left: auto;
++    margin-right: auto;
++    margin-bottom: 0.75rem;
++    display: flex;
++    height: 3rem;
++    width: 3rem;
++    align-items: center;
++    justify-content: center;
++    border-radius: 0.5rem;
++    --nexo-bg-opacity: 1;
++    background-color: rgb(239 246 255 / var(--nexo-bg-opacity, 1));
++    --nexo-text-opacity: 1;
++    color: rgb(37 99 235 / var(--nexo-text-opacity, 1));
++  }
++
++  .creator-dashboard-caption {
++    font-size: 1rem;
++    line-height: 1.5rem;
++    font-weight: 650;
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++  }
++
++  .creator-dashboard-description-6 {
++    margin-left: auto;
++    margin-right: auto;
++    margin-top: 0.25rem;
++    margin-bottom: 1.5rem;
++    max-width: 24rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    --nexo-text-opacity: 1;
++    color: rgb(115 115 115 / var(--nexo-text-opacity, 1));
++  }
++
++  .creator-dashboard-button-4 {
++    cursor: pointer;
++    border-radius: 0.5rem;
++    --nexo-bg-opacity: 1;
++    background-color: rgb(37 99 235 / var(--nexo-bg-opacity, 1));
++    padding-left: 1.5rem;
++    padding-right: 1.5rem;
++    padding-top: 0.625rem;
++    padding-bottom: 0.625rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(255 255 255 / var(--nexo-text-opacity, 1));
++    --nexo-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
++    --nexo-shadow-colored: 0 1px 2px var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++  }
++
++  .creator-dashboard-button-4:hover {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(29 78 216 / var(--nexo-bg-opacity, 1));
++  }
++
++  .creator-dashboard-panel-14 > :not([hidden]) ~ :not([hidden]) {
++    --nexo-divide-y-reverse: 0;
++    border-top-width: calc(1px * calc(1 - var(--nexo-divide-y-reverse)));
++    border-bottom-width: calc(1px * var(--nexo-divide-y-reverse));
++    --nexo-divide-opacity: 1;
++    border-color: rgb(243 243 243 / var(--nexo-divide-opacity, 1));
++  }
++
++  .creator-dashboard-panel-15 {
++    display: flex;
++    flex-direction: column;
++    justify-content: space-between;
++    gap: 1rem;
++    padding: 1.25rem;
++    transition-property: color, background-color, border-color, text-decoration-color, fill, stroke;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 150ms;
++  }
++
++  .creator-dashboard-panel-15:hover {
++    background-color: rgb(250 250 250 / 0.8);
++  }
++
++  @media (min-width: 640px) {
++    .creator-dashboard-panel-15 {
++      flex-direction: row;
++      align-items: center;
++    }
++  }
++
++  .creator-dashboard-panel-16 {
++    display: flex;
++    min-width: 0px;
++    align-items: center;
++    gap: 1rem;
++  }
++
++  .creator-dashboard-image {
++    height: 4rem;
++    width: 4rem;
++    flex-shrink: 0;
++    border-radius: 0.5rem;
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    object-fit: cover;
++  }
++
++  .creator-dashboard-panel-17 {
++    min-width: 0px;
++  }
++
++  .creator-dashboard-caption-2 {
++    overflow: hidden;
++    text-overflow: ellipsis;
++    white-space: nowrap;
++    font-size: 1rem;
++    line-height: 1.5rem;
++    font-weight: 650;
++    --nexo-text-opacity: 1;
++    color: rgb(23 23 23 / var(--nexo-text-opacity, 1));
++  }
++
++  .creator-dashboard-panel-18 {
++    margin-top: 0.25rem;
++    display: flex;
++    flex-wrap: wrap;
++    align-items: center;
++    gap: 0.5rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    --nexo-text-opacity: 1;
++    color: rgb(115 115 115 / var(--nexo-text-opacity, 1));
++  }
++
++  .creator-dashboard-label-2 {
++    border-radius: 0.375rem;
++    --nexo-bg-opacity: 1;
++    background-color: rgb(239 246 255 / var(--nexo-bg-opacity, 1));
++    padding-left: 0.5rem;
++    padding-right: 0.5rem;
++    padding-top: 0.125rem;
++    padding-bottom: 0.125rem;
++    font-size: 10px;
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(29 78 216 / var(--nexo-text-opacity, 1));
++  }
++
++  .creator-dashboard-label-3 {
++    border-radius: 0.375rem;
++    padding-left: 0.5rem;
++    padding-right: 0.5rem;
++    padding-top: 0.125rem;
++    padding-bottom: 0.125rem;
++    font-size: 10px;
++    font-weight: 600;
++  }
++
++  .creator-dashboard-label-4 {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(236 253 245 / var(--nexo-bg-opacity, 1));
++    --nexo-text-opacity: 1;
++    color: rgb(4 120 87 / var(--nexo-text-opacity, 1));
++  }
++
++  .creator-dashboard-label-5 {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(244 244 245 / var(--nexo-bg-opacity, 1));
++    --nexo-text-opacity: 1;
++    color: rgb(63 63 70 / var(--nexo-text-opacity, 1));
++  }
++
++  .creator-dashboard-label-6 {
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++  }
++
++  .creator-dashboard-panel-19 {
++    display: flex;
++    width: 100%;
++    flex-wrap: wrap;
++    align-items: center;
++    justify-content: flex-end;
++    gap: 0.5rem;
++  }
++
++  @media (min-width: 640px) {
++    .creator-dashboard-panel-19 {
++      width: auto;
++      flex-shrink: 0;
++      align-self: center;
++    }
++  }
++
++  .creator-dashboard-button-5 {
++    display: flex;
++    cursor: pointer;
++    align-items: center;
++    gap: 0.375rem;
++    border-radius: 0.5rem;
++    --nexo-bg-opacity: 1;
++    background-color: rgb(243 243 243 / var(--nexo-bg-opacity, 1));
++    padding-left: 0.75rem;
++    padding-right: 0.75rem;
++    padding-top: 0.5rem;
++    padding-bottom: 0.5rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(41 41 41 / var(--nexo-text-opacity, 1));
++    transition-property: color, background-color, border-color, text-decoration-color, fill, stroke;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 150ms;
++  }
++
++  .creator-dashboard-button-5:hover {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(229 229 229 / var(--nexo-bg-opacity, 1));
++  }
++
++  .creator-dashboard-eye {
++    height: 0.875rem;
++    width: 0.875rem;
++  }
++
++  .creator-dashboard-button-6 {
++    display: flex;
++    cursor: pointer;
++    align-items: center;
++    gap: 0.375rem;
++    border-radius: 0.5rem;
++    --nexo-bg-opacity: 1;
++    background-color: rgb(37 99 235 / var(--nexo-bg-opacity, 1));
++    padding-left: 1rem;
++    padding-right: 1rem;
++    padding-top: 0.5rem;
++    padding-bottom: 0.5rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(255 255 255 / var(--nexo-text-opacity, 1));
++    --nexo-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
++    --nexo-shadow-colored: 0 1px 2px var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++    transition-property: color, background-color, border-color, text-decoration-color, fill, stroke;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 150ms;
++  }
++
++  .creator-dashboard-button-6:hover {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(29 78 216 / var(--nexo-bg-opacity, 1));
++  }
++
++  .creator-dashboard-button-7 {
++    display: inline-flex;
++    height: 2.5rem;
++    width: 2.5rem;
++    align-items: center;
++    justify-content: center;
++    border-radius: 0.5rem;
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(254 202 202 / var(--nexo-border-opacity, 1));
++    --nexo-text-opacity: 1;
++    color: rgb(220 38 38 / var(--nexo-text-opacity, 1));
++    transition-property: color, background-color, border-color, text-decoration-color, fill, stroke;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 150ms;
++  }
++
++  .creator-dashboard-button-7:hover {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(254 242 242 / var(--nexo-bg-opacity, 1));
++  }
++
++  .creator-dashboard-button-7:disabled {
++    cursor: wait;
++    opacity: 0.5;
++  }
++
++  .creator-dashboard-trash2 {
++    height: 1rem;
++    width: 1rem;
++  }
++}
++
++@layer overrides {
++  .creator-dashboard-button {
++    border-radius: 0.5rem;
++    border: 1px solid #e2e8f0;
++    transition:
++      background-color 150ms ease,
++      border-color 150ms ease,
++      color 150ms ease;
++  }
++
++  .creator-dashboard-button:hover {
++    background-color: #f8fafc;
++    border-color: #cbd5e1;
++  }
++
++  .creator-dashboard-panel-11 {
++    border-radius: 0.875rem;
++    border: 1px solid #e2e8f0;
++    background-color: #ffffff;
++    box-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.03);
++  }
++
++  .creator-dashboard-panel-15 {
++    transition: background-color 150ms ease;
++  }
++
++  .creator-dashboard-panel-15:hover {
++    background-color: #f8fafc;
++  }
++
++  .creator-dashboard-button-5,
++  .creator-dashboard-button-6 {
++    border-radius: 0.375rem;
++    border: 1px solid #e2e8f0;
++    background-color: #ffffff;
++    transition:
++      background-color 150ms ease,
++      border-color 150ms ease;
++  }
++
++  .creator-dashboard-button-5:hover,
++  .creator-dashboard-button-6:hover {
++    background-color: #f1f5f9;
++    border-color: #cbd5e1;
++  }
++
++  .creator-dashboard-button-7 {
++    border-radius: 0.375rem;
++    border: 1px solid #fecaca;
++    background-color: #fff5f5;
++    color: #dc2626;
++    transition:
++      background-color 150ms ease,
++      border-color 150ms ease;
++  }
++
++  .creator-dashboard-button-7:hover {
++    background-color: #fee2e2;
++    border-color: #fca5a5;
++  }
++
++  .creator-dashboard-label-4 {
++    border-radius: 9999px;
++    border: 1px solid #a7f3d0;
++    background-color: #ecfdf5;
++    color: #059669;
++    font-weight: 550;
++    padding: 0.125rem 0.5rem;
++  }
++
++  .creator-dashboard-label-5 {
++    border-radius: 9999px;
++    border: 1px solid #fde68a;
++    background-color: #fffbeb;
++    color: #d97706;
++    font-weight: 550;
++    padding: 0.125rem 0.5rem;
++  }
++
++}
++.course-delete-form {
++  display: grid;
++  gap: 14px;
++}
++
++.course-delete-form p {
++  margin: 0;
++  overflow-wrap: anywhere;
++}
++
++.course-delete-form label {
++  display: grid;
++  gap: 6px;
++  font-weight: 600;
++}
++
++.course-delete-form input {
++  min-width: 0;
++  padding: 10px 12px;
++  border: 1px solid #cbd5e1;
++  border-radius: 8px;
++  font: inherit;
++}
++
++.course-delete-form input:focus-visible {
++  outline: 2px solid #0063ee;
++  outline-offset: 2px;
++}
++
++.course-delete-error {
++  color: #a91a1a;
++}
++
++.course-delete-actions {
++  display: flex;
++  flex-wrap: wrap;
++  justify-content: flex-end;
++  gap: 8px;
++  margin-top: 6px;
++}
+diff --git a/frontend/src/pages/InstructorDashboardPage/InstructorDashboardPage.jsx b/frontend/src/pages/InstructorDashboardPage/InstructorDashboardPage.jsx
+new file mode 100644
+index 0000000000000000000000000000000000000000..976c8263a2d9a7b646641207f38b3385362d4f65
+--- /dev/null
++++ b/frontend/src/pages/InstructorDashboardPage/InstructorDashboardPage.jsx
+@@ -0,0 +1,296 @@
++import '../../styles/editor-management.css';
++import { publicationLabels } from '../../constants/coursePublishing';
++import { PaginaEstado } from '../../components/StatusPage';
++import { CursoParecer } from '../../components/CourseReview/CourseReview';
++import { CursoAcessoGestor } from '../../components/InstructorTools';
++import './InstructorDashboardPage.css';
++import '../../styles/management.css';
++import { useState, useEffect, useRef } from 'react';
++import { Link } from 'react-router-dom';
++import {
++  LuUsers as Users,
++  LuBookOpen as BookOpen,
++  LuCirclePlus as PlusCircle,
++  LuEye as Eye,
++  LuTrash2 as Trash2,
++} from 'react-icons/lu';
++import { api } from '../../services/api';
++import { Janela } from '../../components/Dialog';
++import { Botao } from '../../components/Button';
++import { formatarCursoPreco, formatarCategoria } from '../../utils/formatting';
++
++export const FormadorPainelPagina = () => {
++  const [estatisticas, definirEstatisticas] = useState(null);
++  const [cursos, definirCursos] = useState([]);
++  const [carregamento, definirCarregamento] = useState(true);
++  const [erro, definirErro] = useState(false);
++  const [revision, definirRevision] = useState(0);
++  const [cursoAEliminar, definirCursoAEliminar] = useState(null);
++  const [aEliminar, definirAEliminar] = useState(false);
++  const [erroEliminacao, definirErroEliminacao] = useState('');
++  const eliminacaoEmCurso = useRef(false);
++
++  useEffect(() => {
++    let ativo = true;
++
++    definirCarregamento(true);
++    definirErro(false);
++    Promise.all([
++      api.get('/formador/estatisticas').then(({ data: dados }) => dados),
++      api.get('/formador/cursos').then(({ data: dados }) => dados),
++    ])
++      .then(([estatisticasDados, cursosDados]) => {
++        if (ativo) {
++          definirEstatisticas(estatisticasDados);
++          definirCursos(cursosDados || []);
++        }
++      })
++      .catch(() => {
++        if (ativo) definirErro(true);
++      })
++      .finally(() => {
++        if (ativo) definirCarregamento(false);
++      });
++
++    return () => {
++      ativo = false;
++    };
++  }, [revision]);
++
++  const totalAlunos =
++    estatisticas?.totalStudents || cursos.reduce((acc, c) => acc + (c._count?.enrollments || 0), 0);
++  const fecharEliminacao = () => {
++    if (eliminacaoEmCurso.current) return;
++    definirCursoAEliminar(null);
++    definirErroEliminacao('');
++  };
++  const tratarEliminarCurso = async (evento) => {
++    evento.preventDefault();
++    if (!cursoAEliminar || eliminacaoEmCurso.current) return;
++    const formulario = evento.currentTarget;
++    const campos = new FormData(formulario);
++    const cursoId = cursoAEliminar.id;
++    eliminacaoEmCurso.current = true;
++    definirAEliminar(true);
++    definirErroEliminacao('');
++    try {
++      await api.delete(`/formador/cursos/${encodeURIComponent(cursoId)}`, {
++        data: { username: campos.get('username'), password: campos.get('password') },
++      });
++      definirCursos((atualCursos) => atualCursos.filter((item) => item.id !== cursoId));
++      definirCursoAEliminar(null);
++    } catch (erro2) {
++      formulario.elements.password.value = '';
++      definirErroEliminacao(erro2.message || 'Não foi possível eliminar o curso.');
++    } finally {
++      eliminacaoEmCurso.current = false;
++      definirAEliminar(false);
++    }
++  };
++
++  if (carregamento)
++    return (
++      <PaginaEstado
++        loading
++        title="A preparar o seu estúdio…"
++        loadingVariant="dashboard"
++      />
++    );
++  if (erro)
++    return (
++      <PaginaEstado
++        title="Não foi possível carregar os cursos"
++        message="Verifique a ligação e tente novamente. Os seus cursos continuam guardados."
++        onRetry={() => definirRevision((valor) => valor + 1)}
++      />
++    );
++
++  return (
++    <div className="creator-dashboard-panel area-gestao area-formador">
++      <div className="creator-dashboard-panel-2">
++        <div>
++          <h1 className="creator-dashboard-title">Os meus cursos</h1>
++          <p className="creator-dashboard-description">
++            Consulte os cursos e acompanhe as inscrições.
++          </p>
++        </div>
++
++        <div className="creator-dashboard-panel-3">
++          <Link
++            to="/formador/avaliacoes"
++            className="creator-dashboard-button"
++          >
++            <BookOpen className="creator-dashboard-users" />
++            <span>Avaliar trabalhos</span>
++          </Link>
++          <Link
++            to="/formador/membros"
++            className="creator-dashboard-button"
++          >
++            <Users className="creator-dashboard-users" />
++            <span>Alunos</span>
++          </Link>
++          <Link
++            to="/formador/cursos/novo"
++            className="creator-dashboard-button-2"
++          >
++            <PlusCircle className="creator-dashboard-plus-circle" />
++            <span>Criar curso</span>
++          </Link>
++        </div>
++      </div>
++
++      <dl
++        className="gestao-metricas"
++        aria-label="Resumo dos cursos"
++      >
++        <div>
++          <dt>Cursos</dt>
++          <dd>{cursos.length}</dd>
++        </div>
++        <div>
++          <dt>Alunos inscritos</dt>
++          <dd>{totalAlunos}</dd>
++        </div>
++        <div>
++          <dt>Receita simulada</dt>
++          <dd>
++            {new Intl.NumberFormat('pt-PT', { style: 'currency', currency: 'EUR' }).format(
++              (estatisticas?.totalRevenueCents ?? 0) / 100,
++            )}
++          </dd>
++        </div>
++      </dl>
++
++      <div className="creator-dashboard-panel-9">
++        <div className="creator-dashboard-panel-10">
++          <div>
++            <h2 className="creator-dashboard-heading">Cursos ({cursos.length})</h2>
++            <p className="creator-dashboard-description-5">
++              Consulte o estado de publicação e edite os conteúdos.
++            </p>
++          </div>
++        </div>
++
++        <div className="creator-dashboard-panel-11">
++          {cursos.length === 0 ? (
++            <div className="creator-dashboard-panel-12">
++              <div className="creator-dashboard-panel-13">
++                <BookOpen className="creator-dashboard-dollar-sign" />
++              </div>
++              <h4 className="creator-dashboard-caption">Ainda não tem cursos criados</h4>
++              <p className="creator-dashboard-description-6">
++                Crie um curso e organize os conteúdos por módulos e aulas.
++              </p>
++              <Link
++                to="/formador/cursos/novo"
++                className="creator-dashboard-button-4"
++              >
++                Criar curso
++              </Link>
++            </div>
++          ) : (
++            <div className="creator-dashboard-panel-14">
++              {cursos.map((curso) => (
++                <div
++                  key={curso.id}
++                  className="creator-dashboard-panel-15"
++                >
++                  <div className="creator-dashboard-panel-16">
++                    {curso.urlMiniatura ? (
++                      <img
++                        src={curso.urlMiniatura}
++                        alt=""
++                        className="creator-dashboard-image"
++                      />
++                    ) : (
++                      <div
++                        className="creator-dashboard-image course-cover-empty"
++                        aria-hidden="true"
++                      >
++                        <BookOpen />
++                      </div>
++                    )}
++                    <div className="creator-dashboard-panel-17">
++                      <h4 className="creator-dashboard-caption-2">{curso.title}</h4>
++                      <div className="creator-dashboard-panel-18">
++                        <span className="creator-dashboard-label-2">
++                          {formatarCategoria(curso.category)}
++                        </span>
++                        <span
++                          className={`creator-dashboard-label-3 ${curso.estaPublicado ? 'creator-dashboard-label-4' : 'creator-dashboard-label-5'}`}
++                        >
++                          {publicationLabels[curso.estadoAprovacao] || 'Rascunho'}
++                        </span>
++                        <span>•</span>
++                        <span>{curso._count?.enrollments || 0} alunos inscritos</span>
++                        <span>•</span>
++                        <span className="creator-dashboard-label-6">
++                          {formatarCursoPreco(curso)}
++                        </span>
++                      </div>
++                      {(curso.notasAdministracao || curso.estadoAprovacao === 'REJECTED') && (
++                        <CursoParecer course={curso} />
++                      )}
++                    </div>
++                  </div>
++
++                  <div className="creator-dashboard-panel-19">
++                    <Link
++                      to={`/aprender/${curso.id}`}
++                      className="creator-dashboard-button-5"
++                    >
++                      <Eye className="creator-dashboard-eye" />
++                      <span>Ver</span>
++                    </Link>
++                    <Link
++                      to={`/formador/cursos/${curso.id}/editar`}
++                      className="creator-dashboard-button-6"
++                    >
++                      <BookOpen className="creator-dashboard-eye" />
++                      <span>Editar</span>
++                    </Link>
++                    <button
++                      type="button"
++                      onClick={() => definirCursoAEliminar(curso)}
++                      aria-label={`Eliminar curso ${curso.title}`}
++                      title="Eliminar curso"
++                      className="creator-dashboard-button-7"
++                    >
++                      <Trash2 className="creator-dashboard-trash2" />
++                    </button>
++                  </div>
++                </div>
++              ))}
++            </div>
++          )}
++        </div>
++      </div>
++
++      <CursoAcessoGestor />
++      {cursoAEliminar && (
++        <Janela isOpen onClose={fecharEliminacao} title="Eliminar curso" maxWidth="sm">
++          <form className="course-delete-form" onSubmit={tratarEliminarCurso}>
++            <p>Vais eliminar <strong>{cursoAEliminar.title}</strong>. Esta ação é permanente.</p>
++            <p>Confirma com os dados da tua conta.</p>
++            <label>
++              Nome de utilizador
++              <input name="username" autoComplete="username" autoCapitalize="none" spellCheck={false} required maxLength={64} readOnly={aEliminar} />
++            </label>
++            <label>
++              Palavra-passe
++              <input name="password" type="password" autoComplete="current-password" required maxLength={256} readOnly={aEliminar} />
++            </label>
++            {erroEliminacao && <p className="course-delete-error" role="alert">{erroEliminacao}</p>}
++            <div className="course-delete-actions">
++              <Botao type="button" variant="secondary" disabled={aEliminar} onClick={fecharEliminacao}>Cancelar</Botao>
++              <Botao type="submit" variant="danger" disabled={aEliminar}>{aEliminar ? 'A eliminar…' : 'Eliminar curso'}</Botao>
++            </div>
++          </form>
++        </Janela>
++      )}
++    </div>
++  );
++};
++
++export default FormadorPainelPagina;
+diff --git a/frontend/src/pages/InstructorDashboardPage/index.js b/frontend/src/pages/InstructorDashboardPage/index.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..a4c69429fc51f9719b45936f228131b02cb7b128
+--- /dev/null
++++ b/frontend/src/pages/InstructorDashboardPage/index.js
+@@ -0,0 +1,3 @@
++export { default } from './InstructorDashboardPage.jsx';
++
++export * from './InstructorDashboardPage.jsx';
+diff --git a/frontend/src/pages/InstructorMembersPage/InstructorMembersPage.css b/frontend/src/pages/InstructorMembersPage/InstructorMembersPage.css
+new file mode 100644
+index 0000000000000000000000000000000000000000..4c157c14dbb25ced76e2ebc9a6ba343693a24c96
+--- /dev/null
++++ b/frontend/src/pages/InstructorMembersPage/InstructorMembersPage.css
+@@ -0,0 +1,898 @@
++@layer pages {
++  .creator-members-panel {
++    margin-left: auto;
++    margin-right: auto;
++    display: flex;
++    max-width: 72rem;
++    animation: fadeIn 0.15s ease-out forwards;
++    flex-direction: column;
++    gap: 1.5rem;
++    padding-left: 0.75rem;
++    padding-right: 0.75rem;
++    padding-bottom: 4rem;
++  }
++
++  @media (min-width: 640px) {
++    .creator-members-panel {
++      gap: 2rem;
++      padding-left: 1.5rem;
++      padding-right: 1.5rem;
++    }
++  }
++
++  .creator-members-panel-2 {
++    display: flex;
++    flex-direction: column;
++    gap: 1rem;
++    border-bottom-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    padding-bottom: 1rem;
++  }
++
++  @media (min-width: 640px) {
++    .creator-members-panel-2 {
++      padding-bottom: 1.5rem;
++    }
++  }
++
++  .creator-members-panel-3 {
++    display: flex;
++    flex-direction: column;
++    justify-content: space-between;
++    gap: 1rem;
++  }
++
++  @media (min-width: 640px) {
++    .creator-members-panel-3 {
++      flex-direction: row;
++      align-items: center;
++    }
++  }
++
++  .creator-members-panel-4 {
++    margin-bottom: 0.375rem;
++    display: flex;
++    align-items: center;
++    gap: 0.5rem;
++  }
++
++  .creator-members-label {
++    border-radius: 9999px;
++    --nexo-bg-opacity: 1;
++    background-color: rgb(243 243 243 / var(--nexo-bg-opacity, 1));
++    padding-left: 0.5rem;
++    padding-right: 0.5rem;
++    padding-top: 0.125rem;
++    padding-bottom: 0.125rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 500;
++    --nexo-text-opacity: 1;
++    color: rgb(82 82 82 / var(--nexo-text-opacity, 1));
++  }
++
++  .creator-members-title {
++    font-size: 1.5rem;
++    line-height: 2rem;
++    font-weight: 650;
++    letter-spacing: -0.025em;
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++  }
++
++  @media (min-width: 640px) {
++    .creator-members-title {
++      font-size: 1.875rem;
++      line-height: 2.25rem;
++    }
++  }
++
++  .creator-members-description {
++    margin-top: 0.25rem;
++    font-size: 0.875rem;
++    line-height: 1.25rem;
++    --nexo-text-opacity: 1;
++    color: rgb(82 82 82 / var(--nexo-text-opacity, 1));
++  }
++
++  .creator-members-user-plus {
++    height: 1rem;
++    width: 1rem;
++  }
++
++  .creator-members-button {
++    align-self: flex-start;
++    font-weight: 600;
++  }
++
++  @media (min-width: 640px) {
++    .creator-members-button {
++      align-self: auto;
++    }
++  }
++
++  .creator-members-panel-5 {
++    display: flex;
++    gap: 1.5rem;
++    border-bottom-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    padding-top: 0.5rem;
++    font-size: 0.875rem;
++    line-height: 1.25rem;
++    font-weight: 500;
++  }
++
++  .creator-members-button-2 {
++    display: flex;
++    cursor: pointer;
++    align-items: center;
++    gap: 0.5rem;
++    border-bottom-width: 2px;
++    padding-bottom: 0.75rem;
++    transition-property: color, background-color, border-color, text-decoration-color, fill, stroke;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 150ms;
++  }
++
++  .creator-members-button-3 {
++    --nexo-border-opacity: 1;
++    border-color: rgb(37 99 235 / var(--nexo-border-opacity, 1));
++    --nexo-text-opacity: 1;
++    color: rgb(37 99 235 / var(--nexo-text-opacity, 1));
++  }
++
++  .creator-members-button-4 {
++    border-color: transparent;
++    --nexo-text-opacity: 1;
++    color: rgb(115 115 115 / var(--nexo-text-opacity, 1));
++  }
++
++  .creator-members-button-4:hover {
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++  }
++
++  .creator-members-panel-6 {
++    display: flex;
++    flex-direction: column;
++    align-items: stretch;
++    justify-content: space-between;
++    gap: 0.75rem;
++    padding-top: 0.5rem;
++  }
++
++  @media (min-width: 640px) {
++    .creator-members-panel-6 {
++      flex-direction: row;
++      align-items: center;
++    }
++  }
++
++  .creator-members-panel-7 {
++    position: relative;
++    max-width: 28rem;
++    flex: 1 1 0%;
++  }
++
++  .creator-members-search {
++    position: absolute;
++    left: 0.875rem;
++    top: 50%;
++    height: 1rem;
++    width: 1rem;
++    --nexo-translate-y: -50%;
++    transform: translate(var(--nexo-translate-x), var(--nexo-translate-y))
++      rotate(var(--nexo-rotate)) skewX(var(--nexo-skew-x)) skewY(var(--nexo-skew-y))
++      scaleX(var(--nexo-scale-x)) scaleY(var(--nexo-scale-y));
++    --nexo-text-opacity: 1;
++    color: rgb(150 150 150 / var(--nexo-text-opacity, 1));
++  }
++
++  .creator-members-field {
++    width: 100%;
++    border-radius: 0.75rem;
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(255 255 255 / var(--nexo-bg-opacity, 1));
++    padding-top: 0.5rem;
++    padding-bottom: 0.5rem;
++    padding-left: 2.5rem;
++    padding-right: 1rem;
++    font-size: 0.875rem;
++    line-height: 1.25rem;
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++    --nexo-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
++    --nexo-shadow-colored: 0 1px 2px var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++    transition-property: all;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 150ms;
++  }
++
++  .creator-members-field::placeholder {
++    --nexo-text-opacity: 1;
++    color: rgb(150 150 150 / var(--nexo-text-opacity, 1));
++  }
++
++  .creator-members-field:focus {
++    --nexo-border-opacity: 1;
++    border-color: rgb(59 130 246 / var(--nexo-border-opacity, 1));
++    outline: 2px solid transparent;
++    outline-offset: 2px;
++  }
++
++  .creator-members-panel-8 {
++    position: relative;
++  }
++
++  .creator-members-select {
++    width: 100%;
++    cursor: pointer;
++    appearance: none;
++    border-radius: 0.75rem;
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(255 255 255 / var(--nexo-bg-opacity, 1));
++    padding-top: 0.5rem;
++    padding-bottom: 0.5rem;
++    padding-left: 0.875rem;
++    padding-right: 2rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(41 41 41 / var(--nexo-text-opacity, 1));
++  }
++
++  .creator-members-select:focus {
++    --nexo-border-opacity: 1;
++    border-color: rgb(59 130 246 / var(--nexo-border-opacity, 1));
++    outline: 2px solid transparent;
++    outline-offset: 2px;
++  }
++
++  @media (min-width: 640px) {
++    .creator-members-select {
++      width: auto;
++    }
++  }
++
++  .creator-members-panel-9 {
++    display: flex;
++    flex-direction: column;
++    justify-content: space-between;
++    gap: 0.75rem;
++    padding-top: 0.5rem;
++  }
++
++  @media (min-width: 640px) {
++    .creator-members-panel-9 {
++      flex-direction: row;
++      align-items: center;
++    }
++  }
++
++  .creator-members-panel-10 {
++    display: flex;
++    align-items: center;
++    gap: 0.5rem;
++    font-size: 0.875rem;
++    line-height: 1.25rem;
++    font-weight: 500;
++    --nexo-text-opacity: 1;
++    color: rgb(64 64 64 / var(--nexo-text-opacity, 1));
++  }
++
++  .creator-members-book-open {
++    height: 1rem;
++    width: 1rem;
++    --nexo-text-opacity: 1;
++    color: rgb(59 130 246 / var(--nexo-text-opacity, 1));
++  }
++
++  .creator-members-select-2 {
++    border-radius: 0.75rem;
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(255 255 255 / var(--nexo-bg-opacity, 1));
++    padding-left: 0.75rem;
++    padding-right: 0.75rem;
++    padding-top: 0.375rem;
++    padding-bottom: 0.375rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 600;
++  }
++
++  .creator-members-panel-11 {
++    border-radius: 1rem;
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(255 255 255 / var(--nexo-bg-opacity, 1));
++    padding: 4rem;
++    text-align: center;
++    font-size: 0.875rem;
++    line-height: 1.25rem;
++    font-weight: 450;
++    --nexo-text-opacity: 1;
++    color: rgb(115 115 115 / var(--nexo-text-opacity, 1));
++  }
++
++  .creator-members-panel-12 {
++    overflow: hidden;
++    border-radius: 1rem;
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(255 255 255 / var(--nexo-bg-opacity, 1));
++    --nexo-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
++    --nexo-shadow-colored: 0 1px 2px var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++  }
++
++  .creator-members-table {
++    width: 100%;
++    border-collapse: collapse;
++    text-align: left;
++  }
++
++  .creator-members-table-row {
++    border-bottom-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(243 243 243 / var(--nexo-border-opacity, 1));
++    background-color: rgb(250 250 250 / 0.7);
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 600;
++    text-transform: uppercase;
++    letter-spacing: 0.05em;
++    --nexo-text-opacity: 1;
++    color: rgb(115 115 115 / var(--nexo-text-opacity, 1));
++  }
++
++  .creator-members-table-heading {
++    padding-top: 0.875rem;
++    padding-bottom: 0.875rem;
++    padding-left: 1.25rem;
++    padding-right: 1.25rem;
++  }
++
++  .creator-members-table-heading-2 {
++    padding-top: 0.875rem;
++    padding-bottom: 0.875rem;
++    padding-left: 1rem;
++    padding-right: 1rem;
++  }
++
++  .creator-members-table-heading-3 {
++    padding-top: 0.875rem;
++    padding-bottom: 0.875rem;
++    padding-left: 1rem;
++    padding-right: 1rem;
++    text-align: center;
++  }
++
++  .creator-members-table-heading-4 {
++    padding-top: 0.875rem;
++    padding-bottom: 0.875rem;
++    padding-left: 1.25rem;
++    padding-right: 1.25rem;
++    text-align: right;
++  }
++
++  .creator-members-table-body > :not([hidden]) ~ :not([hidden]) {
++    --nexo-divide-y-reverse: 0;
++    border-top-width: calc(1px * calc(1 - var(--nexo-divide-y-reverse)));
++    border-bottom-width: calc(1px * var(--nexo-divide-y-reverse));
++    --nexo-divide-opacity: 1;
++    border-color: rgb(243 243 243 / var(--nexo-divide-opacity, 1));
++  }
++
++  .creator-members-table-body {
++    font-size: 0.875rem;
++    line-height: 1.25rem;
++  }
++
++  .creator-members-table-row-2 {
++    transition-property: color, background-color, border-color, text-decoration-color, fill, stroke;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 150ms;
++  }
++
++  .creator-members-table-row-2:hover {
++    background-color: rgb(250 250 250 / 0.6);
++  }
++
++  .creator-members-panel-13 {
++    display: flex;
++    align-items: center;
++    gap: 0.75rem;
++  }
++
++  .creator-members-panel-14 {
++    min-width: 0px;
++  }
++
++  .creator-members-label-2 {
++    display: block;
++    overflow: hidden;
++    text-overflow: ellipsis;
++    white-space: nowrap;
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++  }
++
++  .creator-members-label-3 {
++    display: block;
++    overflow: hidden;
++    text-overflow: ellipsis;
++    white-space: nowrap;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 450;
++    --nexo-text-opacity: 1;
++    color: rgb(150 150 150 / var(--nexo-text-opacity, 1));
++  }
++
++  .creator-members-label-4 {
++    overflow: hidden;
++    display: -webkit-box;
++    -webkit-box-orient: vertical;
++    -webkit-line-clamp: 1;
++    font-weight: 450;
++    --nexo-text-opacity: 1;
++    color: rgb(64 64 64 / var(--nexo-text-opacity, 1));
++  }
++
++  .creator-members-label-5 {
++    border-radius: 9999px;
++    padding-left: 0.625rem;
++    padding-right: 0.625rem;
++    padding-top: 0.125rem;
++    padding-bottom: 0.125rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 600;
++  }
++
++  .creator-members-label-6 {
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(233 213 255 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(243 232 255 / var(--nexo-bg-opacity, 1));
++    --nexo-text-opacity: 1;
++    color: rgb(126 34 206 / var(--nexo-text-opacity, 1));
++  }
++
++  .creator-members-label-7 {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(243 243 243 / var(--nexo-bg-opacity, 1));
++    --nexo-text-opacity: 1;
++    color: rgb(82 82 82 / var(--nexo-text-opacity, 1));
++  }
++
++  .creator-members-label-8 {
++    font-weight: 500;
++    --nexo-text-opacity: 1;
++    color: rgb(41 41 41 / var(--nexo-text-opacity, 1));
++  }
++
++  .creator-members-panel-15 {
++    display: flex;
++    align-items: center;
++    justify-content: flex-end;
++    gap: 0.5rem;
++  }
++
++  .creator-members-message-square {
++    height: 0.875rem;
++    width: 0.875rem;
++  }
++
++  .creator-members-button-5 {
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 500;
++  }
++
++  .creator-members-button-6 {
++    cursor: pointer;
++    border-radius: 0.5rem;
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(254 202 202 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(254 242 242 / var(--nexo-bg-opacity, 1));
++    padding-left: 0.625rem;
++    padding-right: 0.625rem;
++    padding-top: 0.375rem;
++    padding-bottom: 0.375rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(220 38 38 / var(--nexo-text-opacity, 1));
++    transition-property: color, background-color, border-color, text-decoration-color, fill, stroke;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 150ms;
++  }
++
++  .creator-members-button-6:hover {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(254 226 226 / var(--nexo-bg-opacity, 1));
++  }
++
++  .creator-members-panel-16 > :not([hidden]) ~ :not([hidden]) {
++    --nexo-space-y-reverse: 0;
++    margin-top: calc(1rem * calc(1 - var(--nexo-space-y-reverse)));
++    margin-bottom: calc(1rem * var(--nexo-space-y-reverse));
++  }
++
++  .creator-members-panel-17 {
++    display: flex;
++    align-items: flex-start;
++    gap: 0.75rem;
++    border-radius: 1rem;
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(191 219 254 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(239 246 255 / var(--nexo-bg-opacity, 1));
++    padding: 1rem;
++  }
++
++  .creator-members-shield {
++    margin-top: 0.125rem;
++    height: 1.25rem;
++    width: 1.25rem;
++    flex-shrink: 0;
++    --nexo-text-opacity: 1;
++    color: rgb(37 99 235 / var(--nexo-text-opacity, 1));
++  }
++
++  .creator-members-panel-18 {
++    font-size: 0.75rem;
++    line-height: 1rem;
++    line-height: 1.625;
++    --nexo-text-opacity: 1;
++    color: rgb(30 58 138 / var(--nexo-text-opacity, 1));
++  }
++
++  .creator-members-strong {
++    margin-bottom: 0.125rem;
++    display: block;
++    font-size: 0.875rem;
++    line-height: 1.25rem;
++    font-weight: 600;
++  }
++
++  .creator-members-panel-19 {
++    border-radius: 1rem;
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(255 255 255 / var(--nexo-bg-opacity, 1));
++    padding: 3rem;
++    text-align: center;
++    font-size: 0.875rem;
++    line-height: 1.25rem;
++    font-weight: 450;
++    --nexo-text-opacity: 1;
++    color: rgb(115 115 115 / var(--nexo-text-opacity, 1));
++  }
++
++  .creator-members-panel-20 {
++    display: flex;
++    flex-direction: column;
++    align-items: center;
++    gap: 0.75rem;
++    border-radius: 1rem;
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(255 255 255 / var(--nexo-bg-opacity, 1));
++    padding: 3rem;
++    text-align: center;
++  }
++
++  .creator-members-panel-21 {
++    display: flex;
++    height: 3rem;
++    width: 3rem;
++    align-items: center;
++    justify-content: center;
++    border-radius: 9999px;
++    --nexo-bg-opacity: 1;
++    background-color: rgb(243 243 243 / var(--nexo-bg-opacity, 1));
++    --nexo-text-opacity: 1;
++    color: rgb(150 150 150 / var(--nexo-text-opacity, 1));
++  }
++
++  .creator-members-users {
++    height: 1.5rem;
++    width: 1.5rem;
++  }
++
++  .creator-members-subheading {
++    font-size: 1rem;
++    line-height: 1.5rem;
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++  }
++
++  .creator-members-description-2 {
++    max-width: 24rem;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    --nexo-text-opacity: 1;
++    color: rgb(115 115 115 / var(--nexo-text-opacity, 1));
++  }
++
++  .creator-members-button-7 {
++    margin-top: 0.5rem;
++    font-weight: 600;
++  }
++
++  .creator-members-panel-22 {
++    display: grid;
++    grid-template-columns: repeat(1, minmax(0, 1fr));
++    gap: 1rem;
++  }
++
++  @media (min-width: 768px) {
++    .creator-members-panel-22 {
++      grid-template-columns: repeat(2, minmax(0, 1fr));
++    }
++  }
++
++  .creator-members-panel-23 {
++    display: flex;
++    align-items: center;
++    justify-content: space-between;
++    gap: 0.75rem;
++    border-radius: 1rem;
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(255 255 255 / var(--nexo-bg-opacity, 1));
++    padding: 1rem;
++    --nexo-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
++    --nexo-shadow-colored: 0 1px 2px var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++  }
++
++  .creator-members-panel-24 {
++    display: flex;
++    min-width: 0px;
++    align-items: center;
++    gap: 0.75rem;
++  }
++
++  .creator-members-caption {
++    overflow: hidden;
++    text-overflow: ellipsis;
++    white-space: nowrap;
++    font-size: 0.875rem;
++    line-height: 1.25rem;
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++  }
++
++  .creator-members-description-3 {
++    overflow: hidden;
++    text-overflow: ellipsis;
++    white-space: nowrap;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    --nexo-text-opacity: 1;
++    color: rgb(150 150 150 / var(--nexo-text-opacity, 1));
++  }
++
++  .creator-members-label-9 {
++    margin-top: 0.25rem;
++    display: inline-block;
++    border-radius: 0.25rem;
++    --nexo-bg-opacity: 1;
++    background-color: rgb(243 232 255 / var(--nexo-bg-opacity, 1));
++    padding-left: 0.5rem;
++    padding-right: 0.5rem;
++    padding-top: 0.125rem;
++    padding-bottom: 0.125rem;
++    font-size: 10px;
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(126 34 206 / var(--nexo-text-opacity, 1));
++  }
++
++  .creator-members-button-8 {
++    flex-shrink: 0;
++    cursor: pointer;
++    border-radius: 0.75rem;
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(254 202 202 / var(--nexo-border-opacity, 1));
++    padding: 0.5rem;
++    --nexo-text-opacity: 1;
++    color: rgb(220 38 38 / var(--nexo-text-opacity, 1));
++    transition-property: color, background-color, border-color, text-decoration-color, fill, stroke;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 150ms;
++  }
++
++  .creator-members-button-8:hover {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(254 242 242 / var(--nexo-bg-opacity, 1));
++  }
++
++  .creator-members-panel-25 {
++    position: fixed;
++    inset: 0px;
++    z-index: 9999;
++    display: flex;
++    align-items: center;
++    justify-content: center;
++    padding: 1rem;
++  }
++
++  .creator-members-panel-26 {
++    position: fixed;
++    inset: 0px;
++    background-color: rgb(0 0 0 / 0.8);
++  }
++
++  .creator-members-panel-27 {
++    position: relative;
++    z-index: 10;
++    width: 100%;
++    max-width: 28rem;
++    animation: fadeIn 0.15s ease-out forwards;
++    border-radius: 1rem;
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(255 255 255 / var(--nexo-bg-opacity, 1));
++    padding: 1.5rem;
++    --nexo-shadow: 0 25px 50px -12px rgb(0 0 0 / 0.25);
++    --nexo-shadow-colored: 0 25px 50px -12px var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++  }
++
++  .creator-members-panel-28 {
++    margin-bottom: 1rem;
++    display: flex;
++    align-items: center;
++    gap: 0.75rem;
++  }
++
++  .creator-members-panel-29 {
++    display: flex;
++    height: 2.5rem;
++    width: 2.5rem;
++    align-items: center;
++    justify-content: center;
++    border-radius: 0.75rem;
++    --nexo-bg-opacity: 1;
++    background-color: rgb(219 234 254 / var(--nexo-bg-opacity, 1));
++    --nexo-text-opacity: 1;
++    color: rgb(37 99 235 / var(--nexo-text-opacity, 1));
++  }
++
++  .creator-members-user-plus-2 {
++    height: 1.25rem;
++    width: 1.25rem;
++  }
++
++  .creator-members-subheading-2 {
++    font-size: 1rem;
++    line-height: 1.5rem;
++    font-weight: 650;
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++  }
++
++  .creator-members-description-4 {
++    font-size: 0.75rem;
++    line-height: 1rem;
++    --nexo-text-opacity: 1;
++    color: rgb(115 115 115 / var(--nexo-text-opacity, 1));
++  }
++
++  .creator-members-field-label {
++    margin-bottom: 0.375rem;
++    display: block;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 600;
++    --nexo-text-opacity: 1;
++    color: rgb(64 64 64 / var(--nexo-text-opacity, 1));
++  }
++
++  .creator-members-select-3 {
++    width: 100%;
++    font-size: 0.75rem;
++    line-height: 1rem;
++    font-weight: 600;
++  }
++
++  .creator-members-field-2 {
++    width: 100%;
++    border-radius: 0.75rem;
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(255 255 255 / var(--nexo-bg-opacity, 1));
++    padding-left: 0.875rem;
++    padding-right: 0.875rem;
++    padding-top: 0.5rem;
++    padding-bottom: 0.5rem;
++    font-size: 0.875rem;
++    line-height: 1.25rem;
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++  }
++
++  .creator-members-field-2:focus {
++    --nexo-border-opacity: 1;
++    border-color: rgb(59 130 246 / var(--nexo-border-opacity, 1));
++    outline: 2px solid transparent;
++    outline-offset: 2px;
++  }
++
++  .creator-members-description-5 {
++    margin-top: 0.25rem;
++    font-size: 11px;
++    --nexo-text-opacity: 1;
++    color: rgb(150 150 150 / var(--nexo-text-opacity, 1));
++  }
++
++  .creator-members-panel-30 {
++    display: flex;
++    justify-content: flex-end;
++    gap: 0.625rem;
++    padding-top: 0.5rem;
++  }
++
++  .creator-members-button-9 {
++    font-weight: 600;
++  }
++}
++
++@layer overrides {
++
++  div.creator-members-panel-25.inset-0[class~='bg-black/80'],
++  div.creator-members-panel-26.inset-0[class~='bg-black/80'] {
++    background-color: rgb(15 23 42 / 0.56);
++    backdrop-filter: blur(5px);
++    -webkit-backdrop-filter: blur(5px);
++    animation: modal-backdrop-in 180ms ease-out both;
++  }
++}
+diff --git a/frontend/src/pages/InstructorMembersPage/InstructorMembersPage.jsx b/frontend/src/pages/InstructorMembersPage/InstructorMembersPage.jsx
+new file mode 100644
+index 0000000000000000000000000000000000000000..38b0da9eccb465cdae937eaff132fccf545c7acd
+--- /dev/null
++++ b/frontend/src/pages/InstructorMembersPage/InstructorMembersPage.jsx
+@@ -0,0 +1,600 @@
++import '../../styles/editor-management.css';
++import { PaginaEstado } from '../../components/StatusPage';
++import './InstructorMembersPage.css';
++import '../../styles/management.css';
++import { useState, useEffect, useMemo } from 'react';
++import { createPortal } from 'react-dom';
++import { Link } from 'react-router-dom';
++import {
++  LuSearch as Search,
++  LuUsers as Users,
++  LuUserPlus as UserPlus,
++  LuTrash2 as Trash2,
++  LuMessageSquare as MessageSquare,
++  LuBookOpen as BookOpen,
++  LuShield as Shield,
++} from 'react-icons/lu';
++import { Botao } from '../../components/Button';
++import { Avatar } from '../../components/Avatar';
++import { EsqueletoLinhas } from '../../components/Skeleton';
++import { Seletor } from '../../components/Select';
++import { useAvisos } from '../../components/Alerts';
++import { api } from '../../services/api';
++
++export const FormadorMembrosPagina = () => {
++  const [ativoSeparador, definirAtivoSeparador] = useState('members');
++  const [membros, definirMembros] = useState([]);
++  const [cursos, definirCursos] = useState([]);
++  const [pesquisar, definirPesquisar] = useState('');
++  const [selecionadoCursoFiltrar, definirSelecionadoCursoFiltrar] = useState('ALL');
++  const [carregamento, definirCarregamento] = useState(true);
++
++  const [selecionadoCollabCursoId, definirSelecionadoCollabCursoId] = useState('');
++  const [colaboradores, definirColaboradores] = useState([]);
++  const [carregamentoCollabs, definirCarregamentoCollabs] = useState(false);
++  const [isAdicionarCollabJanelaAbrir, definirIsAdicionarCollabJanelaAbrir] = useState(false);
++  const [collabIdentificador, definirCollabIdentificador] = useState('');
++  const [addingCollab, definirAddingCollab] = useState(false);
++  const [removingCollabId, definirRemovingCollabId] = useState(null);
++
++  const [carregarErro, definirCarregarErro] = useState(false);
++  const [deletingMembroId, definirDeletingMembroId] = useState(null);
++  const { toast: aviso } = useAvisos();
++
++  useEffect(() => {
++    if (isAdicionarCollabJanelaAbrir) {
++      document.body.style.overflow = 'hidden';
++    } else {
++      document.body.style.overflow = 'unset';
++    }
++
++    return () => {
++      document.body.style.overflow = 'unset';
++    };
++  }, [isAdicionarCollabJanelaAbrir]);
++
++  const carregarDados = async () => {
++    definirCarregamento(true);
++    definirCarregarErro(false);
++    try {
++      const [membrosDados, cursosDados] = await Promise.all([
++        api.get('/formador/membros').then(({ data: dados }) => dados),
++        api.get('/formador/cursos').then(({ data: dados }) => dados),
++      ]);
++
++      definirMembros(membrosDados || []);
++      definirCursos(cursosDados || []);
++      if (cursosDados && cursosDados.length > 0 && !selecionadoCollabCursoId) {
++        definirSelecionadoCollabCursoId(cursosDados[0].id);
++      }
++    } catch {
++      definirCarregarErro(true);
++    } finally {
++      definirCarregamento(false);
++    }
++  };
++
++  useEffect(() => {
++    carregarDados();
++  }, []);
++
++  const carregarColaboradores = async (cursoId) => {
++    if (!cursoId) return;
++    definirCarregamentoCollabs(true);
++    try {
++      const dados = await api
++        .get(`/formador/cursos/${cursoId}/colaboradores`)
++        .then(({ data: dados2 }) => dados2);
++
++      definirColaboradores(dados || []);
++    } catch {
++      definirColaboradores([]);
++    } finally {
++      definirCarregamentoCollabs(false);
++    }
++  };
++
++  useEffect(() => {
++    if (selecionadoCollabCursoId) {
++      carregarColaboradores(selecionadoCollabCursoId);
++    }
++  }, [selecionadoCollabCursoId]);
++
++  const cursoOpcoes = useMemo(() => {
++    if (cursos && cursos.length > 0) {
++      return cursos.map((c) => ({
++        id: c.id,
++        title: c.title,
++      }));
++    }
++
++    const map = new Map();
++
++    membros.forEach((m) => {
++      if (m.course?.id && m.course?.title) {
++        map.set(m.course.id, m.course.title);
++      }
++    });
++
++    return Array.from(map.entries()).map(([id, titulo]) => ({
++      id,
++      title: titulo,
++    }));
++  }, [cursos, membros]);
++  const filteredMembros = membros.filter((m) => {
++    const matchesPesquisar =
++      m.user?.name?.toLowerCase().includes(pesquisar.toLowerCase()) ||
++      m.user?.username?.toLowerCase().includes(pesquisar.toLowerCase()) ||
++      m.course?.title?.toLowerCase().includes(pesquisar.toLowerCase());
++    const matchesCurso =
++      selecionadoCursoFiltrar === 'ALL' || m.course?.id === selecionadoCursoFiltrar;
++
++    return matchesPesquisar && matchesCurso;
++  });
++  const tratarAdicionarColaborador = async (evento) => {
++    evento.preventDefault();
++    if (!collabIdentificador.trim() || !selecionadoCollabCursoId) return;
++    definirAddingCollab(true);
++    try {
++      const novoCollab = await api
++        .post(`/formador/cursos/${selecionadoCollabCursoId}/colaboradores`, {
++          identifier: collabIdentificador.trim(),
++        })
++        .then(({ data: dados }) => dados);
++
++      definirColaboradores((anterior) => [...anterior, novoCollab]);
++      aviso({
++        title: 'Colaborador Adicionado!',
++        message: `${novoCollab.name || collabIdentificador} agora é colaborador deste curso.`,
++        type: 'success',
++      });
++      definirCollabIdentificador('');
++      definirIsAdicionarCollabJanelaAbrir(false);
++      api
++        .get('/formador/membros')
++        .then(({ data: dados }) => dados)
++        .then((dados) => definirMembros(dados || []))
++        .catch(() => {});
++    } catch (erro) {
++      aviso({
++        title: 'Erro ao Adicionar',
++        message: erro.message || 'Não foi possível encontrar ou associar o colaborador.',
++        type: 'error',
++      });
++    } finally {
++      definirAddingCollab(false);
++    }
++  };
++
++  const tratarRemoverColaborador = async (collab) => {
++    if (
++      !window.confirm(
++        `Tem a certeza que deseja remover ${collab.name || collab.username} dos colaboradores?`,
++      )
++    ) {
++      return;
++    }
++
++    definirRemovingCollabId(collab.idUtilizador);
++    try {
++      await api
++        .delete(`/formador/cursos/${selecionadoCollabCursoId}/colaboradores/${collab.idUtilizador}`)
++        .then(({ data: dados }) => dados);
++      definirColaboradores((anterior) =>
++        anterior.filter((c) => c.idUtilizador !== collab.idUtilizador),
++      );
++      aviso({
++        title: 'Colaborador Removido',
++        message: 'O colaborador foi desassociado do curso.',
++        type: 'success',
++      });
++      api
++        .get('/formador/membros')
++        .then(({ data: dados }) => dados)
++        .then((dados) => definirMembros(dados || []))
++        .catch(() => {});
++    } catch (erro) {
++      aviso({
++        title: 'Erro',
++        message: erro.message || 'Falha ao remover colaborador.',
++        type: 'error',
++      });
++    } finally {
++      definirRemovingCollabId(null);
++    }
++  };
++
++  const tratarRemoverMembro = async (membro) => {
++    if (
++      !window.confirm(
++        `Tem a certeza que deseja remover ${membro.user?.name} do curso "${membro.course?.title}"?`,
++      )
++    ) {
++      return;
++    }
++
++    definirDeletingMembroId(membro.id);
++    try {
++      await api
++        .delete(`/formador/cursos/${membro.course.id}/membros/${membro.user.id}`)
++        .then(({ data: dados }) => dados);
++      definirMembros((anterior) => anterior.filter((m) => m.id !== membro.id));
++      aviso({
++        title: 'Membro Removido',
++        message: `${membro.user?.name} foi removido do curso.`,
++        type: 'success',
++      });
++    } catch (erro) {
++      aviso({
++        title: 'Erro',
++        message: erro.message || 'Não foi possível remover o membro.',
++        type: 'error',
++      });
++    } finally {
++      definirDeletingMembroId(null);
++    }
++  };
++
++  if (carregarErro)
++    return (
++      <PaginaEstado
++        title="Não foi possível carregar os alunos"
++        message="Os dados continuam guardados. Tente novamente."
++        onRetry={carregarDados}
++      />
++    );
++
++  return (
++    <div className="creator-members-panel area-gestao area-alunos">
++
++      <div className="creator-members-panel-2">
++        <div className="creator-members-panel-3">
++          <div>
++            <h1 className="creator-members-title">Alunos e colaboradores</h1>
++            <p className="creator-members-description">
++              Consulte as inscrições e faça a gestão dos colaboradores dos seus cursos.
++            </p>
++          </div>
++
++          {ativoSeparador === 'collaborators' && (
++            <Botao
++              variant="primary"
++              size="sm"
++              leftIcon={<UserPlus className="creator-members-user-plus" />}
++              onClick={() => definirIsAdicionarCollabJanelaAbrir(true)}
++              className="creator-members-button"
++            >
++              Adicionar colaborador
++            </Botao>
++          )}
++        </div>
++
++
++        <div className="creator-members-panel-5">
++          <button
++            aria-pressed={ativoSeparador === 'members'}
++            onClick={() => definirAtivoSeparador('members')}
++            className={`creator-members-button-2 ${ativoSeparador === 'members' ? 'creator-members-button-3' : 'creator-members-button-4'}`}
++          >
++            <Users className="creator-members-user-plus" />
++            <span>Alunos ({membros.length})</span>
++          </button>
++          <button
++            aria-pressed={ativoSeparador === 'collaborators'}
++            onClick={() => definirAtivoSeparador('collaborators')}
++            className={`creator-members-button-2 ${ativoSeparador === 'collaborators' ? 'creator-members-button-3' : 'creator-members-button-4'}`}
++          >
++            <Shield className="creator-members-user-plus" />
++            <span>Colaboradores</span>
++          </button>
++        </div>
++
++
++        {ativoSeparador === 'members' && (
++          <div className="creator-members-panel-6">
++            <div className="creator-members-panel-7">
++              <Search className="creator-members-search" />
++              <input
++                type="text"
++                aria-label="Pesquisar alunos ou cursos"
++                placeholder="Pesquisar alunos ou cursos..."
++                value={pesquisar}
++                onChange={(evento) => definirPesquisar(evento.target.value)}
++                className="creator-members-field"
++              />
++            </div>
++
++            <div className="creator-members-panel-8">
++              <Seletor
++                value={selecionadoCursoFiltrar}
++                onChange={(evento) => definirSelecionadoCursoFiltrar(evento.target.value)}
++                className="creator-members-select subtle-shadow"
++              >
++                <option value="ALL">Todos os Cursos ({membros.length})</option>
++                {cursoOpcoes.map((c) => (
++                  <option
++                    key={c.id}
++                    value={c.id}
++                  >
++                    {c.title}
++                  </option>
++                ))}
++              </Seletor>
++            </div>
++          </div>
++        )}
++
++
++        {ativoSeparador === 'collaborators' && (
++          <div className="creator-members-panel-9">
++            <div className="creator-members-panel-10">
++              <BookOpen className="creator-members-book-open" />
++              <span>Curso Selecionado:</span>
++              <Seletor
++                value={selecionadoCollabCursoId}
++                onChange={(evento) => definirSelecionadoCollabCursoId(evento.target.value)}
++                className="creator-members-select-2"
++              >
++                {cursoOpcoes.map((c) => (
++                  <option
++                    key={c.id}
++                    value={c.id}
++                  >
++                    {c.title}
++                  </option>
++                ))}
++              </Seletor>
++            </div>
++          </div>
++        )}
++      </div>
++
++
++      {ativoSeparador === 'members' && (
++        <>
++          {carregamento ? (
++            <EsqueletoLinhas count={5} withAvatar label="A carregar lista de membros" />
++          ) : filteredMembros.length === 0 ? (
++            <div className="creator-members-panel-11">
++              Nenhum membro encontrado com os filtros selecionados.
++            </div>
++          ) : (
++            <div className="creator-members-panel-12">
++              <table className="creator-members-table">
++                <thead>
++                  <tr className="creator-members-table-row">
++                    <th className="creator-members-table-heading">Aluno</th>
++                    <th className="creator-members-table-heading-2">Curso</th>
++                    <th className="creator-members-table-heading-3">Tipo</th>
++                    <th className="creator-members-table-heading-3">Progresso</th>
++                    <th className="creator-members-table-heading-4">Ações</th>
++                  </tr>
++                </thead>
++                <tbody className="creator-members-table-body">
++                  {filteredMembros.map((m) => (
++                    <tr
++                      key={m.id}
++                      className="creator-members-table-row-2"
++                    >
++                      <td className="creator-members-table-heading">
++                        <div className="creator-members-panel-13">
++                          <Avatar
++                            src={m.user?.urlAvatar}
++                            name={m.user?.name}
++                            username={m.user?.username}
++                            size="md"
++                            status="online"
++                          />
++                          <div className="creator-members-panel-14">
++                            <Link
++                              to={`/perfil/${encodeURIComponent(m.user?.username || m.user?.id)}`}
++                              className="creator-members-label-2"
++                            >
++                              {m.user?.name}
++                            </Link>
++                            <span className="creator-members-label-3">@{m.user?.username}</span>
++                          </div>
++                        </div>
++                      </td>
++                      <td className="creator-members-table-heading-2">
++                        <span className="creator-members-label-4">
++                          {m.course?.title || 'Geral'}
++                        </span>
++                      </td>
++                      <td className="creator-members-table-heading-3">
++                        <span
++                          className={`creator-members-label-5 ${m.role === 'COLABORADOR' ? 'creator-members-label-6' : 'creator-members-label-7'}`}
++                        >
++                          {m.role || 'ALUNO'}
++                        </span>
++                      </td>
++                      <td className="creator-members-table-heading-3">
++                        <span className="creator-members-label-8">
++                          {Math.round(Number(m.percentagemProgresso ?? 0))}%
++                        </span>
++                      </td>
++                      <td className="creator-members-table-heading-4">
++                        <div className="creator-members-panel-15">
++                          <Link to="/mensagens">
++                            <Botao
++                              as="span"
++                              variant="secondary"
++                              size="sm"
++                              leftIcon={
++                                <MessageSquare className="creator-members-message-square" />
++                              }
++                              className="creator-members-button-5"
++                            >
++                              Conversa
++                            </Botao>
++                          </Link>
++                          <button
++                            disabled={deletingMembroId === m.id}
++                            onClick={() => tratarRemoverMembro(m)}
++                            className="creator-members-button-6"
++                            title="Remover membro do curso"
++                          >
++                            Remover
++                          </button>
++                        </div>
++                      </td>
++                    </tr>
++                  ))}
++                </tbody>
++              </table>
++            </div>
++          )}
++        </>
++      )}
++
++
++      {ativoSeparador === 'collaborators' && (
++        <div className="creator-members-panel-16">
++          {carregamentoCollabs ? (
++            <EsqueletoLinhas count={3} withAvatar label="A carregar colaboradores" />
++          ) : colaboradores.length === 0 ? (
++            <div className="creator-members-panel-20">
++              <div className="creator-members-panel-21">
++                <Users className="creator-members-users" />
++              </div>
++              <h3 className="creator-members-subheading">Nenhum colaborador adicionado</h3>
++              <p className="creator-members-description-2">
++                Ainda não adicionou colaboradores a este curso. Convide outros formadores ou colegas
++                para o ajudar na gestão.
++              </p>
++              <Botao
++                variant="primary"
++                size="sm"
++                leftIcon={<UserPlus className="creator-members-user-plus" />}
++                onClick={() => definirIsAdicionarCollabJanelaAbrir(true)}
++                className="creator-members-button-7"
++              >
++                Adicionar Colaborador
++              </Botao>
++            </div>
++          ) : (
++            <div className="creator-members-panel-22">
++              {colaboradores.map((c) => (
++                <div
++                  key={c.id || c.idUtilizador}
++                  className="creator-members-panel-23"
++                >
++                  <div className="creator-members-panel-24">
++                    <Avatar
++                      src={c.urlAvatar}
++                      name={c.name}
++                      username={c.username}
++                      size="md"
++                      status="online"
++                    />
++                    <div className="creator-members-panel-14">
++                      <h4 className="creator-members-caption">{c.name}</h4>
++                      <p className="creator-members-description-3">
++                        @{c.username} • {c.email}
++                      </p>
++                      <span className="creator-members-label-9">COLABORADOR</span>
++                    </div>
++                  </div>
++
++                  <button
++                    disabled={removingCollabId === c.idUtilizador}
++                    onClick={() => tratarRemoverColaborador(c)}
++                    className="creator-members-button-8"
++                    title="Remover colaborador"
++                  >
++                    <Trash2 className="creator-members-user-plus" />
++                  </button>
++                </div>
++              ))}
++            </div>
++          )}
++        </div>
++      )}
++
++
++      {isAdicionarCollabJanelaAbrir &&
++        createPortal(
++          <div className="creator-members-panel-25">
++            <div
++              className="creator-members-panel-26"
++              onClick={() => definirIsAdicionarCollabJanelaAbrir(false)}
++            />
++            <div
++              className="creator-members-panel-27"
++              onClick={(evento) => evento.stopPropagation()}
++            >
++              <div className="creator-members-panel-28">
++                <div className="creator-members-panel-29">
++                  <UserPlus className="creator-members-user-plus-2" />
++                </div>
++                <div>
++                  <h3 className="creator-members-subheading-2">Adicionar Colaborador</h3>
++                  <p className="creator-members-description-4">Ao curso selecionado</p>
++                </div>
++              </div>
++
++              <form
++                onSubmit={tratarAdicionarColaborador}
++                className="creator-members-panel-16"
++              >
++                <div>
++                  <label className="creator-members-field-label">Curso</label>
++                  <Seletor
++                    value={selecionadoCollabCursoId}
++                    onChange={(evento) => definirSelecionadoCollabCursoId(evento.target.value)}
++                    className="creator-members-select-3"
++                  >
++                    {cursoOpcoes.map((c) => (
++                      <option
++                        key={c.id}
++                        value={c.id}
++                      >
++                        {c.title}
++                      </option>
++                    ))}
++                  </Seletor>
++                </div>
++
++                <div>
++                  <label className="creator-members-field-label">Nome de Utilizador ou Email</label>
++                  <input
++                    type="text"
++                    required
++                    placeholder="ex: joao_silva ou joao@exemplo.com"
++                    value={collabIdentificador}
++                    onChange={(evento) => definirCollabIdentificador(evento.target.value)}
++                    className="creator-members-field-2"
++                  />
++                  <p className="creator-members-description-5">
++                    O utilizador precisa de ter uma conta registada na plataforma.
++                  </p>
++                </div>
++
++                <div className="creator-members-panel-30">
++                  <Botao
++                    variant="secondary"
++                    size="sm"
++                    onClick={() => definirIsAdicionarCollabJanelaAbrir(false)}
++                  >
++                    Cancelar
++                  </Botao>
++                  <Botao
++                    variant="primary"
++                    size="sm"
++                    type="submit"
++                    disabled={addingCollab}
++                    className="creator-members-button-9"
++                  >
++                    {addingCollab ? 'A adicionar...' : 'Adicionar'}
++                  </Botao>
++                </div>
++              </form>
++            </div>
++          </div>,
++          document.body,
++        )}
++    </div>
++  );
++};
++
++export default FormadorMembrosPagina;
+diff --git a/frontend/src/pages/InstructorMembersPage/index.js b/frontend/src/pages/InstructorMembersPage/index.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..f74aae5c04e76781f632a36eabfeb59e540527a9
+--- /dev/null
++++ b/frontend/src/pages/InstructorMembersPage/index.js
+@@ -0,0 +1,3 @@
++export { default } from './InstructorMembersPage.jsx';
++
++export * from './InstructorMembersPage.jsx';

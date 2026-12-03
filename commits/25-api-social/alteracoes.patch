@@ -1,0 +1,2098 @@
+From f98de4c36b675d1929c56bc5c16aa132356653da Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Mariana=20Rocha=20=28Simula=C3=A7=C3=A3o=29?=
+ <mariana.rocha@example.invalid>
+Date: Sat, 21 Nov 2026 10:15:00 +0000
+Subject: [PATCH] Disponibilizar perfis, contactos e mensagens na API
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Implementar as operações de perfil, seguimento, amizades e mensagens diretas. A API preserva o histórico e envia eventos apenas aos destinatários previstos pelo fluxo.
+
+Cria amizades, seguidores e mensagens diretas com referências às contas.
+
+Cria amizades, seguidores e mensagens diretas com referências às contas.
+
+Cria amizades, seguidores e mensagens diretas com referências às contas.
+
+Cria amizades, seguidores e mensagens diretas com referências às contas.
+---
+ .../controllers/conversation.controller.js    | 242 +++++++
+ .../controllers/notification.controller.js    |  55 ++
+ backend/src/controllers/profile.controller.js | 286 +++++++++
+ backend/src/controllers/social.controller.js  | 590 ++++++++++++++++++
+ ..._25_perfis-sociais-e-mensagens-diretas.sql | 104 +++
+ backend/src/models/conversation.js            |  93 +++
+ backend/src/models/notification.js            |  20 +
+ backend/src/models/profile.js                 |  94 +++
+ backend/src/models/profileSocialLinks.js      |  88 +++
+ backend/src/models/social.js                  | 224 +++++++
+ backend/src/routes/conversation.routes.js     |  32 +
+ backend/src/routes/notification.routes.js     |  18 +
+ backend/src/routes/profile.routes.js          |  28 +
+ backend/src/routes/social.routes.js           |  91 +++
+ 14 files changed, 1965 insertions(+)
+ create mode 100644 backend/src/controllers/conversation.controller.js
+ create mode 100644 backend/src/controllers/notification.controller.js
+ create mode 100644 backend/src/controllers/profile.controller.js
+ create mode 100644 backend/src/controllers/social.controller.js
+ create mode 100644 backend/src/database/migrations/001_25_perfis-sociais-e-mensagens-diretas.sql
+ create mode 100644 backend/src/models/conversation.js
+ create mode 100644 backend/src/models/notification.js
+ create mode 100644 backend/src/models/profile.js
+ create mode 100644 backend/src/models/profileSocialLinks.js
+ create mode 100644 backend/src/models/social.js
+ create mode 100644 backend/src/routes/conversation.routes.js
+ create mode 100644 backend/src/routes/notification.routes.js
+ create mode 100644 backend/src/routes/profile.routes.js
+ create mode 100644 backend/src/routes/social.routes.js
+
+diff --git a/backend/src/controllers/conversation.controller.js b/backend/src/controllers/conversation.controller.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..1ec9596825a255515360d66d2c1e5ca8c2c31f9e
+--- /dev/null
++++ b/backend/src/controllers/conversation.controller.js
+@@ -0,0 +1,242 @@
++const { lerJsonCompativel } = require('../utils/fieldCompatibility.js');
++const Conversa = require('../models/conversation.js');
++const { assincronoMap } = require('../utils/asyncCollections.js');
++const { podeAcessoCanal } = require('../middleware/channelAccess.js');
++const { podeModerateEspaco } = require('../services/courseAccess.js');
++const { randomUUID } = require('node:crypto');
++const obterConversaCanaisPorCanalIdMensagens = async (pedido, resposta) => {
++  try {
++    const { idCanal: canalId } = pedido.params;
++    if (!(await podeAcessoCanal(pedido.user, canalId))) {
++      return resposta.status(403).json({
++        error: 'Não tem acesso a este canal.',
++      });
++    }
++
++    const mensagens = await Conversa.listarMensagensPorCanalId([canalId]);
++    const formatted = await assincronoMap(mensagens, async (m) => {
++      let replyTo = null;
++      if (m.idPai) {
++        const parent = await Conversa.procurarParentPorIdAndCanalId([m.idPai, canalId]);
++        if (parent) {
++          replyTo = {
++            id: parent.id,
++            content: parent.content,
++            sender: {
++              username: parent.username,
++            },
++          };
++        }
++      }
++
++      return {
++        id: m.id,
++        idCanal: m.idCanal,
++        idRemetente: m.idUtilizador,
++        content: m.content,
++        idPai: m.idPai,
++        attachments: (() => {
++          try {
++            return m.attachments ? lerJsonCompativel(m.attachments) : [];
++          } catch (_) {
++            return [];
++          }
++        })(),
++        isResolved: Boolean(await Conversa.procurarResolucoesMensagensPorIdMensagem([m.id])),
++        estaAfixada: m.estaAfixada === 1,
++        criadoEm: m.criadoEm,
++        atualizadoEm: m.atualizadoEm,
++        sender: {
++          id: m.user_id,
++          name: m.user_name,
++          username: m.user_username,
++          urlAvatar: m.user_avatarUrl,
++          role: m.user_role,
++        },
++        reactions: [],
++        replyTo,
++      };
++    });
++
++    return resposta.json(formatted);
++  } catch (erro) {
++    console.error('Messages error:', erro);
++
++    return resposta.status(500).json({
++      error: 'Falha ao obter mensagens',
++    });
++  }
++};
++
++const enviarConversaCanaisPorCanalIdMensagens = async (pedido, resposta) => {
++  try {
++    const { idCanal: canalId } = pedido.params;
++    const { content: conteudo, replyToId, attachments } = pedido.body;
++    const utilizadorId = pedido.user.id;
++    if (!(await podeAcessoCanal(pedido.user, canalId))) {
++      return resposta.status(403).json({
++        error: 'Não tem acesso a este canal.',
++      });
++    }
++
++    const canalInfo = await Conversa.procurarCanalInfoPorId([canalId]);
++    if (!canalInfo) {
++      return resposta.status(404).json({
++        error: 'Canal não encontrado.',
++      });
++    }
++
++    if (
++      canalInfo.estaBloqueado === 1 ||
++      canalInfo.modoAcesso === 'announcement' ||
++      canalInfo.type === 'announcement'
++    ) {
++      const isGlobalMod = pedido.user.role === 'ADMIN';
++      const isEspacoProprietario = canalInfo.idProprietario === utilizadorId;
++      const isCursoFormadorOrCollab = Boolean(
++        await Conversa.procurarCursosPorEspacoIdAndFormadorIdAndUtilizadorId([
++          canalInfo.idEspaco,
++          utilizadorId,
++          utilizadorId,
++        ]),
++      );
++      if (!isGlobalMod && !isEspacoProprietario && !isCursoFormadorOrCollab) {
++        return resposta.status(403).json({
++          error: 'Apenas formadores, colaboradores e administradores podem publicar neste canal.',
++        });
++      }
++    }
++
++    const agora = new Date().toISOString();
++    if (typeof conteudo !== 'string' || !conteudo.trim() || conteudo.length > 4000) {
++      return resposta.status(400).json({
++        error: 'O conteúdo da mensagem não pode estar vazio',
++      });
++    }
++
++    if (
++      replyToId != null &&
++      (typeof replyToId !== 'string' ||
++        !(await Conversa.procurarMensagensPorIdAndCanalId([replyToId, canalId])))
++    ) {
++      return resposta.status(400).json({
++        error: 'A resposta deve referir uma mensagem deste canal.',
++      });
++    }
++
++    if (attachments != null && (!Array.isArray(attachments) || attachments.length > 0)) {
++      return resposta.status(400).json({
++        error: 'Os anexos ainda não estão disponíveis. Partilhe uma ligação na mensagem.',
++      });
++    }
++
++    const mensagemId = randomUUID();
++    await Conversa.inserirMensagens([
++      mensagemId,
++      canalId,
++      utilizadorId,
++      conteudo.trim(),
++      replyToId || null,
++      agora,
++      agora,
++    ]);
++
++    const utilizador = await Conversa.procurarUtilizadorPorId([utilizadorId]);
++    const novoMsgObj = {
++      id: mensagemId,
++      idCanal: canalId,
++      idRemetente: utilizadorId,
++      content: conteudo.trim(),
++      idPai: replyToId || null,
++      attachments: attachments || [],
++      estaAfixada: false,
++      criadoEm: agora,
++      atualizadoEm: agora,
++      sender: utilizador,
++      reactions: [],
++    };
++    const io = pedido.app.get('io');
++    if (io) {
++      io.to(`channel_${canalId}`).emit('new-message', novoMsgObj);
++    }
++
++    return resposta.status(201).json(novoMsgObj);
++  } catch (erro) {
++    console.error('Post message error:', erro);
++
++    return resposta.status(500).json({
++      error: 'Falha ao enviar mensagem',
++    });
++  }
++};
++
++const enviarConversaMensagensPorMensagemIdAfixar = async (pedido, resposta) => {
++  try {
++    const { messageId: mensagemId } = pedido.params;
++    const mensagem = await Conversa.procurarMensagemPorId([mensagemId]);
++    if (!mensagem) {
++      return resposta.status(404).json({
++        error: 'Mensagem não encontrada.',
++      });
++    }
++
++    if (!(await podeAcessoCanal(pedido.user, mensagem.idCanal))) {
++      return resposta.status(403).json({
++        error: 'Não tem acesso a este canal.',
++      });
++    }
++
++    const canal = await Conversa.procurarCanalPorId([mensagem.idCanal]);
++    if (!(await podeModerateEspaco(pedido.user, canal?.idEspaco))) {
++      return resposta.status(403).json({
++        error: 'Só a equipa de moderação pode fixar mensagens.',
++      });
++    }
++
++    const novoAfixado = mensagem.estaAfixada === 1 ? 0 : 1;
++
++    await Conversa.atualizarMensagensPorIsAfixadoAndId([novoAfixado, mensagemId]);
++
++    return resposta.json({
++      success: true,
++      messageId: mensagemId,
++      estaAfixada: novoAfixado === 1,
++    });
++  } catch {
++    return resposta.status(500).json({
++      error: 'Falha ao fixar/desafixar mensagem.',
++    });
++  }
++};
++
++const enviarConversaMensagensPorMensagemIdResolver = async (pedido, resposta) => {
++  const mensagem =
++    await Conversa.procurarMensagemPorIdParaEnviarConversaMensagensPorMensagemIdResolver([
++      pedido.params.messageId,
++    ]);
++  if (!mensagem)
++    return resposta.status(404).json({
++      error: 'Mensagem não encontrada.',
++    });
++  if (!(await podeModerateEspaco(pedido.user, mensagem.idEspaco)))
++    return resposta.status(403).json({
++      error: 'Só a equipa do curso pode resolver dúvidas.',
++    });
++  const existente = await Conversa.procurarResolucoesMensagensPorIdMensagem([mensagem.id]);
++  if (existente) await Conversa.eliminarResolucoesMensagensPorIdMensagem([mensagem.id]);
++  else
++    await Conversa.inserirResolucoesMensagens([
++      mensagem.id,
++      pedido.user.id,
++      new Date().toISOString(),
++    ]);
++
++  return resposta.json({
++    isResolved: !existente,
++  });
++};
++
++exports.obterConversaCanaisPorCanalIdMensagens = obterConversaCanaisPorCanalIdMensagens;
++exports.enviarConversaCanaisPorCanalIdMensagens = enviarConversaCanaisPorCanalIdMensagens;
++exports.enviarConversaMensagensPorMensagemIdAfixar = enviarConversaMensagensPorMensagemIdAfixar;
++exports.enviarConversaMensagensPorMensagemIdResolver = enviarConversaMensagensPorMensagemIdResolver;
+diff --git a/backend/src/controllers/notification.controller.js b/backend/src/controllers/notification.controller.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..da06d76c3371aaf99b13492e83c068320c09a3df
+--- /dev/null
++++ b/backend/src/controllers/notification.controller.js
+@@ -0,0 +1,55 @@
++const Notificacao = require('../models/notification.js');
++const obterNotificacao = async (pedido, resposta) => {
++  try {
++    const utilizadorId = pedido.user.id;
++    const notificacoes = await Notificacao.listarNotificacoesPorUtilizadorId([utilizadorId]);
++
++    return resposta.json(
++      notificacoes.map((n) => ({
++        ...n,
++        estaLida: n.estaLida === 1,
++      })),
++    );
++  } catch {
++    return resposta.status(500).json({
++      error: 'Falha ao obter notificações',
++    });
++  }
++};
++
++const atualizarNotificacaoLerTodos = async (pedido, resposta) => {
++  try {
++    const utilizadorId = pedido.user.id;
++
++    await Notificacao.atualizarNotificacoesPorUtilizadorId([utilizadorId]);
++
++    return resposta.json({
++      success: true,
++    });
++  } catch {
++    return resposta.status(500).json({
++      error: 'Falha ao atualizar notificações',
++    });
++  }
++};
++
++const atualizarNotificacaoPorIdLer = async (pedido, resposta) => {
++  try {
++    const { id } = pedido.params;
++    const utilizadorId = pedido.user.id;
++
++    await Notificacao.atualizarNotificacoesPorIdAndUtilizadorId([id, utilizadorId]);
++
++    return resposta.json({
++      success: true,
++    });
++  } catch {
++    return resposta.status(500).json({
++      error: 'Falha ao marcar notificação como lida',
++    });
++  }
++};
++
++exports.obterNotificacao = obterNotificacao;
++exports.atualizarNotificacaoLerTodos = atualizarNotificacaoLerTodos;
++exports.atualizarNotificacaoPorIdLer = atualizarNotificacaoPorIdLer;
+diff --git a/backend/src/controllers/profile.controller.js b/backend/src/controllers/profile.controller.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..c85b0f7b88a2a7ab8018f832c4d6a22c27e29ef7
+--- /dev/null
++++ b/backend/src/controllers/profile.controller.js
+@@ -0,0 +1,286 @@
++const Perfil = require('../models/profile.js');
++const { isSeguroImagem, isSeguroCapa } = require('../validation/content.js');
++const {
++  obterPerfilSocialLigacoes,
++  guardarPerfilSocialLigacoes,
++  atualizarPerfilSocialLegado,
++  validarSocialLigacoes,
++} = require('../models/profileSocialLinks.js');
++const { transacao } = require('../database/connection.js');
++
++const obterPerfilUtilizadorPorIdentificador = async (pedido, resposta) => {
++  try {
++    const cleanId = (pedido.params.identifier || '').trim();
++    if (!cleanId)
++      return resposta.status(400).json({
++        error: 'Identificador obrigatório',
++      });
++    const cleanLower = cleanId.toLowerCase();
++    const utilizador = await Perfil.procurarUtilizadorPorId([cleanLower, cleanId]);
++    if (!utilizador)
++      return resposta.status(404).json({
++        error: 'Utilizador não encontrado',
++      });
++    const isSelf = pedido.user && pedido.user.id === utilizador.id;
++    const isPublico = utilizador.ePublico !== 0;
++    const mostrarBiografia = utilizador.mostrarBiografia !== 0;
++    const mostrarLocalizacao = utilizador.mostrarLocalizacao !== 0;
++    const mostrarRedesSociais = utilizador.mostrarRedesSociais !== 0;
++    if (!isSelf && !isPublico) {
++      return resposta.json({
++        id: utilizador.id,
++        name: utilizador.name,
++        username: utilizador.username,
++        role: utilizador.role,
++        urlAvatar: utilizador.urlAvatar,
++        isPrivateProfile: true,
++        profile: {
++          urlCapa: utilizador.urlCapa,
++          ePublico: 0,
++        },
++        criadoEm: utilizador.criadoEm,
++      });
++    }
++
++    return resposta.json({
++      id: utilizador.id,
++      name: utilizador.name,
++      username: utilizador.username,
++      role: utilizador.role,
++      urlAvatar: utilizador.urlAvatar,
++      bio: !isSelf && !mostrarBiografia ? null : utilizador.bio,
++      location: !isSelf && !mostrarLocalizacao ? null : utilizador.location,
++      profile: {
++        headline: !isSelf && !mostrarBiografia ? null : utilizador.headline,
++        ligacoesRedesSociais:
++          !isSelf && !mostrarRedesSociais ? {} : await obterPerfilSocialLigacoes(utilizador.id),
++        website: !isSelf && !mostrarRedesSociais ? null : utilizador.website,
++        github: !isSelf && !mostrarRedesSociais ? null : utilizador.github,
++        linkedin: !isSelf && !mostrarRedesSociais ? null : utilizador.linkedin,
++        urlCapa: utilizador.urlCapa,
++        preferenciaTema: utilizador.preferenciaTema,
++        ePublico: utilizador.ePublico !== 0 ? 1 : 0,
++        mostrarBiografia: utilizador.mostrarBiografia !== 0 ? 1 : 0,
++        mostrarLocalizacao: utilizador.mostrarLocalizacao !== 0 ? 1 : 0,
++        mostrarRedesSociais: utilizador.mostrarRedesSociais !== 0 ? 1 : 0,
++        mostrarCursos: utilizador.mostrarCursos !== 0 ? 1 : 0,
++      },
++      courses: await (async () => {
++        const mostrarCursos = utilizador.mostrarCursos !== 0;
++        if (!isSelf && !mostrarCursos) return [];
++        const inscricaoRegistos = await Perfil.listarInscricaoRegistosPorUtilizadorId([
++          utilizador.id,
++        ]);
++
++        return inscricaoRegistos
++          .filter((r) => isSelf || r.estaOculto !== 1)
++          .map((r) => ({
++            id: r.idInscricao,
++            idCurso: r.id,
++            percentagemProgresso: r.percentagemProgresso || 0,
++            concluidoEm: r.concluidoEm,
++            estaOculto: r.estaOculto === 1,
++            course: {
++              id: r.id,
++              title: r.title,
++              slug: r.slug,
++              description: r.description,
++              category: r.category,
++              urlMiniatura: r.urlMiniatura,
++              urlCapa: r.urlCapa,
++              duracaoHoras: r.duracaoHoras,
++            },
++          }));
++      })(),
++      criadoEm: utilizador.criadoEm,
++    });
++  } catch {
++    return resposta.status(500).json({
++      error: 'Falha ao carregar perfil do utilizador',
++    });
++  }
++};
++
++const atualizarPerfilPerfil = async (pedido, resposta) => {
++  try {
++    const {
++      name: nome,
++      bio: biografia,
++      location: localizacao,
++      urlAvatar,
++      headline: tituloPerfil,
++      github,
++      linkedin,
++      website,
++      urlCapa: capaUrl,
++      ligacoesRedesSociais: socialLigacoes,
++      preferenciaTema: temaPreferencia,
++      ePublico: isPublico,
++      mostrarBiografia: mostrarBiografia,
++      mostrarLocalizacao: mostrarLocalizacao,
++      mostrarRedesSociais: mostrarRedesSociais,
++      mostrarCursos: mostrarCursos,
++    } = pedido.body;
++    let cleanSocialLigacoes;
++    let ligacoesLegadas = [];
++    try {
++      if (socialLigacoes !== undefined) {
++        cleanSocialLigacoes = validarSocialLigacoes(socialLigacoes);
++      } else {
++        ligacoesLegadas = Object.entries({ github, linkedin, website })
++          .filter(([, url]) => url !== undefined)
++          .map(([rede, url]) => [rede, url === null ? null : validarSocialLigacoes({ [rede]: url })[rede]]);
++      }
++    } catch (erro) {
++      return resposta.status(400).json({ error: erro.message });
++    }
++
++    if (
++      nome !== undefined &&
++      (typeof nome !== 'string' || !nome.trim() || nome.trim().length > 100)
++    ) {
++      return resposta.status(400).json({
++        error: 'O nome deve ter entre 1 e 100 caracteres.',
++      });
++    }
++
++    for (const [label, valor, limite] of [
++      ['Biografia', biografia, 500],
++      ['Título', tituloPerfil, 120],
++      ['Localização', localizacao, 100],
++    ]) {
++      if (valor !== undefined && (typeof valor !== 'string' || valor.length > limite))
++        return resposta.status(400).json({
++          error: label + ': limite de ' + limite + ' caracteres.',
++        });
++    }
++
++    const agora = new Date().toISOString();
++    if (urlAvatar !== undefined && !isSeguroImagem(urlAvatar))
++      return resposta.status(400).json({
++        error: 'Imagem de perfil inválida. Use JPG, PNG ou WebP, ou um link http/https.',
++      });
++    if (capaUrl !== undefined && !isSeguroCapa(capaUrl))
++      return resposta.status(400).json({
++        error: 'Capa inválida. Use uma imagem, uma cor ou um dos gradientes disponíveis.',
++      });
++    for (const valor of [
++      isPublico,
++      mostrarBiografia,
++      mostrarLocalizacao,
++      mostrarRedesSociais,
++      mostrarCursos,
++    ])
++      if (valor !== undefined && ![true, false, 0, 1].includes(valor))
++        return resposta.status(400).json({
++          error: 'Opção de privacidade inválida.',
++        });
++    await transacao(async () => {
++      await Perfil.atualizarUtilizadoresPorAtualizadoEmAndId([
++        nome || null,
++        biografia !== undefined ? 1 : 0,
++        biografia ?? null,
++        localizacao !== undefined ? 1 : 0,
++        localizacao ?? null,
++        urlAvatar !== undefined ? 1 : 0,
++        urlAvatar || null,
++        agora,
++        pedido.user.id,
++      ]);
++
++      const perfilExists = await Perfil.procurarPerfilExistsPorIdUtilizador([pedido.user.id]);
++      if (perfilExists) {
++        await Perfil.atualizarPerfisPorIdUtilizador([
++          tituloPerfil !== undefined ? 1 : 0,
++          tituloPerfil ?? null,
++          capaUrl !== undefined ? 1 : 0,
++          capaUrl || null,
++          temaPreferencia || null,
++          isPublico !== undefined ? (isPublico ? 1 : 0) : null,
++          mostrarBiografia !== undefined ? (mostrarBiografia ? 1 : 0) : null,
++          mostrarLocalizacao !== undefined ? (mostrarLocalizacao ? 1 : 0) : null,
++          mostrarRedesSociais !== undefined ? (mostrarRedesSociais ? 1 : 0) : null,
++          mostrarCursos !== undefined ? (mostrarCursos ? 1 : 0) : null,
++          pedido.user.id,
++        ]);
++      } else {
++        await Perfil.inserirPerfis([
++          `prof-${pedido.user.id}`,
++          pedido.user.id,
++          tituloPerfil ?? null,
++          capaUrl ?? null,
++          temaPreferencia || 'light',
++          isPublico !== undefined ? (isPublico ? 1 : 0) : 1,
++          mostrarBiografia !== undefined ? (mostrarBiografia ? 1 : 0) : 1,
++          mostrarLocalizacao !== undefined ? (mostrarLocalizacao ? 1 : 0) : 1,
++          mostrarRedesSociais !== undefined ? (mostrarRedesSociais ? 1 : 0) : 1,
++          mostrarCursos !== undefined ? (mostrarCursos ? 1 : 0) : 1,
++        ]);
++      }
++
++      if (cleanSocialLigacoes !== undefined)
++        await guardarPerfilSocialLigacoes(pedido.user.id, cleanSocialLigacoes);
++      else if (ligacoesLegadas.length)
++        await atualizarPerfilSocialLegado(pedido.user.id, ligacoesLegadas);
++    });
++
++    const atualizado = await Perfil.procurarAtualizadoPorId([pedido.user.id]);
++
++    return resposta.json({
++      user: {
++        ...atualizado,
++        profile: {
++          ligacoesRedesSociais: await obterPerfilSocialLigacoes(pedido.user.id),
++          headline: atualizado?.headline,
++          website: atualizado?.website,
++          github: atualizado?.github,
++          linkedin: atualizado?.linkedin,
++          urlCapa: atualizado?.urlCapa,
++          preferenciaTema: atualizado?.preferenciaTema,
++          ePublico: atualizado?.ePublico !== 0 ? 1 : 0,
++          mostrarBiografia: atualizado?.mostrarBiografia !== 0 ? 1 : 0,
++          mostrarLocalizacao: atualizado?.mostrarLocalizacao !== 0 ? 1 : 0,
++          mostrarRedesSociais: atualizado?.mostrarRedesSociais !== 0 ? 1 : 0,
++          mostrarCursos: atualizado?.mostrarCursos !== 0 ? 1 : 0,
++        },
++      },
++    });
++  } catch (erro) {
++    console.error('Falha ao atualizar perfil:', erro.message);
++
++    return resposta.status(500).json({
++      error: 'Falha ao atualizar perfil',
++    });
++  }
++};
++
++const enviarPerfilPerfilClearCampo = async (pedido, resposta) => {
++  try {
++    const { field: campo } = pedido.body;
++    if (!['urlAvatar', 'urlCapa'].includes(campo))
++      return resposta.status(400).json({
++        error: 'Campo inválido',
++      });
++    const agora = new Date().toISOString();
++    if (campo === 'urlAvatar') {
++      await Perfil.atualizarUtilizadoresPorAtualizadoEmAndIdParaEnviarPerfilPerfilClearCampo([
++        agora,
++        pedido.user.id,
++      ]);
++    } else {
++      await Perfil.atualizarPerfisPorIdUtilizadorParaEnviarPerfilPerfilClearCampo([pedido.user.id]);
++    }
++
++    return resposta.json({
++      success: true,
++    });
++  } catch {
++    return resposta.status(500).json({
++      error: 'Falha ao limpar campo',
++    });
++  }
++};
++
++exports.obterPerfilUtilizadorPorIdentificador = obterPerfilUtilizadorPorIdentificador;
++exports.atualizarPerfilPerfil = atualizarPerfilPerfil;
++exports.enviarPerfilPerfilClearCampo = enviarPerfilPerfilClearCampo;
+diff --git a/backend/src/controllers/social.controller.js b/backend/src/controllers/social.controller.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..851b0d3b46ac23a0c94a89a1eb290c843222cad9
+--- /dev/null
++++ b/backend/src/controllers/social.controller.js
+@@ -0,0 +1,590 @@
++const Social = require('../models/social.js');
++const { assincronoMap } = require('../utils/asyncCollections.js');
++const { transacao } = require('../database/connection.js');
++const obterSocialAmigos = async (pedido, resposta) => {
++  try {
++    const utilizadorId = pedido.user.id;
++    const aceiteAmizades = await Social.listarAceiteAmizadesPorRequesterIdAndAddresseeId([
++      utilizadorId,
++      utilizadorId,
++      utilizadorId,
++    ]);
++    const amigos = (
++      await assincronoMap(aceiteAmizades, async (f) => {
++        const u = await Social.procurarUPorId([f.friendId]);
++
++        return {
++          friendshipId: f.friendshipId,
++          friendsSince: f.friendsSince,
++          user: u,
++        };
++      })
++    ).filter((f) => f.user);
++    const recebida = await Social.listarRecebidaPorAddresseeId([utilizadorId]);
++    const enviada = await Social.listarEnviadaPorRequesterId([utilizadorId]);
++
++    return resposta.json({
++      friends: amigos,
++      incoming: recebida.map((r) => ({
++        friendshipId: r.friendshipId,
++        criadoEm: r.criadoEm,
++        user: {
++          id: r.user_id,
++          name: r.name,
++          username: r.username,
++          urlAvatar: r.urlAvatar,
++          role: r.role,
++        },
++      })),
++      outgoing: enviada.map((r) => ({
++        friendshipId: r.friendshipId,
++        criadoEm: r.criadoEm,
++        user: {
++          id: r.user_id,
++          name: r.name,
++          username: r.username,
++          urlAvatar: r.urlAvatar,
++          role: r.role,
++        },
++      })),
++    });
++  } catch (erro) {
++    console.error('Friends fetch error:', erro);
++
++    return resposta.status(500).json({
++      error: 'Falha ao obter lista de amigos',
++    });
++  }
++};
++
++const enviarSocialAmigosRequestPorDestinoUtilizadorId = async (pedido, resposta) => {
++  try {
++    const idSolicitante = pedido.user.id;
++    const { targetUserId: destinoUtilizadorId } = pedido.params;
++    const agora = new Date().toISOString();
++    if (idSolicitante === destinoUtilizadorId) {
++      return resposta.status(400).json({
++        error: 'Não pode enviar pedido de amizade para si próprio',
++      });
++    }
++
++    const destinoUtilizador = await Social.procurarDestinoUtilizadorPorId([destinoUtilizadorId]);
++    if (!destinoUtilizador) {
++      return resposta.status(404).json({
++        error: 'Utilizador não encontrado',
++      });
++    }
++
++    const existente = await Social.procurarExistentePorRequesterIdAndAddresseeId([
++      idSolicitante,
++      destinoUtilizadorId,
++      destinoUtilizadorId,
++      idSolicitante,
++    ]);
++    if (existente) {
++      if (existente.status === 'ACCEPTED') {
++        return resposta.json({
++          message: 'Já são amigos!',
++          status: 'ACCEPTED',
++        });
++      }
++
++      if (existente.status === 'PENDING') {
++        if (existente.idSolicitante === destinoUtilizadorId) {
++          await Social.atualizarAmizadesPorAtualizadoAtAndId([agora, existente.id]);
++
++          return resposta.json({
++            message: 'Pedido de amizade aceite com sucesso!',
++            status: 'ACCEPTED',
++          });
++        }
++
++        return resposta.json({
++          message: 'Pedido de amizade já se encontra pendente',
++          status: 'PENDING',
++        });
++      }
++    }
++
++    const amizadeId = `fr-${Date.now()}`;
++
++    await transacao(async () => {
++      await Social.inserirAmizades([amizadeId, idSolicitante, destinoUtilizadorId, agora, agora]);
++      await Social.inserirNotificacoes([
++        `notif-${Date.now()}`,
++        destinoUtilizadorId,
++        'Novo Pedido de Amizade',
++        `${pedido.user.username} enviou-lhe um pedido de amizade.`,
++        agora,
++      ]);
++    });
++
++    return resposta.status(201).json({
++      message: 'Pedido de amizade enviado com sucesso!',
++      friendshipId: amizadeId,
++      status: 'PENDING',
++    });
++  } catch (erro) {
++    console.error('Friend request error:', erro);
++
++    return resposta.status(500).json({
++      error: 'Falha ao enviar pedido de amizade',
++    });
++  }
++};
++
++const enviarSocialAmigosAceitarPorAmizadeId = async (pedido, resposta) => {
++  try {
++    const { friendshipId: amizadeId } = pedido.params;
++    const utilizadorId = pedido.user.id;
++    const agora = new Date().toISOString();
++    const amizade = await Social.procurarAmizadePorId([amizadeId]);
++    if (!amizade) {
++      return resposta.status(404).json({
++        error: 'Pedido de amizade não encontrado',
++      });
++    }
++
++    if (amizade.idDestinatario !== utilizadorId) {
++      return resposta.status(403).json({
++        error: 'Não tem permissão para responder a este pedido',
++      });
++    }
++
++    await Social.atualizarAmizadesPorAtualizadoAtAndId([agora, amizadeId]);
++
++    const outroUtilizadorId =
++      amizade.idSolicitante === utilizadorId ? amizade.idDestinatario : amizade.idSolicitante;
++
++    await Social.inserirNotificacoes([
++      `notif-${Date.now()}`,
++      outroUtilizadorId,
++      'Pedido de Amizade Aceite!',
++      `${pedido.user.username} aceitou o seu pedido de amizade. Agora podem trocar mensagens diretas.`,
++      agora,
++    ]);
++
++    return resposta.json({
++      message: 'Amizade aceite com sucesso!',
++      status: 'ACCEPTED',
++    });
++  } catch {
++    return resposta.status(500).json({
++      error: 'Falha ao aceitar amizade',
++    });
++  }
++};
++
++const enviarSocialAmigosRejeitarPorAmizadeId = async (pedido, resposta) => {
++  try {
++    const { friendshipId: amizadeId } = pedido.params;
++    const utilizadorId = pedido.user.id;
++    const amizade = await Social.procurarAmizadePorId([amizadeId]);
++    if (!amizade) {
++      return resposta.status(404).json({
++        error: 'Pedido não encontrado',
++      });
++    }
++
++    if (amizade.idDestinatario !== utilizadorId && amizade.idSolicitante !== utilizadorId) {
++      return resposta.status(403).json({
++        error: 'Sem permissão',
++      });
++    }
++
++    await Social.eliminarAmizadesPorId([amizadeId]);
++
++    return resposta.json({
++      message: 'Pedido removido com sucesso.',
++    });
++  } catch {
++    return resposta.status(500).json({
++      error: 'Falha ao rejeitar pedido',
++    });
++  }
++};
++
++const eliminarSocialAmigosRemoverPorDestinoUtilizadorId = async (pedido, resposta) => {
++  try {
++    const utilizadorId = pedido.user.id;
++    const { targetUserId: destinoUtilizadorId } = pedido.params;
++
++    await Social.eliminarAmizadesPorRequesterIdAndAddresseeId([
++      utilizadorId,
++      destinoUtilizadorId,
++      destinoUtilizadorId,
++      utilizadorId,
++    ]);
++
++    return resposta.json({
++      message: 'Amigo removido com sucesso.',
++    });
++  } catch {
++    return resposta.status(500).json({
++      error: 'Falha ao remover amigo',
++    });
++  }
++};
++
++const enviarSocialFollowPorDestinoUtilizadorId = async (pedido, resposta) => {
++  try {
++    const seguidorId = pedido.user.id;
++    const { targetUserId: destinoUtilizadorId } = pedido.params;
++    const agora = new Date().toISOString();
++    if (seguidorId === destinoUtilizadorId) {
++      return resposta.status(400).json({
++        error: 'Não pode seguir o seu próprio perfil',
++      });
++    }
++
++    const destinoUtilizador =
++      await Social.procurarDestinoUtilizadorPorIdParaEnviarSocialFollowPorDestinoUtilizadorId([
++        destinoUtilizadorId,
++      ]);
++    if (!destinoUtilizador) {
++      return resposta.status(404).json({
++        error: 'Utilizador não encontrado',
++      });
++    }
++
++    const existente = await Social.procurarExistentePorSeguidorIdAndSeguidosId([
++      seguidorId,
++      destinoUtilizadorId,
++    ]);
++    if (existente) {
++      return resposta.json({
++        message: 'Já está a seguir este utilizador',
++        isFollowing: true,
++      });
++    }
++
++    const followId = `fol-${Date.now()}`;
++
++    await transacao(async () => {
++      await Social.inserirSeguidores([followId, seguidorId, destinoUtilizadorId, agora]);
++      await Social.inserirNotificacoesParaLookup([
++        `notif-${Date.now()}`,
++        destinoUtilizadorId,
++        'Novo Seguidor',
++        `${pedido.user.username} começou a seguir o seu perfil.`,
++        `/perfil/${pedido.user.username}`,
++        agora,
++      ]);
++    });
++
++    return resposta.status(201).json({
++      message: 'A seguir utilizador!',
++      isFollowing: true,
++    });
++  } catch {
++    return resposta.status(500).json({
++      error: 'Falha ao seguir utilizador',
++    });
++  }
++};
++
++const enviarSocialUnfollowPorDestinoUtilizadorId = async (pedido, resposta) => {
++  try {
++    const seguidorId = pedido.user.id;
++    const { targetUserId: destinoUtilizadorId } = pedido.params;
++
++    await Social.eliminarSeguidoresPorSeguidorIdAndSeguidosId([seguidorId, destinoUtilizadorId]);
++
++    return resposta.json({
++      message: 'Deixou de seguir o utilizador.',
++      isFollowing: false,
++    });
++  } catch {
++    return resposta.status(500).json({
++      error: 'Falha ao deixar de seguir',
++    });
++  }
++};
++
++const obterSocialSeguidoresPorUtilizadorId = async (pedido, resposta) => {
++  try {
++    const { idUtilizador: utilizadorId } = pedido.params;
++    const seguidores = await Social.listarSeguidoresPorSeguidosId([utilizadorId]);
++
++    return resposta.json({
++      followers: seguidores,
++      count: seguidores.length,
++    });
++  } catch {
++    return resposta.status(500).json({
++      error: 'Falha ao obter seguidores',
++    });
++  }
++};
++
++const obterSocialSeguidosPorUtilizadorId = async (pedido, resposta) => {
++  try {
++    const { idUtilizador: utilizadorId } = pedido.params;
++    const seguidos = await Social.listarSeguidosPorSeguidorId([utilizadorId]);
++
++    return resposta.json({
++      following: seguidos,
++      count: seguidos.length,
++    });
++  } catch {
++    return resposta.status(500).json({
++      error: 'Falha ao obter lista de a seguir',
++    });
++  }
++};
++
++const obterSocialEstadoPorDestinoUtilizadorId = async (pedido, resposta) => {
++  try {
++    const utilizadorId = pedido.user.id;
++    const { targetUserId: destinoUtilizadorId } = pedido.params;
++    const follow = await Social.procurarExistentePorSeguidorIdAndSeguidosId([
++      utilizadorId,
++      destinoUtilizadorId,
++    ]);
++    const amizade = await Social.procurarExistentePorRequesterIdAndAddresseeId([
++      utilizadorId,
++      destinoUtilizadorId,
++      destinoUtilizadorId,
++      utilizadorId,
++    ]);
++    const seguidoresContar =
++      ((await Social.contarSeguidoresPorSeguidosId([destinoUtilizadorId])) || {}).c || 0;
++    const seguidosContar =
++      ((await Social.contarSeguidoresPorSeguidorId([destinoUtilizadorId])) || {}).c || 0;
++    const amigosContar =
++      (
++        (await Social.contarAmizadesPorRequesterIdAndAddresseeId([
++          destinoUtilizadorId,
++          destinoUtilizadorId,
++        ])) || {}
++      ).c || 0;
++
++    return resposta.json({
++      isFollowing: !!follow,
++      friendshipStatus: amizade ? amizade.status : 'NONE',
++      isRequester: amizade ? amizade.idSolicitante === utilizadorId : false,
++      friendshipId: amizade ? amizade.id : null,
++      followersCount: seguidoresContar,
++      followingCount: seguidosContar,
++      friendsCount: amigosContar,
++    });
++  } catch {
++    return resposta.status(500).json({
++      error: 'Falha ao verificar estado social',
++    });
++  }
++};
++
++const obterSocialUtilizadoresPesquisar = async (pedido, resposta) => {
++  try {
++    const { query: consultar } = pedido.query;
++    const utilizadorId = pedido.user?.id || null;
++    if (!consultar || String(consultar).trim().length < 1) {
++      const utilizadores2 = utilizadorId
++        ? await Social.listarUtilizadores([utilizadorId])
++        : await Social.listarUtilizadoresParaObterSocialUtilizadoresPesquisar();
++
++      return resposta.json(utilizadores2);
++    }
++
++    const pesquisarTerm = `%${String(consultar).trim()}%`;
++    const utilizadores = utilizadorId
++      ? await Social.listarUtilizadoresPorNomeAndNomeUtilizador([
++          utilizadorId,
++          pesquisarTerm,
++          pesquisarTerm,
++        ])
++      : await Social.listarUtilizadoresPorNomeAndNomeUtilizadorParaObterSocialUtilizadoresPesquisar(
++          [pesquisarTerm, pesquisarTerm],
++        );
++
++    return resposta.json(utilizadores);
++  } catch {
++    return resposta.status(500).json({
++      error: 'Falha ao pesquisar utilizadores',
++    });
++  }
++};
++
++const obterSocialMensagemDiretaConversas = async (pedido, resposta) => {
++  try {
++    const utilizadorId = pedido.user.id;
++    const participantes = await Social.listarParticipantesPorRemetenteIdAndDestinatarioId([
++      utilizadorId,
++      utilizadorId,
++      utilizadorId,
++    ]);
++    const conversas = (
++      await assincronoMap(participantes, async (p) => {
++        const participante = await Social.procurarUPorId([p.peerId]);
++        const ultimaMensagem = await Social.procurarUltimaMensagemPorRemetenteIdAndDestinatarioId([
++          utilizadorId,
++          p.peerId,
++          p.peerId,
++          utilizadorId,
++        ]);
++        const naoLidasContar =
++          (
++            (await Social.contarDiretaMensagensPorRemetenteIdAndDestinatarioId([
++              p.peerId,
++              utilizadorId,
++            ])) || {}
++          ).c || 0;
++
++        return {
++          peer: participante,
++          lastMessage: ultimaMensagem,
++          unreadCount: naoLidasContar,
++        };
++      })
++    ).filter((c) => c.peer);
++
++    conversas.sort((a, b) => {
++      const tA = new Date(a.lastMessage?.criadoEm || 0).getTime();
++      const tB = new Date(b.lastMessage?.criadoEm || 0).getTime();
++
++      return tB - tA;
++    });
++
++    return resposta.json(conversas);
++  } catch (erro) {
++    console.error('DM conversations error:', erro);
++
++    return resposta.status(500).json({
++      error: 'Falha ao obter conversas',
++    });
++  }
++};
++
++const obterSocialMensagemDiretaMensagensPorDestinoUtilizadorId = async (pedido, resposta) => {
++  try {
++    const utilizadorId = pedido.user.id;
++    const { targetUserId: destinoUtilizadorId } = pedido.params;
++
++    await Social.atualizarDiretaMensagensPorRemetenteIdAndDestinatarioId([
++      destinoUtilizadorId,
++      utilizadorId,
++    ]);
++
++    const mensagens = await Social.listarMensagensPorRemetenteIdAndDestinatarioId([
++      utilizadorId,
++      destinoUtilizadorId,
++      destinoUtilizadorId,
++      utilizadorId,
++    ]);
++    const participante = await Social.procurarUPorId([destinoUtilizadorId]);
++    const formatted = mensagens.map((m) => ({
++      id: m.id,
++      idRemetente: m.idRemetente,
++      idDestinatarioMensagem: m.idDestinatarioMensagem,
++      content: m.content,
++      estaLida: m.estaLida === 1,
++      criadoEm: m.criadoEm,
++      sender: {
++        id: m.user_id,
++        name: m.user_name,
++        username: m.user_username,
++        urlAvatar: m.user_avatarUrl,
++        role: m.user_role,
++      },
++    }));
++
++    return resposta.json({
++      peer: participante,
++      messages: formatted,
++    });
++  } catch (erro) {
++    console.error('DM history error:', erro);
++
++    return resposta.status(500).json({
++      error: 'Falha ao obter histórico de mensagens',
++    });
++  }
++};
++
++const enviarSocialMensagemDiretaEnviar = async (pedido, resposta) => {
++  try {
++    const remetenteId = pedido.user.id;
++    const { idDestinatarioMensagem: destinatarioId, content: conteudo } = pedido.body;
++    const agora = new Date().toISOString();
++    if (
++      typeof destinatarioId !== 'string' ||
++      destinatarioId.length > 180 ||
++      typeof conteudo !== 'string' ||
++      !conteudo.trim() ||
++      conteudo.length > 4000
++    ) {
++      return resposta.status(400).json({
++        error: 'Destinatário e conteúdo são obrigatórios',
++      });
++    }
++
++    if (remetenteId === destinatarioId) {
++      return resposta.status(400).json({
++        error: 'Não pode enviar mensagens diretas para si próprio',
++      });
++    }
++
++    const destinatario =
++      await Social.procurarDestinoUtilizadorPorIdParaEnviarSocialFollowPorDestinoUtilizadorId([
++        destinatarioId,
++      ]);
++    if (!destinatario) {
++      return resposta.status(404).json({
++        error: 'Destinatário não encontrado',
++      });
++    }
++
++    const mensagemDiretaId = `dm-${Date.now()}-${Math.random().toString(36).substr(2, 6)}`;
++
++    await Social.inserirDiretaMensagens([
++      mensagemDiretaId,
++      remetenteId,
++      destinatarioId,
++      conteudo.trim(),
++      agora,
++    ]);
++
++    const remetente = await Social.procurarRemetentePorId([remetenteId]);
++    const mensagemDiretaResponse = {
++      id: mensagemDiretaId,
++      idRemetente: remetenteId,
++      idDestinatarioMensagem: destinatarioId,
++      content: conteudo.trim(),
++      estaLida: false,
++      criadoEm: agora,
++      sender: remetente,
++    };
++    const io = pedido.app.get('io');
++    if (io) {
++      io.to(`user_${destinatarioId}`).emit('direct-message', mensagemDiretaResponse);
++      io.to(`user_${remetenteId}`).emit('direct-message', mensagemDiretaResponse);
++    }
++
++    return resposta.status(201).json(mensagemDiretaResponse);
++  } catch (erro) {
++    console.error('Send DM error:', erro);
++
++    return resposta.status(500).json({
++      error: 'Falha ao enviar mensagem direta',
++    });
++  }
++};
++
++exports.obterSocialAmigos = obterSocialAmigos;
++exports.enviarSocialAmigosRequestPorDestinoUtilizadorId =
++  enviarSocialAmigosRequestPorDestinoUtilizadorId;
++exports.enviarSocialAmigosAceitarPorAmizadeId = enviarSocialAmigosAceitarPorAmizadeId;
++exports.enviarSocialAmigosRejeitarPorAmizadeId = enviarSocialAmigosRejeitarPorAmizadeId;
++exports.eliminarSocialAmigosRemoverPorDestinoUtilizadorId =
++  eliminarSocialAmigosRemoverPorDestinoUtilizadorId;
++exports.enviarSocialFollowPorDestinoUtilizadorId = enviarSocialFollowPorDestinoUtilizadorId;
++exports.enviarSocialUnfollowPorDestinoUtilizadorId = enviarSocialUnfollowPorDestinoUtilizadorId;
++exports.obterSocialSeguidoresPorUtilizadorId = obterSocialSeguidoresPorUtilizadorId;
++exports.obterSocialSeguidosPorUtilizadorId = obterSocialSeguidosPorUtilizadorId;
++exports.obterSocialEstadoPorDestinoUtilizadorId = obterSocialEstadoPorDestinoUtilizadorId;
++exports.obterSocialUtilizadoresPesquisar = obterSocialUtilizadoresPesquisar;
++exports.obterSocialMensagemDiretaConversas = obterSocialMensagemDiretaConversas;
++exports.obterSocialMensagemDiretaMensagensPorDestinoUtilizadorId =
++  obterSocialMensagemDiretaMensagensPorDestinoUtilizadorId;
++exports.enviarSocialMensagemDiretaEnviar = enviarSocialMensagemDiretaEnviar;
+diff --git a/backend/src/database/migrations/001_25_perfis-sociais-e-mensagens-diretas.sql b/backend/src/database/migrations/001_25_perfis-sociais-e-mensagens-diretas.sql
+new file mode 100644
+index 0000000000000000000000000000000000000000..00ab0855cfb9e17eb5733543dc24a00881f9f8c7
+--- /dev/null
++++ b/backend/src/database/migrations/001_25_perfis-sociais-e-mensagens-diretas.sql
+@@ -0,0 +1,104 @@
++CREATE TABLE amizades (
++  id text CONSTRAINT amizades_id_not_null NOT NULL,
++  id_solicitante text CONSTRAINT amizades_id_solicitante_not_null NOT NULL,
++  id_destinatario text CONSTRAINT amizades_id_destinatario_not_null NOT NULL,
++  estado text DEFAULT 'PENDING'::text CONSTRAINT amizades_estado_not_null NOT NULL,
++  criado_em timestamp with time zone CONSTRAINT amizades_criado_em_not_null NOT NULL,
++  atualizado_em timestamp with time zone CONSTRAINT amizades_atualizado_em_not_null NOT NULL
++);
++
++CREATE TABLE mensagens_diretas (
++  id text CONSTRAINT mensagens_diretas_id_not_null NOT NULL,
++  id_remetente text CONSTRAINT mensagens_diretas_id_remetente_not_null NOT NULL,
++  id_destinatario text CONSTRAINT mensagens_diretas_id_destinatario_not_null NOT NULL,
++  conteudo text CONSTRAINT mensagens_diretas_conteudo_not_null NOT NULL,
++  esta_lida boolean DEFAULT false CONSTRAINT mensagens_diretas_esta_lida_not_null NOT NULL,
++  criado_em timestamp with time zone CONSTRAINT mensagens_diretas_criado_em_not_null NOT NULL
++);
++
++CREATE TABLE seguidores (
++  id text CONSTRAINT seguidores_id_not_null NOT NULL,
++  id_seguidor text CONSTRAINT seguidores_id_seguidor_not_null NOT NULL,
++  id_a_seguir text CONSTRAINT seguidores_id_a_seguir_not_null NOT NULL,
++  criado_em timestamp with time zone CONSTRAINT seguidores_criado_em_not_null NOT NULL
++);
++
++ALTER TABLE amizades ADD CONSTRAINT amizades_id_solicitante_id_destinatario_key UNIQUE (id_solicitante, id_destinatario);
++
++ALTER TABLE amizades ADD CONSTRAINT amizades_pkey PRIMARY KEY (id);
++
++ALTER TABLE amizades ADD CONSTRAINT amizades_utilizadores_distintos CHECK ((id_solicitante <> id_destinatario));
++
++ALTER TABLE mensagens_diretas ADD CONSTRAINT mensagens_diretas_pkey PRIMARY KEY (id);
++
++ALTER TABLE seguidores ADD CONSTRAINT seguidores_id_seguidor_id_a_seguir_key UNIQUE (id_seguidor, id_a_seguir);
++
++ALTER TABLE seguidores ADD CONSTRAINT seguidores_pkey PRIMARY KEY (id);
++
++ALTER TABLE seguidores ADD CONSTRAINT seguidores_utilizadores_distintos CHECK ((id_seguidor <> id_a_seguir));
++
++ALTER TABLE amizades ADD CONSTRAINT amizades_id_destinatario_fkey FOREIGN KEY (id_destinatario) REFERENCES utilizadores(id) ON DELETE CASCADE;
++
++ALTER TABLE amizades ADD CONSTRAINT amizades_id_solicitante_fkey FOREIGN KEY (id_solicitante) REFERENCES utilizadores(id) ON DELETE CASCADE;
++
++ALTER TABLE mensagens_diretas ADD CONSTRAINT mensagens_diretas_id_destinatario_fkey FOREIGN KEY (id_destinatario) REFERENCES utilizadores(id) ON DELETE CASCADE;
++
++ALTER TABLE mensagens_diretas ADD CONSTRAINT mensagens_diretas_id_remetente_fkey FOREIGN KEY (id_remetente) REFERENCES utilizadores(id) ON DELETE CASCADE;
++
++ALTER TABLE seguidores ADD CONSTRAINT seguidores_id_a_seguir_fkey FOREIGN KEY (id_a_seguir) REFERENCES utilizadores(id) ON DELETE CASCADE;
++
++ALTER TABLE seguidores ADD CONSTRAINT seguidores_id_seguidor_fkey FOREIGN KEY (id_seguidor) REFERENCES utilizadores(id) ON DELETE CASCADE;
++
++CREATE INDEX mensagens_diretas_conversa_idx ON mensagens_diretas USING btree (id_remetente, id_destinatario, criado_em, id);
++
++CREATE INDEX seguidores_destino_idx ON seguidores USING btree (id_a_seguir, id_seguidor);
++
++CREATE VIEW direct_messages AS
++ SELECT id,
++    id_remetente AS "senderId",
++    id_destinatario AS "receiverId",
++    conteudo AS content,
++    esta_lida::integer AS "isRead",
++    criado_em AS "createdAt"
++   FROM mensagens_diretas;
++
++CREATE VIEW follows AS
++ SELECT id,
++    id_seguidor AS "followerId",
++    id_a_seguir AS "followingId",
++    criado_em AS "createdAt"
++   FROM seguidores;
++
++CREATE VIEW friendships AS
++ SELECT id,
++    id_solicitante AS "requesterId",
++    id_destinatario AS "addresseeId",
++    estado AS status,
++    criado_em AS "createdAt",
++    atualizado_em AS "updatedAt"
++   FROM amizades;
++
++CREATE VIEW consulta_amizades AS
++ SELECT id,
++    "requesterId" AS "idSolicitante",
++    "addresseeId" AS "idDestinatario",
++    status,
++    "createdAt" AS "criadoEm",
++    "updatedAt" AS "atualizadoEm"
++   FROM friendships;
++
++CREATE VIEW consulta_mensagens_diretas AS
++ SELECT id,
++    "senderId" AS "idRemetente",
++    "receiverId" AS "idDestinatarioMensagem",
++    content,
++    "isRead" AS "estaLida",
++    "createdAt" AS "criadoEm"
++   FROM direct_messages;
++
++CREATE VIEW consulta_seguidores AS
++ SELECT id,
++    "followerId" AS "idSeguidor",
++    "followingId" AS "idSeguido",
++    "createdAt" AS "criadoEm"
++   FROM follows;
+diff --git a/backend/src/models/conversation.js b/backend/src/models/conversation.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..d7d9f10ff0050299cc5c16151c4c398342bcdf36
+--- /dev/null
++++ b/backend/src/models/conversation.js
+@@ -0,0 +1,93 @@
++const { consultarTodos, consultarUm, executar } = require('../database/connection.js');
++const Conversa = {
++  listarMensagensPorCanalId(parametros = []) {
++    return consultarTodos(
++      `SELECT m.*,
++              u.id as user_id, u.name as user_name, u.username as user_username, u."urlAvatar" as "user_avatarUrl", u.role as user_role
++       FROM consulta_mensagens m
++       JOIN consulta_utilizadores u ON m."idUtilizador" = u.id
++       WHERE m."idCanal" = $1
++       ORDER BY m."criadoEm" ASC
++       LIMIT 100`,
++      parametros,
++    );
++  },
++  procurarParentPorIdAndCanalId(parametros = []) {
++    return consultarUm(
++      'SELECT m.id, m.content, u.username FROM consulta_mensagens m JOIN consulta_utilizadores u ON m."idUtilizador" = u.id WHERE m.id = $1 AND m."idCanal" = $2',
++      parametros,
++    );
++  },
++  procurarResolucoesMensagensPorIdMensagem(parametros = []) {
++    return consultarUm(
++      'SELECT id_mensagem FROM resolucoes_mensagens WHERE id_mensagem=$1',
++      parametros,
++    );
++  },
++  procurarCanalInfoPorId(parametros = []) {
++    return consultarUm(
++      `SELECT c."estaBloqueado", c."modoAcesso", c.type, c."idEspaco", s."idProprietario"
++       FROM consulta_canais c
++       LEFT JOIN consulta_espacos s ON s.id = c."idEspaco"
++       WHERE c.id = $1`,
++      parametros,
++    );
++  },
++  procurarCursosPorEspacoIdAndFormadorIdAndUtilizadorId(parametros = []) {
++    return consultarUm(
++      `SELECT c.id FROM consulta_cursos c
++         LEFT JOIN consulta_colaboradores_curso cc ON cc."idCurso" = c.id
++         WHERE c."idEspaco" = $1 AND (c."idFormador" = $2 OR cc."idUtilizador" = $3)
++         LIMIT 1`,
++      parametros,
++    );
++  },
++  procurarMensagensPorIdAndCanalId(parametros = []) {
++    return consultarUm(
++      'SELECT id FROM consulta_mensagens WHERE id = $1 AND "idCanal" = $2',
++      parametros,
++    );
++  },
++  inserirMensagens(parametros = []) {
++    return executar(
++      `INSERT INTO mensagens (id, id_canal, id_utilizador, conteudo, id_pai, esta_afixado, criado_em, atualizado_em)
++       VALUES ($1, $2, $3, $4, $5, false, $6, $7)`,
++      parametros,
++    );
++  },
++  procurarUtilizadorPorId(parametros = []) {
++    return consultarUm(
++      'SELECT id, name, username, "urlAvatar", role FROM consulta_utilizadores WHERE id = $1',
++      parametros,
++    );
++  },
++  procurarMensagemPorId(parametros = []) {
++    return consultarUm(
++      'SELECT "idCanal", "estaAfixada" FROM consulta_mensagens WHERE id = $1',
++      parametros,
++    );
++  },
++  procurarCanalPorId(parametros = []) {
++    return consultarUm('SELECT "idEspaco" FROM consulta_canais WHERE id = $1', parametros);
++  },
++  atualizarMensagensPorIsAfixadoAndId(parametros = []) {
++    return executar('UPDATE mensagens SET esta_afixado = $1 WHERE id = $2', parametros);
++  },
++  procurarMensagemPorIdParaEnviarConversaMensagensPorMensagemIdResolver(parametros = []) {
++    return consultarUm(
++      'SELECT m.id,c."idEspaco" FROM consulta_mensagens m JOIN consulta_canais c ON c.id=m."idCanal" WHERE m.id=$1',
++      parametros,
++    );
++  },
++  eliminarResolucoesMensagensPorIdMensagem(parametros = []) {
++    return executar('DELETE FROM resolucoes_mensagens WHERE id_mensagem=$1', parametros);
++  },
++  inserirResolucoesMensagens(parametros = []) {
++    return executar(
++      'INSERT INTO resolucoes_mensagens(id_mensagem,id_utilizador,resolvido_em) VALUES($1,$2,$3)',
++      parametros,
++    );
++  },
++};
++
++module.exports = Conversa;
+diff --git a/backend/src/models/notification.js b/backend/src/models/notification.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..b76a45e6a61abc28d70cbdb2cc3e76a5d06e199b
+--- /dev/null
++++ b/backend/src/models/notification.js
+@@ -0,0 +1,20 @@
++const { consultarTodos, executar } = require('../database/connection.js');
++const Notificacao = {
++  listarNotificacoesPorUtilizadorId(parametros = []) {
++    return consultarTodos(
++      'SELECT * FROM consulta_notificacoes WHERE "idUtilizador" = $1 ORDER BY "criadoEm" DESC LIMIT 50',
++      parametros,
++    );
++  },
++  atualizarNotificacoesPorUtilizadorId(parametros = []) {
++    return executar('UPDATE notificacoes SET esta_lida = true WHERE id_utilizador = $1', parametros);
++  },
++  atualizarNotificacoesPorIdAndUtilizadorId(parametros = []) {
++    return executar(
++      'UPDATE notificacoes SET esta_lida = true WHERE id = $1 AND id_utilizador = $2',
++      parametros,
++    );
++  },
++};
++
++module.exports = Notificacao;
+diff --git a/backend/src/models/profile.js b/backend/src/models/profile.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..4a27c6d1db72d7fe1c686246d510acb68739c0d9
+--- /dev/null
++++ b/backend/src/models/profile.js
+@@ -0,0 +1,94 @@
++const {
++  consultarUm,
++  consultarTodos,
++  executar,
++  query: consultar,
++} = require('../database/connection.js');
++const Perfil = {
++  procurarUtilizadorPorId(parametros = []) {
++    return consultarUm(
++      `SELECT u.id, u.name, u.username, u.role, u."urlAvatar", u.bio, u.location,
++             u."criadoEm",
++             p.headline, p.website, p.github, p.linkedin, p."urlCapa", p."preferenciaTema",
++             p."ePublico", p."mostrarBiografia", p."mostrarLocalizacao",
++             p."mostrarRedesSociais", p."mostrarCursos"
++      FROM consulta_utilizadores u
++      LEFT JOIN consulta_perfis p ON u.id = p."idUtilizador"
++      WHERE LOWER(u.username) = $1 OR u.id = $2`,
++      parametros,
++    );
++  },
++  listarInscricaoRegistosPorUtilizadorId(parametros = []) {
++    return consultarTodos(
++      `SELECT e.id as "idInscricao", e."percentagemProgresso", e."concluidoEm", e."estaOculto",
++                c.id, c.title, c.slug, c.description, c.category, c."urlMiniatura", c."urlCapa", c."duracaoHoras"
++         FROM consulta_inscricoes e
++         JOIN consulta_cursos c ON e."idCurso" = c.id
++         WHERE e."idUtilizador" = $1
++         ORDER BY e."inscritoEm" DESC`,
++      parametros,
++    );
++  },
++  atualizarUtilizadoresPorAtualizadoEmAndId(parametros = []) {
++    return executar(
++      `UPDATE utilizadores SET
++          nome = COALESCE($1, nome),
++          biografia = CASE WHEN $2 = 1 THEN $3 ELSE biografia END,
++          localizacao = CASE WHEN $4 = 1 THEN $5 ELSE localizacao END,
++          url_avatar = CASE WHEN $6 = 1 THEN $7 ELSE url_avatar END,
++          atualizado_em = $8
++         WHERE id = $9`,
++      parametros,
++    );
++  },
++  procurarPerfilExistsPorIdUtilizador(parametros = []) {
++    return consultarUm('SELECT id FROM perfis WHERE id_utilizador = $1', parametros);
++  },
++  atualizarPerfisPorIdUtilizador(parametros = []) {
++    return executar(
++      `UPDATE perfis SET
++          titulo_perfil = CASE WHEN $1 = 1 THEN $2 ELSE titulo_perfil END,
++          url_banner = CASE WHEN $3 = 1 THEN $4 ELSE url_banner END,
++          preferencia_tema = COALESCE($5, preferencia_tema),
++          e_publico = COALESCE($6, e_publico),
++          mostrar_biografia = COALESCE($7, mostrar_biografia),
++          mostrar_localizacao = COALESCE($8, mostrar_localizacao),
++          mostrar_redes_sociais = COALESCE($9, mostrar_redes_sociais),
++          mostrar_cursos = COALESCE($10, mostrar_cursos)
++          WHERE id_utilizador = $11`,
++      parametros,
++    );
++  },
++  inserirPerfis(parametros = []) {
++    return executar(
++      `INSERT INTO perfis
++          (id, id_utilizador, titulo_perfil, url_banner, preferencia_tema,
++           e_publico, mostrar_biografia, mostrar_localizacao, mostrar_redes_sociais, mostrar_cursos)
++          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
++      parametros,
++    );
++  },
++  procurarAtualizadoPorId(parametros = []) {
++    return consultarUm(
++      `SELECT u.id, u.email, u.username, u.name, u.role, u."urlAvatar", u.bio, u.location,
++             u."estaSuspenso", u."criadoEm", u."atualizadoEm",
++             p.headline, p.website, p.github, p.linkedin, p."urlCapa", p."preferenciaTema",
++             p."ePublico", p."mostrarBiografia", p."mostrarLocalizacao",
++             p."mostrarRedesSociais", p."mostrarCursos"
++      FROM consulta_utilizadores u LEFT JOIN consulta_perfis p ON u.id = p."idUtilizador"
++      WHERE u.id = $1`,
++      parametros,
++    );
++  },
++  atualizarUtilizadoresPorAtualizadoEmAndIdParaEnviarPerfilPerfilClearCampo(parametros = []) {
++    return executar(
++      'UPDATE utilizadores SET url_avatar = NULL, atualizado_em = $1 WHERE id = $2',
++      parametros,
++    );
++  },
++  atualizarPerfisPorIdUtilizadorParaEnviarPerfilPerfilClearCampo(parametros = []) {
++    return executar('UPDATE perfis SET url_banner = NULL WHERE id_utilizador = $1', parametros);
++  },
++};
++
++module.exports = Perfil;
+diff --git a/backend/src/models/profileSocialLinks.js b/backend/src/models/profileSocialLinks.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..fc16e6360917e5908a4617058c5253ffda8631db
+--- /dev/null
++++ b/backend/src/models/profileSocialLinks.js
+@@ -0,0 +1,88 @@
++const { consultarTodos, executar } = require('../database/connection.js');
++const SUPPORTED = new Set([
++  'website',
++  'github',
++  'linkedin',
++  'instagram',
++  'twitter',
++  'youtube',
++  'tiktok',
++  'twitch',
++  'discord',
++  'facebook',
++]);
++
++function validarSocialLigacoes(entrada) {
++  if (!entrada || typeof entrada !== 'object' || Array.isArray(entrada))
++    throw new Error('As redes sociais devem ser um objeto.');
++  const resultado = {};
++  for (const [chave, raw] of Object.entries(entrada)) {
++    if (!SUPPORTED.has(chave)) throw new Error('Rede social não suportada.');
++    if (typeof raw !== 'string' || raw.length > 500)
++      throw new Error('Cada link deve ter até 500 caracteres.');
++    const valor = raw.trim();
++    if (!valor) continue;
++    let url;
++    try {
++      url = new URL(valor);
++    } catch {
++      throw new Error('Introduza links http ou https válidos.');
++    }
++
++    if (
++      !['http:', 'https:'].includes(url.protocol) ||
++      !url.hostname.includes('.') ||
++      url.username ||
++      url.password ||
++      /\s/.test(valor)
++    ) {
++      throw new Error('Introduza links http ou https válidos.');
++    }
++
++    resultado[chave] = url.href;
++  }
++
++  return resultado;
++}
++
++async function obterPerfilSocialLigacoes(utilizadorId) {
++  const registos = await consultarTodos(
++    'SELECT rede, url FROM perfil_ligacoes WHERE id_utilizador = $1',
++    [utilizadorId],
++  );
++  const ligacoes = {};
++  for (const { rede, url } of registos) {
++    try {
++      Object.assign(ligacoes, validarSocialLigacoes({ [rede]: url }));
++    } catch {}
++  }
++  return ligacoes;
++}
++
++async function guardarPerfilSocialLigacoes(utilizadorId, ligacoes) {
++  await executar('DELETE FROM perfil_ligacoes WHERE id_utilizador = $1', [utilizadorId]);
++  await executar(
++    `INSERT INTO perfil_ligacoes (id_utilizador, rede, url)
++     SELECT $1, key, value FROM jsonb_each_text($2::jsonb)`,
++    [utilizadorId, JSON.stringify(ligacoes)],
++  );
++}
++
++async function atualizarPerfilSocialLegado(utilizadorId, entradas) {
++  for (const [rede, url] of entradas) {
++    if (!url) {
++      await executar('DELETE FROM perfil_ligacoes WHERE id_utilizador = $1 AND rede = $2', [utilizadorId, rede]);
++    } else {
++      await executar(
++        `INSERT INTO perfil_ligacoes (id_utilizador, rede, url) VALUES ($1, $2, $3)
++         ON CONFLICT (id_utilizador, rede) DO UPDATE SET url = excluded.url`,
++        [utilizadorId, rede, url],
++      );
++    }
++  }
++}
++
++exports.validarSocialLigacoes = validarSocialLigacoes;
++exports.obterPerfilSocialLigacoes = obterPerfilSocialLigacoes;
++exports.guardarPerfilSocialLigacoes = guardarPerfilSocialLigacoes;
++exports.atualizarPerfilSocialLegado = atualizarPerfilSocialLegado;
+diff --git a/backend/src/models/social.js b/backend/src/models/social.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..7e59ca4a41c70ca12f1a1fe44dadfcce6c679463
+--- /dev/null
++++ b/backend/src/models/social.js
+@@ -0,0 +1,224 @@
++const { consultarTodos, consultarUm, executar } = require('../database/connection.js');
++const Social = {
++  listarAceiteAmizadesPorRequesterIdAndAddresseeId(parametros = []) {
++    return consultarTodos(
++      `SELECT f.id as "friendshipId", f."criadoEm" as "friendsSince",
++              CASE WHEN f."idSolicitante" = $1 THEN f."idDestinatario" ELSE f."idSolicitante" END as "friendId"
++         FROM consulta_amizades f
++         WHERE (f."idSolicitante" = $2 OR f."idDestinatario" = $3) AND f.status = 'ACCEPTED'`,
++      parametros,
++    );
++  },
++  procurarUPorId(parametros = []) {
++    return consultarUm(
++      'SELECT id, name, username, "urlAvatar", role, CASE WHEN NOT EXISTS (SELECT 1 FROM perfis privacy WHERE privacy.id_utilizador = consulta_utilizadores.id AND (privacy.e_publico = false OR privacy.mostrar_biografia = false)) THEN bio ELSE NULL END AS bio FROM consulta_utilizadores WHERE id = $1',
++      parametros,
++    );
++  },
++  listarRecebidaPorAddresseeId(parametros = []) {
++    return consultarTodos(
++      `SELECT f.id as "friendshipId", f."criadoEm", u.id as user_id, u.name, u.username, u."urlAvatar", u.role
++       FROM consulta_amizades f
++       JOIN consulta_utilizadores u ON f."idSolicitante" = u.id
++       WHERE f."idDestinatario" = $1 AND f.status = 'PENDING'`,
++      parametros,
++    );
++  },
++  listarEnviadaPorRequesterId(parametros = []) {
++    return consultarTodos(
++      `SELECT f.id as "friendshipId", f."criadoEm", u.id as user_id, u.name, u.username, u."urlAvatar", u.role
++       FROM consulta_amizades f
++       JOIN consulta_utilizadores u ON f."idDestinatario" = u.id
++       WHERE f."idSolicitante" = $1 AND f.status = 'PENDING'`,
++      parametros,
++    );
++  },
++  procurarDestinoUtilizadorPorId(parametros = []) {
++    return consultarUm('SELECT id, name FROM consulta_utilizadores WHERE id = $1', parametros);
++  },
++  procurarExistentePorRequesterIdAndAddresseeId(parametros = []) {
++    return consultarUm(
++      'SELECT * FROM consulta_amizades WHERE ("idSolicitante" = $1 AND "idDestinatario" = $2) OR ("idSolicitante" = $3 AND "idDestinatario" = $4)',
++      parametros,
++    );
++  },
++  atualizarAmizadesPorAtualizadoAtAndId(parametros = []) {
++    return executar(
++      "UPDATE amizades SET estado = 'ACCEPTED', atualizado_em = $1 WHERE id = $2",
++      parametros,
++    );
++  },
++  inserirAmizades(parametros = []) {
++    return executar(
++      "INSERT INTO amizades (id, id_solicitante, id_destinatario, estado, criado_em, atualizado_em) VALUES ($1, $2, $3, 'PENDING', $4, $5)",
++      parametros,
++    );
++  },
++  inserirNotificacoes(parametros = []) {
++    return executar(
++      "INSERT INTO notificacoes (id, id_utilizador, tipo, titulo, conteudo, ligacao, esta_lida, criado_em) VALUES ($1, $2, 'social', $3, $4, '/consulta_mensagens', false, $5)",
++      parametros,
++    );
++  },
++  procurarAmizadePorId(parametros = []) {
++    return consultarUm('SELECT * FROM consulta_amizades WHERE id = $1', parametros);
++  },
++  eliminarAmizadesPorId(parametros = []) {
++    return executar('DELETE FROM amizades WHERE id = $1', parametros);
++  },
++  eliminarAmizadesPorRequesterIdAndAddresseeId(parametros = []) {
++    return executar(
++      'DELETE FROM amizades WHERE (id_solicitante = $1 AND id_destinatario = $2) OR (id_solicitante = $3 AND id_destinatario = $4)',
++      parametros,
++    );
++  },
++  procurarDestinoUtilizadorPorIdParaEnviarSocialFollowPorDestinoUtilizadorId(parametros = []) {
++    return consultarUm('SELECT id FROM consulta_utilizadores WHERE id = $1', parametros);
++  },
++  procurarExistentePorSeguidorIdAndSeguidosId(parametros = []) {
++    return consultarUm(
++      'SELECT id FROM consulta_seguidores WHERE "idSeguidor" = $1 AND "idSeguido" = $2',
++      parametros,
++    );
++  },
++  inserirSeguidores(parametros = []) {
++    return executar(
++      'INSERT INTO seguidores (id, id_seguidor, id_a_seguir, criado_em) VALUES ($1, $2, $3, $4)',
++      parametros,
++    );
++  },
++  inserirNotificacoesParaLookup(parametros = []) {
++    return executar(
++      "INSERT INTO notificacoes (id, id_utilizador, tipo, titulo, conteudo, ligacao, esta_lida, criado_em) VALUES ($1, $2, 'social', $3, $4, $5, false, $6)",
++      parametros,
++    );
++  },
++  eliminarSeguidoresPorSeguidorIdAndSeguidosId(parametros = []) {
++    return executar(
++      'DELETE FROM seguidores WHERE id_seguidor = $1 AND id_a_seguir = $2',
++      parametros,
++    );
++  },
++  listarSeguidoresPorSeguidosId(parametros = []) {
++    return consultarTodos(
++      `SELECT u.id, u.name, u.username, u."urlAvatar", u.role, CASE WHEN NOT EXISTS (SELECT 1 FROM perfis privacy WHERE privacy.id_utilizador = u.id AND (privacy.e_publico = false OR privacy.mostrar_biografia = false)) THEN u.bio ELSE NULL END AS bio, f."criadoEm" as "followedAt"
++       FROM consulta_seguidores f
++       JOIN consulta_utilizadores u ON f."idSeguidor" = u.id
++       WHERE f."idSeguido" = $1
++       ORDER BY f."criadoEm" DESC`,
++      parametros,
++    );
++  },
++  listarSeguidosPorSeguidorId(parametros = []) {
++    return consultarTodos(
++      `SELECT u.id, u.name, u.username, u."urlAvatar", u.role, CASE WHEN NOT EXISTS (SELECT 1 FROM perfis privacy WHERE privacy.id_utilizador = u.id AND (privacy.e_publico = false OR privacy.mostrar_biografia = false)) THEN u.bio ELSE NULL END AS bio, f."criadoEm" as "followedAt"
++       FROM consulta_seguidores f
++       JOIN consulta_utilizadores u ON f."idSeguido" = u.id
++       WHERE f."idSeguidor" = $1
++       ORDER BY f."criadoEm" DESC`,
++      parametros,
++    );
++  },
++  contarSeguidoresPorSeguidosId(parametros = []) {
++    return consultarUm(
++      'SELECT COUNT(*) as c FROM consulta_seguidores WHERE "idSeguido" = $1',
++      parametros,
++    );
++  },
++  contarSeguidoresPorSeguidorId(parametros = []) {
++    return consultarUm(
++      'SELECT COUNT(*) as c FROM consulta_seguidores WHERE "idSeguidor" = $1',
++      parametros,
++    );
++  },
++  contarAmizadesPorRequesterIdAndAddresseeId(parametros = []) {
++    return consultarUm(
++      'SELECT COUNT(*) as c FROM consulta_amizades WHERE ("idSolicitante" = $1 OR "idDestinatario" = $2) AND status = \'ACCEPTED\'',
++      parametros,
++    );
++  },
++  listarUtilizadores(parametros = []) {
++    return consultarTodos(
++      'SELECT id, name, username, "urlAvatar", role, CASE WHEN NOT EXISTS (SELECT 1 FROM perfis privacy WHERE privacy.id_utilizador = consulta_utilizadores.id AND (privacy.e_publico = false OR privacy.mostrar_biografia = false)) THEN bio ELSE NULL END AS bio FROM consulta_utilizadores WHERE id != $1 AND "estaSuspenso" = 0 LIMIT 15',
++      parametros,
++    );
++  },
++  listarUtilizadoresParaObterSocialUtilizadoresPesquisar(parametros = []) {
++    return consultarTodos(
++      'SELECT id, name, username, "urlAvatar", role, CASE WHEN NOT EXISTS (SELECT 1 FROM perfis privacy WHERE privacy.id_utilizador = consulta_utilizadores.id AND (privacy.e_publico = false OR privacy.mostrar_biografia = false)) THEN bio ELSE NULL END AS bio FROM consulta_utilizadores WHERE "estaSuspenso" = 0 LIMIT 15',
++      parametros,
++    );
++  },
++  listarUtilizadoresPorNomeAndNomeUtilizador(parametros = []) {
++    return consultarTodos(
++      `SELECT id, name, username, "urlAvatar", role, CASE WHEN NOT EXISTS (SELECT 1 FROM perfis privacy WHERE privacy.id_utilizador = consulta_utilizadores.id AND (privacy.e_publico = false OR privacy.mostrar_biografia = false)) THEN bio ELSE NULL END AS bio
++         FROM consulta_utilizadores
++         WHERE id != $1 AND "estaSuspenso" = 0 AND (name LIKE $2 OR username LIKE $3)
++         LIMIT 20`,
++      parametros,
++    );
++  },
++  listarUtilizadoresPorNomeAndNomeUtilizadorParaObterSocialUtilizadoresPesquisar(parametros = []) {
++    return consultarTodos(
++      `SELECT id, name, username, "urlAvatar", role, CASE WHEN NOT EXISTS (SELECT 1 FROM perfis privacy WHERE privacy.id_utilizador = consulta_utilizadores.id AND (privacy.e_publico = false OR privacy.mostrar_biografia = false)) THEN bio ELSE NULL END AS bio
++         FROM consulta_utilizadores
++         WHERE "estaSuspenso" = 0 AND (name LIKE $1 OR username LIKE $2)
++         LIMIT 20`,
++      parametros,
++    );
++  },
++  listarParticipantesPorRemetenteIdAndDestinatarioId(parametros = []) {
++    return consultarTodos(
++      `SELECT DISTINCT CASE WHEN "idRemetente" = $1 THEN "idDestinatarioMensagem" ELSE "idRemetente" END as "peerId"
++       FROM consulta_mensagens_diretas
++       WHERE "idRemetente" = $2 OR "idDestinatarioMensagem" = $3`,
++      parametros,
++    );
++  },
++  procurarUltimaMensagemPorRemetenteIdAndDestinatarioId(parametros = []) {
++    return consultarUm(
++      `SELECT * FROM consulta_mensagens_diretas 
++         WHERE ("idRemetente" = $1 AND "idDestinatarioMensagem" = $2) OR ("idRemetente" = $3 AND "idDestinatarioMensagem" = $4)
++         ORDER BY "criadoEm" DESC LIMIT 1`,
++      parametros,
++    );
++  },
++  contarDiretaMensagensPorRemetenteIdAndDestinatarioId(parametros = []) {
++    return consultarUm(
++      'SELECT COUNT(*) as c FROM consulta_mensagens_diretas WHERE "idRemetente" = $1 AND "idDestinatarioMensagem" = $2 AND "estaLida" = 0',
++      parametros,
++    );
++  },
++  atualizarDiretaMensagensPorRemetenteIdAndDestinatarioId(parametros = []) {
++    return executar(
++      'UPDATE mensagens_diretas SET esta_lida = true WHERE id_remetente = $1 AND id_destinatario = $2 AND esta_lida = false',
++      parametros,
++    );
++  },
++  listarMensagensPorRemetenteIdAndDestinatarioId(parametros = []) {
++    return consultarTodos(
++      `SELECT m.*,
++              u.id as user_id, u.name as user_name, u.username as user_username, u."urlAvatar" as "user_avatarUrl", u.role as user_role
++         FROM consulta_mensagens_diretas m
++         JOIN consulta_utilizadores u ON m."idRemetente" = u.id
++         WHERE (m."idRemetente" = $1 AND m."idDestinatarioMensagem" = $2) OR (m."idRemetente" = $3 AND m."idDestinatarioMensagem" = $4)
++         ORDER BY m."criadoEm" ASC
++         LIMIT 150`,
++      parametros,
++    );
++  },
++  inserirDiretaMensagens(parametros = []) {
++    return executar(
++      'INSERT INTO mensagens_diretas (id, id_remetente, id_destinatario, conteudo, esta_lida, criado_em) VALUES ($1, $2, $3, $4, false, $5)',
++      parametros,
++    );
++  },
++  procurarRemetentePorId(parametros = []) {
++    return consultarUm(
++      'SELECT id, name, username, "urlAvatar", role FROM consulta_utilizadores WHERE id = $1',
++      parametros,
++    );
++  },
++};
++
++module.exports = Social;
+diff --git a/backend/src/routes/conversation.routes.js b/backend/src/routes/conversation.routes.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..334a43c24f377e0cd78b4f9f3ec396465dd7a90e
+--- /dev/null
++++ b/backend/src/routes/conversation.routes.js
+@@ -0,0 +1,32 @@
++const { Router } = require('express');
++const { autenticar: autenticar } = require('../middleware/authentication.js');
++const {
++  obterConversaCanaisPorCanalIdMensagens,
++  enviarConversaCanaisPorCanalIdMensagens,
++  enviarConversaMensagensPorMensagemIdAfixar,
++  enviarConversaMensagensPorMensagemIdResolver,
++} = require('../controllers/conversation.controller.js');
++const { assincronoTratador } = require('../middleware/asyncHandler.js');
++const router = Router();
++
++router.get(
++  ['/canais/:idCanal/mensagens', '/channels/:idCanal/messages'],
++  autenticar,
++  assincronoTratador(obterConversaCanaisPorCanalIdMensagens),
++);
++router.post(
++  ['/canais/:idCanal/mensagens', '/channels/:idCanal/messages'],
++  autenticar,
++  assincronoTratador(enviarConversaCanaisPorCanalIdMensagens),
++);
++router.post(
++  ['/mensagens/:messageId/afixar', '/messages/:messageId/pin'],
++  autenticar,
++  assincronoTratador(enviarConversaMensagensPorMensagemIdAfixar),
++);
++router.post(
++  ['/mensagens/:messageId/resolver', '/messages/:messageId/resolve'],
++  autenticar,
++  assincronoTratador(enviarConversaMensagensPorMensagemIdResolver),
++);
++module.exports = router;
+diff --git a/backend/src/routes/notification.routes.js b/backend/src/routes/notification.routes.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..f4ddebb381328af93d069b7fafbe05ef6b9ecd42
+--- /dev/null
++++ b/backend/src/routes/notification.routes.js
+@@ -0,0 +1,18 @@
++const { Router } = require('express');
++const { autenticar: autenticar } = require('../middleware/authentication.js');
++const {
++  obterNotificacao,
++  atualizarNotificacaoLerTodos,
++  atualizarNotificacaoPorIdLer,
++} = require('../controllers/notification.controller.js');
++const { assincronoTratador } = require('../middleware/asyncHandler.js');
++const router = Router();
++
++router.get('/', autenticar, assincronoTratador(obterNotificacao));
++router.put(
++  ['/ler-todas', '/read-all'],
++  autenticar,
++  assincronoTratador(atualizarNotificacaoLerTodos),
++);
++router.put(['/:id/ler', '/:id/read'], autenticar, assincronoTratador(atualizarNotificacaoPorIdLer));
++module.exports = router;
+diff --git a/backend/src/routes/profile.routes.js b/backend/src/routes/profile.routes.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..791dd5ed46c9bd2f21e8332c05f0146c84514b96
+--- /dev/null
++++ b/backend/src/routes/profile.routes.js
+@@ -0,0 +1,28 @@
++const { Router } = require('express');
++const {
++  autenticar: autenticar,
++  autenticacaoOpcional: opcionalAutenticacao,
++} = require('../middleware/authentication.js');
++const {
++  obterPerfilUtilizadorPorIdentificador,
++  atualizarPerfilPerfil,
++  enviarPerfilPerfilClearCampo,
++} = require('../controllers/profile.controller.js');
++const { assincronoTratador } = require('../middleware/asyncHandler.js');
++const router = Router();
++
++router.get(
++  '/user/:identifier',
++  opcionalAutenticacao,
++  assincronoTratador(obterPerfilUtilizadorPorIdentificador),
++);
++
++router.put('/perfil', autenticar, assincronoTratador(atualizarPerfilPerfil));
++
++router.post(
++  ['/perfil/limpar-campo', '/perfil/clear-field'],
++  autenticar,
++  assincronoTratador(enviarPerfilPerfilClearCampo),
++);
++
++module.exports = router;
+diff --git a/backend/src/routes/social.routes.js b/backend/src/routes/social.routes.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..46a4e98e61d28f5029345c6ace8269f1637ca6d2
+--- /dev/null
++++ b/backend/src/routes/social.routes.js
+@@ -0,0 +1,91 @@
++const { Router } = require('express');
++const {
++  autenticar: autenticar,
++  autenticacaoOpcional: opcionalAutenticacao,
++} = require('../middleware/authentication.js');
++const {
++  obterSocialAmigos,
++  enviarSocialAmigosRequestPorDestinoUtilizadorId,
++  enviarSocialAmigosAceitarPorAmizadeId,
++  enviarSocialAmigosRejeitarPorAmizadeId,
++  eliminarSocialAmigosRemoverPorDestinoUtilizadorId,
++  enviarSocialFollowPorDestinoUtilizadorId,
++  enviarSocialUnfollowPorDestinoUtilizadorId,
++  obterSocialSeguidoresPorUtilizadorId,
++  obterSocialSeguidosPorUtilizadorId,
++  obterSocialEstadoPorDestinoUtilizadorId,
++  obterSocialUtilizadoresPesquisar,
++  obterSocialMensagemDiretaConversas,
++  obterSocialMensagemDiretaMensagensPorDestinoUtilizadorId,
++  enviarSocialMensagemDiretaEnviar,
++} = require('../controllers/social.controller.js');
++const { assincronoTratador } = require('../middleware/asyncHandler.js');
++const router = Router();
++
++router.get(['/amigos', '/friends'], autenticar, assincronoTratador(obterSocialAmigos));
++router.post(
++  ['/amigos/pedir/:targetUserId', '/friends/request/:targetUserId'],
++  autenticar,
++  assincronoTratador(enviarSocialAmigosRequestPorDestinoUtilizadorId),
++);
++router.post(
++  ['/amigos/aceitar/:friendshipId', '/friends/accept/:friendshipId'],
++  autenticar,
++  assincronoTratador(enviarSocialAmigosAceitarPorAmizadeId),
++);
++router.post(
++  ['/amigos/rejeitar/:friendshipId', '/friends/reject/:friendshipId'],
++  autenticar,
++  assincronoTratador(enviarSocialAmigosRejeitarPorAmizadeId),
++);
++router.delete(
++  ['/amigos/remover/:targetUserId', '/friends/remove/:targetUserId'],
++  autenticar,
++  assincronoTratador(eliminarSocialAmigosRemoverPorDestinoUtilizadorId),
++);
++router.post(
++  ['/seguir/:targetUserId', '/follow/:targetUserId'],
++  autenticar,
++  assincronoTratador(enviarSocialFollowPorDestinoUtilizadorId),
++);
++router.post(
++  ['/deixar-seguir/:targetUserId', '/unfollow/:targetUserId'],
++  autenticar,
++  assincronoTratador(enviarSocialUnfollowPorDestinoUtilizadorId),
++);
++router.get(
++  ['/seguidores/:idUtilizador', '/followers/:idUtilizador'],
++  opcionalAutenticacao,
++  assincronoTratador(obterSocialSeguidoresPorUtilizadorId),
++);
++router.get(
++  ['/seguidos/:idUtilizador', '/following/:idUtilizador'],
++  opcionalAutenticacao,
++  assincronoTratador(obterSocialSeguidosPorUtilizadorId),
++);
++router.get(
++  ['/estado/:targetUserId', '/status/:targetUserId'],
++  autenticar,
++  assincronoTratador(obterSocialEstadoPorDestinoUtilizadorId),
++);
++router.get(
++  ['/utilizadores/pesquisar', '/users/search'],
++  opcionalAutenticacao,
++  assincronoTratador(obterSocialUtilizadoresPesquisar),
++);
++router.get(
++  ['/dm/conversas', '/dm/conversations'],
++  autenticar,
++  assincronoTratador(obterSocialMensagemDiretaConversas),
++);
++router.get(
++  ['/dm/mensagens/:targetUserId', '/dm/messages/:targetUserId'],
++  autenticar,
++  assincronoTratador(obterSocialMensagemDiretaMensagensPorDestinoUtilizadorId),
++);
++router.post(
++  ['/dm/enviar', '/dm/send'],
++  autenticar,
++  assincronoTratador(enviarSocialMensagemDiretaEnviar),
++);
++module.exports = router;

@@ -1,0 +1,77 @@
+From 394729fe21d77a2b055e266538f4dc34b2cb3c29 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Mariana=20Rocha=20=28Simula=C3=A7=C3=A3o=29?=
+ <mariana.rocha@example.invalid>
+Date: Tue, 1 Dec 2026 23:26:01 +0000
+Subject: [PATCH] Remover o preenchimento de teste do registo
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Retirar o controlo que inseria dados de teste, a geração desses valores e os estilos exclusivos. O formulário continua a validar os campos e a aceitação dos termos.
+---
+ .../components/PublicPages/PublicPages.css    | 13 ------------
+ .../src/pages/RegisterPage/RegisterPage.jsx   | 20 -------------------
+ 2 files changed, 33 deletions(-)
+
+diff --git a/frontend/src/components/PublicPages/PublicPages.css b/frontend/src/components/PublicPages/PublicPages.css
+index d62d77fa142ad0dad5b383f65e79a51d96b9ff24..14c37a074bf6cb3fa69a0a8e2a3532d2d0d62b6f 100644
+--- a/frontend/src/components/PublicPages/PublicPages.css
++++ b/frontend/src/components/PublicPages/PublicPages.css
+@@ -69,19 +69,6 @@
+     gap: 0.9rem;
+   }
+ 
+-  .public-auth__test-fill {
+-    justify-self: end;
+-    min-height: 2.75rem;
+-    color: #0057d1;
+-    font-size: 0.86rem;
+-    font-weight: 650;
+-  }
+-
+-  .public-auth__test-fill:hover:not(:disabled) {
+-    text-decoration: underline;
+-    text-underline-offset: 0.18em;
+-  }
+-
+   .public-auth__rules {
+     display: grid;
+     grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+diff --git a/frontend/src/pages/RegisterPage/RegisterPage.jsx b/frontend/src/pages/RegisterPage/RegisterPage.jsx
+index 15c3d70b145e05fd6f4de76b6d438498731b2fcb..604735a29e984ef3c7e2e7f14324c2778200866a 100644
+--- a/frontend/src/pages/RegisterPage/RegisterPage.jsx
++++ b/frontend/src/pages/RegisterPage/RegisterPage.jsx
+@@ -52,21 +52,6 @@ export function PaginaRegisto() {
+     definirFalha('');
+   }
+ 
+-  function preencherDadosDeTeste(evento) {
+-    const campos = evento.currentTarget.form.elements;
+-    const codigo = crypto.randomUUID().slice(0, 8);
+-    const palavraPasse = `NexoTeste1-${codigo}!`;
+-    campos.name.value = 'Conta de teste';
+-    campos.username.value = `teste_${codigo}`;
+-    campos.email.value = `teste_${codigo}@example.test`;
+-    campos.password.value = palavraPasse;
+-    campos.confirmPassword.value = palavraPasse;
+-    definirPalavraPasseAtual(palavraPasse);
+-    definirErros({});
+-    definirFalha('');
+-    campos.termosAceites.focus();
+-  }
+-
+   async function submeter(evento) {
+     evento.preventDefault();
+     if (envioEmCurso.current) return;
+@@ -105,11 +90,6 @@ export function PaginaRegisto() {
+       <EstruturaAcesso titulo="Criar conta">
+         {falha && <p className="public-auth__error" role="alert">{falha}</p>}
+         <form className="public-auth__form" onSubmit={submeter} onChange={limparCampo} noValidate aria-busy={aEnviar}>
+-          {emDesenvolvimentoLocal && (
+-            <button type="button" className="public-auth__test-fill" disabled={aEnviar} onClick={preencherDadosDeTeste}>
+-              Preencher dados de teste
+-            </button>
+-          )}
+           <CampoAcesso id="register-name" name="name" label="Nome completo" autoComplete="name" erro={erros.name} />
+           <CampoAcesso id="register-username" name="username" label="Nome de utilizador" autoComplete="username" autoCapitalize="none" spellCheck={false} erro={erros.username} />
+           <CampoAcesso id="register-email" name="email" label="E-mail" type="email" autoComplete="email" erro={erros.email} />

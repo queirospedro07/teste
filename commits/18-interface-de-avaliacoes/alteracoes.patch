@@ -1,0 +1,901 @@
+From f7a1dc2e027e3d625c1eb6f5db1d16c634765fad Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Tiago=20Martins=20=28Simula=C3=A7=C3=A3o=29?=
+ <tiago.martins@example.invalid>
+Date: Tue, 17 Nov 2026 16:40:00 +0000
+Subject: [PATCH] =?UTF-8?q?Apresentar=20question=C3=A1rios,=20entregas=20e?=
+ =?UTF-8?q?=20revis=C3=A3o?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Apresentar perguntas e resultados, enviar projetos e mostrar o parecer. O painel do formador reúne as entregas e avaliações pendentes que pode rever.
+---
+ .../CourseQuizView/CourseQuizView.css         | 177 ++++++++++
+ .../CourseQuizView/CourseQuizView.jsx         | 331 ++++++++++++++++++
+ .../src/components/CourseQuizView/index.js    |   1 +
+ .../ProjectSubmission/ProjectSubmission.css   |  80 +++++
+ .../ProjectSubmission/ProjectSubmission.jsx   | 162 +++++++++
+ .../src/components/ProjectSubmission/index.js |   1 +
+ .../InstructorReviewsPage.css                 |  33 ++
+ .../InstructorReviewsPage.jsx                 |  29 ++
+ .../src/pages/InstructorReviewsPage/index.js  |   1 +
+ 9 files changed, 815 insertions(+)
+ create mode 100644 frontend/src/components/CourseQuizView/CourseQuizView.css
+ create mode 100644 frontend/src/components/CourseQuizView/CourseQuizView.jsx
+ create mode 100644 frontend/src/components/CourseQuizView/index.js
+ create mode 100644 frontend/src/components/ProjectSubmission/ProjectSubmission.css
+ create mode 100644 frontend/src/components/ProjectSubmission/ProjectSubmission.jsx
+ create mode 100644 frontend/src/components/ProjectSubmission/index.js
+ create mode 100644 frontend/src/pages/InstructorReviewsPage/InstructorReviewsPage.css
+ create mode 100644 frontend/src/pages/InstructorReviewsPage/InstructorReviewsPage.jsx
+ create mode 100644 frontend/src/pages/InstructorReviewsPage/index.js
+
+diff --git a/frontend/src/components/CourseQuizView/CourseQuizView.css b/frontend/src/components/CourseQuizView/CourseQuizView.css
+new file mode 100644
+index 0000000000000000000000000000000000000000..49e6f6d84b8ae7d9c32deb1feb8b5b5cd73d5f81
+--- /dev/null
++++ b/frontend/src/components/CourseQuizView/CourseQuizView.css
+@@ -0,0 +1,177 @@
++@layer components {
++  .assessment-view {
++    max-width: 850px;
++    margin: auto;
++    padding: 1.5rem;
++    color: #262626;
++  }
++  .assessment-view h2 {
++    display: flex;
++    align-items: center;
++    gap: 0.65rem;
++    font-size: 1.5rem;
++    line-height: 1.4;
++  }
++  .assessment-heading {
++    margin-bottom: 1.75rem;
++  }
++  .assessment-heading > span {
++    font-size: 0.65rem;
++    letter-spacing: 0.13em;
++    color: #2563eb;
++    font-weight: 600;
++  }
++  .assessment-heading p,
++  .assessment-view small {
++    color: #737373;
++    font-size: 0.8125rem;
++    line-height: 1.7;
++  }
++  .assessment-view label[for='assessment-lesson'] {
++    display: block;
++    margin: 1rem 0 0.5rem;
++    font-size: 0.8125rem;
++  }
++  .assessment-view select {
++    width: 100%;
++  }
++  .assessment-question {
++    border: 1px solid #e5e5e5;
++    border-radius: 1rem;
++    background: #fff;
++    padding: 1.25rem;
++    margin: 1.5rem 0;
++    min-width: 0;
++  }
++  .assessment-question legend {
++    padding-inline: 0.5rem;
++    font-size: 0.9375rem;
++    font-weight: 500;
++  }
++  .assessment-question legend > span {
++    display: inline-flex;
++    align-items: center;
++    justify-content: center;
++    width: 1.5rem;
++    height: 1.5rem;
++    border-radius: 0.4rem;
++    background: #eff6ff;
++    color: #1d4ed8;
++    font-size: 0.75rem;
++    margin-right: 0.5rem;
++  }
++  .assessment-options {
++    display: grid;
++    gap: 0.6rem;
++    margin-top: 0.8rem;
++  }
++  .assessment-options label {
++    display: flex;
++    gap: 0.75rem;
++    align-items: start;
++    padding: 0.85rem 1rem;
++    border: 1px solid #e5e5e5;
++    border-radius: 0.75rem;
++    font-size: 0.8125rem;
++    line-height: 1.6;
++    cursor: pointer;
++  }
++  .assessment-options label:has(input:checked) {
++    border-color: #3b82f6;
++    background: rgb(59 130 246 / 0.08);
++  }
++  .assessment-options input {
++    margin-top: 0.25rem;
++    accent-color: #2563eb;
++  }
++  .assessment-options label.is-correct {
++    border-color: #059669;
++    background: rgb(16 185 129 / 0.08);
++  }
++  .assessment-answer-label {
++    display: block;
++    font-size: 0.8125rem;
++    margin-bottom: 0.5rem;
++  }
++  .assessment-question textarea {
++    width: 100%;
++    border: 1px solid #d4d4d4;
++    border-radius: 0.75rem;
++    padding: 0.75rem;
++    font-size: 0.875rem;
++    resize: vertical;
++  }
++  .assessment-result {
++    display: flex;
++    align-items: start;
++    gap: 0.75rem;
++    padding: 1rem;
++    border: 1px solid #d4d4d4;
++    border-radius: 0.85rem;
++    margin: 1rem 0;
++  }
++  .assessment-result.is-passed {
++    background: rgb(16 185 129 / 0.07);
++    border-color: #10b981;
++  }
++  .assessment-result.is-failed {
++    background: rgb(239 68 68 / 0.05);
++    border-color: #fca5a5;
++  }
++  .assessment-result.is-pending {
++    background: rgb(245 158 11 / 0.06);
++    border-color: #d97706;
++  }
++  .assessment-result p {
++    margin: 0.3rem 0 0;
++    font-size: 0.8125rem;
++    line-height: 1.7;
++  }
++  .assessment-result svg,
++  .assessment-actions svg {
++    width: 1.2rem;
++    height: 1.2rem;
++    flex: none;
++  }
++  .assessment-result strong {
++    font-size: 0.9375rem;
++  }
++  .assessment-explanation {
++    font-size: 0.8125rem;
++    border-top: 1px solid #d4d4d4;
++    padding-top: 0.75rem;
++    line-height: 1.7;
++  }
++  .assessment-actions {
++    display: flex;
++    flex-wrap: wrap;
++    gap: 0.75rem;
++    padding-top: 0.5rem;
++  }
++  .assessment-error {
++    color: #dc2626;
++    font-size: 0.8125rem;
++  }
++  .assessment-loading,
++  .assessment-empty {
++    display: flex;
++    gap: 0.75rem;
++    align-items: center;
++    justify-content: center;
++    padding: 3rem 1rem;
++    font-size: 0.875rem;
++  }
++  .assessment-loading svg {
++    width: 1.2rem;
++    animation: spin 1s linear infinite;
++  }
++  @media (max-width: 639px) {
++    .assessment-view,
++    .assessment-question {
++      padding: 1rem;
++    }
++    .assessment-heading h2 {
++      font-size: 1.25rem;
++    }
++  }
++}
+diff --git a/frontend/src/components/CourseQuizView/CourseQuizView.jsx b/frontend/src/components/CourseQuizView/CourseQuizView.jsx
+new file mode 100644
+index 0000000000000000000000000000000000000000..c76c069b58d0de1094ef6f7b1e9f769a6d41091f
+--- /dev/null
++++ b/frontend/src/components/CourseQuizView/CourseQuizView.jsx
+@@ -0,0 +1,331 @@
++import './CourseQuizView.css';
++import { useEffect, useEffectEvent, useState } from 'react';
++import {
++  LuCircleCheck as CheckCircle2,
++  LuCircleX as XCircle,
++  LuClock as Clock,
++  LuRotateCcw as RotateCcw,
++  LuBookOpen as BookOpen,
++} from 'react-icons/lu';
++import { api } from '../../services/api';
++import { Botao } from '../Button';
++import { Seletor } from '../Select';
++import { EsqueletoLinhas } from '../Skeleton';
++
++export function CursoQuestionarioVista({
++  idAula: aulaId,
++  lessons: aulas = [],
++  onCompleteQuiz: onConcluirQuestionario,
++  onNextLesson: onSeguinteAula,
++  onProgressReady,
++}) {
++  const [questionario, definirQuestionario] = useState(null);
++  const [answers, definirAnswers] = useState({});
++  const [resultado, definirResultado] = useState(null);
++  const [carregamento, definirCarregamento] = useState(Boolean(aulaId));
++  const [submitting, definirSubmitting] = useState(false);
++  const [erro, definirErro] = useState('');
++  const [selecionadoAulaId, definirSelecionadoAulaId] = useState(aulas[0]?.id || '');
++  const [reload, definirReload] = useState(0);
++  const sinalizarAprovacao = useEffectEvent((aprovado) => onProgressReady?.(aprovado));
++
++  useEffect(() => {
++    sinalizarAprovacao(!carregamento && resultado?.passed === true);
++  }, [carregamento, resultado]);
++
++  useEffect(() => {
++    if (!aulaId) return;
++    let ativo = true;
++
++    definirCarregamento(true);
++    definirErro('');
++    definirAnswers({});
++    definirResultado(null);
++    api
++      .get(`/questionarios/lesson/${aulaId}`)
++      .then(({ data: dados }) => dados)
++      .then((dados) => {
++        if (ativo) {
++          definirQuestionario(dados);
++          definirResultado(dados.latestAttempt);
++        }
++      })
++      .catch((erro2) => {
++        if (ativo) definirErro(erro2.message);
++      })
++      .finally(() => {
++        if (ativo) definirCarregamento(false);
++      });
++
++    return () => {
++      ativo = false;
++    };
++  }, [aulaId, reload]);
++  if (!aulaId)
++    return (
++      <section className="assessment-view">
++        <h2>
++          <BookOpen />
++          Questionários do curso
++        </h2>
++        {aulas.length ? (
++          <>
++            <label htmlFor="assessment-lesson">Escolha uma aula</label>
++            <Seletor
++              id="assessment-lesson"
++              value={selecionadoAulaId}
++              onChange={(evento) => definirSelecionadoAulaId(evento.target.value)}
++            >
++              {aulas.map((l) => (
++                <option
++                  key={l.id}
++                  value={l.id}
++                >
++                  {l.title}
++                </option>
++              ))}
++            </Seletor>
++            <CursoQuestionarioVista
++              key={selecionadoAulaId}
++              idAula={selecionadoAulaId}
++            />
++          </>
++        ) : (
++          <p>Este curso ainda não tem questionários publicados.</p>
++        )}
++      </section>
++    );
++  const submeter = async (evento) => {
++    evento.preventDefault();
++    definirErro('');
++    definirSubmitting(true);
++    try {
++      const response = await api
++        .post(`/questionarios/${aulaId}/submeter`, {
++          answers,
++        })
++        .then(({ data: dados }) => dados);
++
++      definirResultado(response);
++      if (response.passed && onConcluirQuestionario) await onConcluirQuestionario();
++    } catch (erro2) {
++      definirErro(erro2.message || 'Não foi possível submeter as respostas. Tente novamente.');
++    } finally {
++      definirSubmitting(false);
++    }
++  };
++
++  const alternar = (pergunta, id) =>
++    definirAnswers((anterior) => {
++      const listar = anterior[pergunta.id] || [];
++
++      return {
++        ...anterior,
++        [pergunta.id]:
++          pergunta.type === 'multiple'
++            ? listar.includes(id)
++              ? listar.filter((valor) => valor !== id)
++              : [...listar, id]
++            : id,
++      };
++    });
++  if (carregamento)
++    return <EsqueletoLinhas count={3} label="A carregar o questionário" />;
++  if (!questionario)
++    return (
++      <div className="assessment-empty">
++        <p role="alert">{erro || 'Questionário indisponível.'}</p>
++        <Botao onClick={() => definirReload((n) => n + 1)}>Tentar novamente</Botao>
++      </div>
++    );
++
++  return (
++    <section className="assessment-view">
++      <header className="assessment-heading">
++        <span>QUESTIONÁRIO DA AULA</span>
++        <h2>{questionario.title}</h2>
++        {questionario.description && <p>{questionario.description}</p>}
++        <small>
++          Nota mínima: {questionario.pontuacaoAprovacao}% · {questionario.questions.length}{' '}
++          perguntas
++        </small>
++      </header>
++      {resultado && (
++        <div
++          className={`assessment-result ${resultado.pendingTeacherReviewCount ? 'is-pending' : resultado.passed ? 'is-passed' : 'is-failed'}`}
++          role="status"
++        >
++          {resultado.pendingTeacherReviewCount ? (
++            <Clock />
++          ) : resultado.passed ? (
++            <CheckCircle2 />
++          ) : (
++            <XCircle />
++          )}
++          <div>
++            <strong>
++              {resultado.pendingTeacherReviewCount
++                ? 'Respostas enviadas para avaliação'
++                : resultado.passed
++                  ? `Aprovado · ${resultado.score}%`
++                  : `Resultado · ${resultado.score}%`}
++            </strong>
++            <p>
++              {resultado.pendingTeacherReviewCount
++                ? 'O formador vai avaliar as respostas de desenvolvimento. Volte a esta aula para consultar a nota.'
++                : resultado.passed
++                  ? 'Concluiu a avaliação desta aula.'
++                  : 'Reveja as respostas e volte a tentar quando estiver preparado.'}
++            </p>
++          </div>
++        </div>
++      )}
++      {erro && (
++        <p
++          role="alert"
++          className="assessment-error"
++        >
++          {erro}
++        </p>
++      )}
++      {!questionario.questions.length ? (
++        <p>O formador ainda não adicionou perguntas.</p>
++      ) : (
++        <form onSubmit={submeter}>
++          {questionario.questions.map((q, indice) => {
++            const parecer = resultado?.results?.find((item) => item.questionId === q.id);
++
++            return (
++              <fieldset
++                className="assessment-question"
++                key={q.id}
++                disabled={submitting || Boolean(resultado)}
++              >
++                <legend>
++                  <span>{indice + 1}</span>
++                  {q.question}
++                </legend>
++                {q.type === 'open-ended' ? (
++                  <>
++                    <label
++                      className="assessment-answer-label"
++                      htmlFor={`answer-${q.id}`}
++                    >
++                      A sua resposta
++                    </label>
++                    <textarea
++                      id={`answer-${q.id}`}
++                      value={answers[q.id] || ''}
++                      onChange={(evento) =>
++                        definirAnswers((anterior) => ({
++                          ...anterior,
++                          [q.id]: evento.target.value,
++                        }))
++                      }
++                      maxLength={5000}
++                      rows={5}
++                      required
++                    />
++                    <small>
++                      {q.gradingMode === 'teacher'
++                        ? 'Avaliação pelo formador.'
++                        : 'A resposta será avaliada no servidor.'}
++                    </small>
++                  </>
++                ) : (
++                  <>
++                    <small>
++                      {q.type === 'multiple'
++                        ? 'Selecione todas as opções corretas.'
++                        : q.type === 'find-incorrect'
++                          ? 'Selecione a afirmação incorreta.'
++                          : 'Selecione uma opção.'}
++                    </small>
++                    <div className="assessment-options">
++                      {q.options.map((opcao) => (
++                        <label
++                          key={opcao.id}
++                          className={
++                            parecer?.correctOptionIds?.includes(opcao.id) ? 'is-correct' : ''
++                          }
++                        >
++                          <input
++                            type={q.type === 'multiple' ? 'checkbox' : 'radio'}
++                            name={`question-${q.id}`}
++                            checked={
++                              q.type === 'multiple'
++                                ? (answers[q.id] || []).includes(opcao.id)
++                                : answers[q.id] === opcao.id
++                            }
++                            onChange={() => alternar(q, opcao.id)}
++                          />
++                          <span>{opcao.text}</span>
++                        </label>
++                      ))}
++                    </div>
++                  </>
++                )}
++                {parecer?.explanation && (
++                  <p className="assessment-explanation">{parecer.explanation}</p>
++                )}
++              </fieldset>
++            );
++          })}
++          <footer className="assessment-actions">
++            {!resultado ? (
++              <Botao
++                type="submit"
++                isLoading={submitting}
++              >
++                Submeter respostas
++              </Botao>
++            ) : (
++              <>
++                {!resultado.pendingTeacherReviewCount && (
++                  <Botao
++                    type="button"
++                    variant="outline"
++                    leftIcon={<RotateCcw />}
++                    onClick={() => {
++                      definirResultado(null);
++                      definirAnswers({});
++                      definirErro('');
++                    }}
++                  >
++                    Tentar novamente
++                  </Botao>
++                )}
++                {resultado.passed && onConcluirQuestionario && (
++                  <Botao
++                    type="button"
++                    onClick={onConcluirQuestionario}
++                  >
++                    Concluir aula
++                  </Botao>
++                )}
++                {resultado.passed && onSeguinteAula && (
++                  <Botao
++                    type="button"
++                    variant="outline"
++                    onClick={onSeguinteAula}
++                  >
++                    Próxima aula
++                  </Botao>
++                )}
++                {Boolean(resultado.pendingTeacherReviewCount) && (
++                  <Botao
++                    type="button"
++                    variant="outline"
++                    onClick={() => definirReload((n) => n + 1)}
++                  >
++                    Atualizar avaliação
++                  </Botao>
++                )}
++              </>
++            )}
++          </footer>
++        </form>
++      )}
++    </section>
++  );
++}
+diff --git a/frontend/src/components/CourseQuizView/index.js b/frontend/src/components/CourseQuizView/index.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..64a2436e13504d5a1f65b0383504cd9c617c2d02
+--- /dev/null
++++ b/frontend/src/components/CourseQuizView/index.js
+@@ -0,0 +1 @@
++export * from './CourseQuizView';
+diff --git a/frontend/src/components/ProjectSubmission/ProjectSubmission.css b/frontend/src/components/ProjectSubmission/ProjectSubmission.css
+new file mode 100644
+index 0000000000000000000000000000000000000000..c0a0488d115416e766115541c95c03a3cf005c2c
+--- /dev/null
++++ b/frontend/src/components/ProjectSubmission/ProjectSubmission.css
+@@ -0,0 +1,80 @@
++@layer components {
++  .project-submission {
++    max-width: 800px;
++    margin: auto;
++    padding: 2rem;
++  }
++  .project-submission > svg {
++    width: 2rem;
++    height: 2rem;
++    color: #2563eb;
++    margin-bottom: 1rem;
++  }
++  .project-submission > span {
++    font-size: 0.65rem;
++    font-weight: 600;
++    letter-spacing: 0.12em;
++    color: #737373;
++  }
++  .project-submission h2 {
++    font-size: 1.5rem;
++    margin: 0.5rem 0 1rem;
++  }
++  .project-submission p {
++    font-size: 0.875rem;
++    line-height: 1.8;
++    white-space: pre-wrap;
++  }
++  .project-submission form {
++    display: flex;
++    flex-direction: column;
++    gap: 0.75rem;
++    align-items: start;
++    margin-top: 1.5rem;
++  }
++  .project-submission label {
++    font-size: 0.8125rem;
++    font-weight: 500;
++  }
++  .project-submission input {
++    width: 100%;
++    border: 1px solid #d4d4d4;
++    border-radius: 0.75rem;
++    padding: 0.85rem;
++    font-size: 0.875rem;
++  }
++  .project-status {
++    display: flex;
++    flex-direction: column;
++    align-items: start;
++    gap: 0.75rem;
++    background: rgb(59 130 246 / 0.05);
++    border: 1px solid #93c5fd;
++    border-radius: 1rem;
++    padding: 1.25rem;
++    margin: 1.5rem 0;
++  }
++  .project-status strong {
++    font-size: 0.9375rem;
++  }
++  .project-status a {
++    display: inline-flex;
++    gap: 0.4rem;
++    align-items: center;
++    font-size: 0.8125rem;
++    color: #2563eb;
++  }
++  .project-submission button svg,
++  .project-status a svg {
++    width: 1rem;
++    height: 1rem;
++  }
++  .project-submission .project-error {
++    color: #dc2626;
++  }
++  @media (max-width: 639px) {
++    .project-submission {
++      padding: 1rem;
++    }
++  }
++}
+diff --git a/frontend/src/components/ProjectSubmission/ProjectSubmission.jsx b/frontend/src/components/ProjectSubmission/ProjectSubmission.jsx
+new file mode 100644
+index 0000000000000000000000000000000000000000..223c9f9c68905978c420ed12f83ddcdd28f68085
+--- /dev/null
++++ b/frontend/src/components/ProjectSubmission/ProjectSubmission.jsx
+@@ -0,0 +1,162 @@
++import { useEffect, useEffectEvent, useState } from 'react';
++import {
++  LuExternalLink as ExternalLink,
++  LuCircleCheck as CheckCircle2,
++  LuFolderGit2 as FolderGit2,
++  LuLoaderCircle as Loader2,
++} from 'react-icons/lu';
++import { api } from '../../services/api';
++import { Botao } from '../Button';
++import { seguroExternoUrl } from '../../utils/safeUrl';
++import './ProjectSubmission.css';
++
++export function ProjetoSubmissao({
++  idAula: aulaId,
++  title: titulo,
++  description: descricao,
++  onApproved: onAprovado,
++  onProgressReady,
++}) {
++  const [submissao, definirSubmissao] = useState(null);
++  const [url, definirUrl] = useState('');
++  const [busy, definirBusy] = useState(true);
++  const [erro, definirErro] = useState('');
++  const [reload, definirReload] = useState(0);
++  const sinalizarAprovacao = useEffectEvent((aprovado) => onProgressReady?.(aprovado));
++
++  useEffect(() => {
++    sinalizarAprovacao(!busy && submissao?.status === 'APPROVED');
++  }, [busy, submissao]);
++
++  useEffect(() => {
++    let ativo = true;
++
++    definirBusy(true);
++    api
++      .get(`/projetos/lesson/${aulaId}`)
++      .then(({ data: dados }) => dados)
++      .then((dados) => {
++        if (ativo) {
++          definirSubmissao(dados);
++          definirUrl(dados?.url || '');
++        }
++      })
++      .catch((evento) => {
++        if (ativo) definirErro(evento.message);
++      })
++      .finally(() => {
++        if (ativo) definirBusy(false);
++      });
++
++    return () => {
++      ativo = false;
++    };
++  }, [aulaId, reload]);
++
++  const submeter = async (evento) => {
++    evento.preventDefault();
++    definirErro('');
++
++    const seguro = seguroExternoUrl(url);
++    if (!seguro || seguro.startsWith('/'))
++      return definirErro('Introduza um link completo http ou https.');
++    definirBusy(true);
++    try {
++      definirSubmissao(
++        await api
++          .post(`/projetos/lesson/${aulaId}`, {
++            url: seguro,
++          })
++          .then(({ data: dados }) => dados),
++      );
++    } catch (evento2) {
++      definirErro(evento2.message);
++    } finally {
++      definirBusy(false);
++    }
++  };
++
++  return (
++    <section className="project-submission">
++      <FolderGit2 />
++      <span>PROJETO DA AULA</span>
++      <h2>{titulo}</h2>
++      <p>
++        {descricao ||
++          'Partilhe o link para o seu projeto. O formador vai avaliar o trabalho e enviar-lhe um parecer.'}
++      </p>
++      {erro && (
++        <p
++          role="alert"
++          className="project-error"
++        >
++          {erro}
++        </p>
++      )}
++      {busy && (
++        <p role="status">
++          <Loader2 />A carregar…
++        </p>
++      )}
++      {submissao && (
++        <div
++          className="project-status"
++          role="status"
++        >
++          <strong>
++            {submissao.status === 'APPROVED'
++              ? 'Projeto aprovado'
++              : submissao.status === 'CHANGES_REQUESTED'
++                ? 'O formador pediu alterações'
++                : 'Projeto enviado para avaliação'}
++          </strong>
++          <a
++            href={seguroExternoUrl(submissao.url)}
++            target="_blank"
++            rel="noopener noreferrer"
++          >
++            Ver projeto
++            <ExternalLink />
++          </a>
++          {submissao.feedback && <p>{submissao.feedback}</p>}
++          <Botao
++            variant="outline"
++            size="sm"
++            onClick={() => definirReload((n) => n + 1)}
++            disabled={busy}
++          >
++            Atualizar estado
++          </Botao>
++        </div>
++      )}
++      {submissao?.status === 'APPROVED' ? onAprovado && (
++        <Botao
++          onClick={onAprovado}
++          leftIcon={<CheckCircle2 />}
++        >
++          Concluir aula
++        </Botao>
++      ) : (
++        <form onSubmit={submeter}>
++          <label htmlFor="project-url">Link do repositório ou da aplicação</label>
++          <input
++            id="project-url"
++            type="url"
++            required
++            maxLength={2000}
++            placeholder="https://github.com/utilizador/projeto"
++            value={url}
++            onChange={(evento) => definirUrl(evento.target.value)}
++            disabled={busy}
++          />
++          <Botao
++            type="submit"
++            isLoading={busy}
++          >
++            {submissao ? 'Enviar nova versão' : 'Submeter projeto'}
++          </Botao>
++        </form>
++      )}
++    </section>
++  );
++}
+diff --git a/frontend/src/components/ProjectSubmission/index.js b/frontend/src/components/ProjectSubmission/index.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..6c785e1f7d9cc65b7762687abef77b3c06115036
+--- /dev/null
++++ b/frontend/src/components/ProjectSubmission/index.js
+@@ -0,0 +1 @@
++export * from './ProjectSubmission';
+diff --git a/frontend/src/pages/InstructorReviewsPage/InstructorReviewsPage.css b/frontend/src/pages/InstructorReviewsPage/InstructorReviewsPage.css
+new file mode 100644
+index 0000000000000000000000000000000000000000..9c99d4d2a4bf32e00dd1ccda8b4647fea4331f44
+--- /dev/null
++++ b/frontend/src/pages/InstructorReviewsPage/InstructorReviewsPage.css
+@@ -0,0 +1,33 @@
++@layer pages {
++  .creator-reviews-page {
++    max-width: 75rem;
++    margin: 0 auto;
++    padding: 2rem;
++  }
++  .creator-reviews-page > header {
++    display: flex;
++    flex-wrap: wrap;
++    align-items: center;
++    justify-content: space-between;
++    gap: 1rem;
++    margin-bottom: 2rem;
++  }
++  .creator-reviews-page h1 {
++    font-size: clamp(1.75rem, 3vw, 2.5rem);
++    margin: 0.5rem 0;
++  }
++  .creator-reviews-page p {
++    color: var(--text-secondary);
++    line-height: 1.6;
++  }
++  .creator-reviews-page > header > a {
++    padding: 0.75rem 1rem;
++    border: 1px solid var(--border-color);
++    border-radius: 0.75rem;
++  }
++  @media (max-width: 640px) {
++    .creator-reviews-page {
++      padding: 1rem;
++    }
++  }
++}
+diff --git a/frontend/src/pages/InstructorReviewsPage/InstructorReviewsPage.jsx b/frontend/src/pages/InstructorReviewsPage/InstructorReviewsPage.jsx
+new file mode 100644
+index 0000000000000000000000000000000000000000..627d5cbebec4781d20a6ac5a5cbd05b29e8687a2
+--- /dev/null
++++ b/frontend/src/pages/InstructorReviewsPage/InstructorReviewsPage.jsx
+@@ -0,0 +1,29 @@
++import { LuArrowLeft } from 'react-icons/lu';
++import '../../styles/editor-management.css';
++import '../../styles/management.css';
++import { Link } from 'react-router-dom';
++import { ReverFila } from '../../components/InstructorTools';
++import './InstructorReviewsPage.css';
++
++export default function FormadorAvaliacoesPagina() {
++  return (
++    <div className="creator-reviews-page area-gestao">
++      <header>
++        <div>
++          <h1>Avaliar trabalhos</h1>
++          <p>
++            Reveja projetos e respostas de desenvolvimento, atribua notas e envie feedback aos
++            alunos.
++          </p>
++        </div>
++        <Link
++          to="/formador"
++          className="reviews-back-link"
++        >
++          <LuArrowLeft aria-hidden="true" /> Voltar aos cursos
++        </Link>
++      </header>
++      <ReverFila />
++    </div>
++  );
++}
+diff --git a/frontend/src/pages/InstructorReviewsPage/index.js b/frontend/src/pages/InstructorReviewsPage/index.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..8e8b4b76d0edfd2811c4cafe3da0e6f7417399d1
+--- /dev/null
++++ b/frontend/src/pages/InstructorReviewsPage/index.js
+@@ -0,0 +1 @@
++export { default } from './InstructorReviewsPage';
