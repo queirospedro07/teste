@@ -1,4 +1,4 @@
-From 8687d441fcfa71725d98da812c4df5c9d442c653 Mon Sep 17 00:00:00 2001
+From e9dacf7a641e6d2b98d4feac0703a98c6e629ee8 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Mariana=20Rocha=20=28Simula=C3=A7=C3=A3o=29?=
  <mariana.rocha@example.invalid>
 Date: Tue, 24 Nov 2026 16:40:00 +0000
@@ -11,6 +11,9 @@ Content-Transfer-Encoding: 8bit
 Reunir contextos, cliente da API, Socket.IO e rotas em produção, incluindo navegabilidade entre áreas públicas e reservadas. Montar o painel administrativo sobre as permissões e os serviços anteriores.
 ---
  frontend/src/App.jsx                          |  341 +++++
+ frontend/src/components/AppState/AppState.css |   40 +
+ frontend/src/components/AppState/AppState.jsx |   61 +
+ frontend/src/components/AppState/index.js     |    1 +
  .../PaymentHistory/PaymentHistory.css         |   32 +
  .../PaymentHistory/PaymentHistory.jsx         |   89 ++
  .../src/components/PaymentHistory/index.js    |    1 +
@@ -43,8 +46,11 @@ Reunir contextos, cliente da API, Socket.IO e rotas em produção, incluindo nav
  frontend/src/utils/usageAnalytics.js          |   72 +
  frontend/src/utils/visualViewport.js          |   25 +
  frontend/src/utils/windowPositioning.js       |   17 +
- 33 files changed, 4669 insertions(+)
+ 36 files changed, 4771 insertions(+)
  create mode 100644 frontend/src/App.jsx
+ create mode 100644 frontend/src/components/AppState/AppState.css
+ create mode 100644 frontend/src/components/AppState/AppState.jsx
+ create mode 100644 frontend/src/components/AppState/index.js
  create mode 100644 frontend/src/components/PaymentHistory/PaymentHistory.css
  create mode 100644 frontend/src/components/PaymentHistory/PaymentHistory.jsx
  create mode 100644 frontend/src/components/PaymentHistory/index.js
@@ -425,6 +431,126 @@ index 0000000000000000000000000000000000000000..f09e0511c380e9389ecd415c5d7e98b1
 +};
 +
 +export default Aplicacao;
+diff --git a/frontend/src/components/AppState/AppState.css b/frontend/src/components/AppState/AppState.css
+new file mode 100644
+index 0000000000000000000000000000000000000000..2b60507db14219efc64e06d4b92fbee57c463492
+--- /dev/null
++++ b/frontend/src/components/AppState/AppState.css
+@@ -0,0 +1,40 @@
++@layer components {
++  .app-failure {
++    max-width: 36rem;
++    margin: 12vh auto;
++    padding: 2rem;
++    line-height: 1.7;
++    color: var(--text-primary, #17212f);
++  }
++  .app-failure > span {
++    letter-spacing: 0.16em;
++    font-weight: 700;
++  }
++  .app-failure h1 {
++    margin: 1.5rem 0 1rem;
++    font-size: 2rem;
++    line-height: 1.2;
++  }
++  .app-failure button {
++    background: #17212f;
++    color: white;
++    padding: 0.75rem 1.25rem;
++    border-radius: 0.5rem;
++    cursor: pointer;
++    margin: 1.5rem 1rem 0 0;
++  }
++  .app-failure a {
++    text-decoration: underline;
++  }
++  .connection-status {
++    position: fixed;
++    inset: 0 0 auto;
++    z-index: 20000;
++    background: #fff3cd;
++    color: #553d0b;
++    padding: 0.65rem 1rem;
++    text-align: center;
++    font-size: 0.85rem;
++    box-shadow: 0 1px 4px #0001;
++  }
++}
+diff --git a/frontend/src/components/AppState/AppState.jsx b/frontend/src/components/AppState/AppState.jsx
+new file mode 100644
+index 0000000000000000000000000000000000000000..8b26de430acb82123b5111f9b41d0acbca38f734
+--- /dev/null
++++ b/frontend/src/components/AppState/AppState.jsx
+@@ -0,0 +1,61 @@
++import { Component, useEffect, useState } from 'react';
++import './AppState.css';
++
++export class ProtecaoErrosAplicacao extends Component {
++  state = {
++    failed: false,
++  };
++  static getDerivedStateFromError() {
++    return {
++      failed: true,
++    };
++  }
++  componentDidCatch(erro, info) {
++    console.error('Application error', erro, info.componentStack);
++  }
++  render() {
++    if (this.state.failed)
++      return (
++        <main
++          className="app-failure"
++          role="alert"
++        >
++          <span>NEXO</span>
++          <h1>Não foi possível mostrar esta página.</h1>
++          <p>
++            Recarregue a aplicação para tentar novamente. Se o problema continuar, contacte o
++            suporte.
++          </p>
++          <button onClick={() => window.location.reload()}>Recarregar</button>
++          <a href="/">Ir para o início</a>
++        </main>
++      );
++
++    return this.props.children;
++  }
++}
++
++export function EstadoLigacao() {
++  const [offline, definirOffline] = useState(!navigator.onLine);
++
++  useEffect(() => {
++    const atualizar = () => definirOffline(!navigator.onLine);
++
++    window.addEventListener('online', atualizar);
++    window.addEventListener('offline', atualizar);
++
++    return () => {
++      window.removeEventListener('online', atualizar);
++      window.removeEventListener('offline', atualizar);
++    };
++  }, []);
++
++  return offline ? (
++    <div
++      className="connection-status"
++      role="status"
++    >
++      Está sem ligação à Internet. As alterações só podem ser guardadas quando a ligação voltar.
++    </div>
++  ) : null;
++}
+diff --git a/frontend/src/components/AppState/index.js b/frontend/src/components/AppState/index.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..47dd0b547ccce69918bf19de2d59c5145114e528
+--- /dev/null
++++ b/frontend/src/components/AppState/index.js
+@@ -0,0 +1 @@
++export * from './AppState';
 diff --git a/frontend/src/components/PaymentHistory/PaymentHistory.css b/frontend/src/components/PaymentHistory/PaymentHistory.css
 new file mode 100644
 index 0000000000000000000000000000000000000000..f80b8e7bb8f67610330b2593abbdad9ff527c4c1

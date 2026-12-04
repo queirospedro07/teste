@@ -1,4 +1,4 @@
-From b3fe79f2d4c1a9e540cb9f1716f10a0dc4d22b7d Mon Sep 17 00:00:00 2001
+From e5ef99946cdbf128764b8ba3d362c7a1515289a1 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Mariana=20Rocha=20=28Simula=C3=A7=C3=A3o=29?=
  <mariana.rocha@example.invalid>
 Date: Wed, 11 Nov 2026 10:15:00 +0000
@@ -10,13 +10,19 @@ Content-Transfer-Encoding: 8bit
 
 Guardar no código o trabalho preparatório para pedir uma ligação e definir uma nova palavra-passe, junto à configuração de e-mail. Na aplicação atual os dois endereços redirecionam para a entrada.
 ---
+ frontend/src/components/Card/Card.css         |  37 +++
+ frontend/src/components/Card/Card.jsx         |  19 ++
+ frontend/src/components/Card/index.js         |   1 +
  .../ForgotPasswordPage/ForgotPasswordPage.css | 290 ++++++++++++++++++
  .../ForgotPasswordPage/ForgotPasswordPage.jsx | 184 +++++++++++
  .../src/pages/ForgotPasswordPage/index.js     |   3 +
  .../ResetPasswordPage/ResetPasswordPage.css   | 241 +++++++++++++++
  .../ResetPasswordPage/ResetPasswordPage.jsx   | 183 +++++++++++
  frontend/src/pages/ResetPasswordPage/index.js |   3 +
- 6 files changed, 904 insertions(+)
+ 9 files changed, 961 insertions(+)
+ create mode 100644 frontend/src/components/Card/Card.css
+ create mode 100644 frontend/src/components/Card/Card.jsx
+ create mode 100644 frontend/src/components/Card/index.js
  create mode 100644 frontend/src/pages/ForgotPasswordPage/ForgotPasswordPage.css
  create mode 100644 frontend/src/pages/ForgotPasswordPage/ForgotPasswordPage.jsx
  create mode 100644 frontend/src/pages/ForgotPasswordPage/index.js
@@ -24,6 +30,81 @@ Guardar no código o trabalho preparatório para pedir uma ligação e definir u
  create mode 100644 frontend/src/pages/ResetPasswordPage/ResetPasswordPage.jsx
  create mode 100644 frontend/src/pages/ResetPasswordPage/index.js
 
+diff --git a/frontend/src/components/Card/Card.css b/frontend/src/components/Card/Card.css
+new file mode 100644
+index 0000000000000000000000000000000000000000..e1fd7715198317d856f59e1fb47730bb2fceee25
+--- /dev/null
++++ b/frontend/src/components/Card/Card.css
+@@ -0,0 +1,37 @@
++@layer ui {
++  .card-panel {
++    border-radius: 1rem;
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(255 255 255 / var(--nexo-bg-opacity, 1));
++    padding: 1.25rem;
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++    --nexo-shadow: 0 2px 8px rgb(0 0 0 / 0.025), 0 12px 32px rgb(0 0 0 / 0.025);
++    --nexo-shadow-colored: 0 2px 8px var(--nexo-shadow-color), 0 12px 32px var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++    transition-property: all;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 150ms;
++  }
++
++  @media (min-width: 640px) {
++    .card-panel {
++      padding: 1.5rem;
++    }
++  }
++
++  .card-panel-2:hover {
++    --nexo-border-opacity: 1;
++    border-color: rgb(212 212 212 / var(--nexo-border-opacity, 1));
++    --nexo-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
++    --nexo-shadow-colored: 0 1px 2px 0 var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++  }
++}
+diff --git a/frontend/src/components/Card/Card.jsx b/frontend/src/components/Card/Card.jsx
+new file mode 100644
+index 0000000000000000000000000000000000000000..eec09017d3dd4c185e86c39356ba98fdda8dbefb
+--- /dev/null
++++ b/frontend/src/components/Card/Card.jsx
+@@ -0,0 +1,19 @@
++import './Card.css';
++import { classNames } from '../../utils/cssClasses';
++
++export const Cartao = ({
++  children: conteudoFilho,
++  className: turmaNome,
++  hover = false,
++  glow: _glow = false,
++  ...propriedades
++}) => {
++  return (
++    <div
++      className={classNames('card-panel', hover && 'card-panel-2', turmaNome)}
++      {...propriedades}
++    >
++      {conteudoFilho}
++    </div>
++  );
++};
+diff --git a/frontend/src/components/Card/index.js b/frontend/src/components/Card/index.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..ca0b060473a2e2c824c87011e23d39651bb3849f
+--- /dev/null
++++ b/frontend/src/components/Card/index.js
+@@ -0,0 +1 @@
++export * from './Card';
 diff --git a/frontend/src/pages/ForgotPasswordPage/ForgotPasswordPage.css b/frontend/src/pages/ForgotPasswordPage/ForgotPasswordPage.css
 new file mode 100644
 index 0000000000000000000000000000000000000000..c2fc789242ee4517ad7f4ac82da0aae430059178

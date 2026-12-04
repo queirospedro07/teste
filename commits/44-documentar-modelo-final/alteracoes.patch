@@ -1,4 +1,4 @@
-From 81c0dfdde07f28d42223d5082a618e2d8b9b0388 Mon Sep 17 00:00:00 2001
+From b9bb5b0c914d8ecf84bd2333e7e61a4bebf66f9c Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Tiago=20Martins=20=28Simula=C3=A7=C3=A3o=29?=
  <tiago.martins@example.invalid>
 Date: Wed, 2 Dec 2026 00:39:11 +0000
@@ -10,18 +10,26 @@ Content-Transfer-Encoding: 8bit
 
 Explica a terceira forma normal aplicada ao NEXO e lista tipos, nulabilidade, valores predefinidos, chaves e restrições da base final. Documenta a passagem do formato anterior para o novo.
 ---
- README.md                     |   2 +
- docs/dicionario-postgresql.md | 737 ++++++++++++++++++++++++++++++++++
- docs/modelo-de-dados.md       |  52 +++
- 3 files changed, 791 insertions(+)
+ README.md                     |   5 +
+ docs/dicionario-postgresql.md | 753 ++++++++++++++++++++++++++++++++++
+ docs/modelo-de-dados.md       |  54 +++
+ 3 files changed, 812 insertions(+)
  create mode 100644 docs/dicionario-postgresql.md
  create mode 100644 docs/modelo-de-dados.md
 
 diff --git a/README.md b/README.md
-index d0269e9681f959b3671d18e6ed3475c6afb5a9ca..3a0701572d3e0c7e8178015bc773754787bd189a 100644
+index d0269e9681f959b3671d18e6ed3475c6afb5a9ca..2e4493533d3f2d0d29d7db2b0d17ee3581a8e04c 100644
 --- a/README.md
 +++ b/README.md
-@@ -21,6 +21,8 @@ O código do backend está organizado em `backend/src/` por responsabilidade: `c
+@@ -9,6 +9,7 @@ O histórico Git desta edição é uma simulação de colaboração. Os nomes, a
+ - **Aulas**. «Concluir e continuar» guarda o progresso e abre a próxima aula quando ela fica disponível. Nas aulas de leitura sem lista de passos, basta usar o botão de conclusão.
+ - **Projetos**. A entrega aceita um link para um documento Word, PDF, pasta partilhada, site ou repositório. O formador precisa de permissão para abrir a ligação.
+ - **Questionários**. A área «Questionários disponíveis» permite percorrer o formulário até «Submeter respostas», com rato, teclado ou toque.
++- **Registo**. Uma conta nova só é criada depois de o utilizador introduzir o código que recebeu por email.
+ - **Publicação**. A interface foi compilada e testada no navegador com uma base PostgreSQL temporária. Para publicar, configura os endereços reais da interface e da API e liga o Render à base de produção.
+ 
+ ## Estrutura
+@@ -21,6 +22,8 @@ O código do backend está organizado em `backend/src/` por responsabilidade: `c
  
  O frontend separa as páginas e os componentes da interface em `frontend/src/`.
  
@@ -30,17 +38,26 @@ index d0269e9681f959b3671d18e6ed3475c6afb5a9ca..3a0701572d3e0c7e8178015bc7737547
  ## 1. Base de dados e API no Render
  
  Criar uma base **PostgreSQL** e copiar a ligação interna fornecida pelo Render. A base deve estar na mesma região da API. A base de dados não é criada pelo `render.yaml`; escolhe o plano no painel do Render.
+@@ -49,6 +52,8 @@ Preencher as variáveis solicitadas:
+ 
+ As restantes variáveis estão em `render.yaml` e `backend/.env.example`. Num serviço manual, configurar também essas variáveis. Não definir `PORT`: o Render fornece a porta. A API escuta em `0.0.0.0` e aplica as migrações no arranque. Usa uma base de produção sem contas de demonstração. A API verifica essa condição antes de aceitar pedidos.
+ 
++Para abrir o registo a utilizadores, configura `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS` e `SMTP_FROM` com os dados do teu fornecedor de email. Usa um remetente autorizado pelo fornecedor. Em desenvolvimento, configura as mesmas variáveis no `backend/.env`. O código expira ao fim de 15 minutos. Uma falha de envio impede a criação da conta e permite tentar de novo.
++
+ Em produção, a API não arranca sem um `JWT_SECRET` aleatório com pelo menos 32 caracteres e uma origem HTTPS válida em `CLIENT_URL` ou `FRONTEND_URL`. As origens CORS são comparadas exatamente; para previews da Vercel, configurar no Render o endereço específico que se pretende autorizar.
+ 
+ `PGSSL=false` destina-se à ligação interna do Render. Se usares PostgreSQL externo, configurar TLS conforme o fornecedor. Guardar os segredos apenas no painel do Render.
 diff --git a/docs/dicionario-postgresql.md b/docs/dicionario-postgresql.md
 new file mode 100644
-index 0000000000000000000000000000000000000000..193e4f98dcad15f9d547f301fc1338271ffe86f9
+index 0000000000000000000000000000000000000000..284fa5fde6e4d544c707d15f7be140109aa1d620
 --- /dev/null
 +++ b/docs/dicionario-postgresql.md
-@@ -0,0 +1,737 @@
+@@ -0,0 +1,753 @@
 +# Dicionário PostgreSQL do NEXO
 +
 +[Regras de normalização e atualização](modelo-de-dados.md)
 +
-+Inventário das tabelas físicas depois de aplicar a migração 017. Os tipos, valores predefinidos, chaves e índices foram obtidos diretamente do catálogo PostgreSQL. As vistas de leitura mantêm os formatos de compatibilidade da aplicação.
++Inventário das tabelas físicas depois de aplicar a migração 018. Os tipos, valores predefinidos, chaves e índices foram obtidos diretamente do catálogo PostgreSQL. As vistas de leitura mantêm os formatos de compatibilidade da aplicação.
 +
 +## Tabelas
 +
@@ -52,6 +69,7 @@ index 0000000000000000000000000000000000000000..193e4f98dcad15f9d547f301fc133827
 +- [categorias](#categorias)
 +- [certificados](#certificados)
 +- [colaboradores_curso](#colaboradores_curso)
++- [confirmacoes_email](#confirmacoes_email)
 +- [consentimentos_utilizador](#consentimentos_utilizador)
 +- [curso_documentos](#curso_documentos)
 +- [curso_textos](#curso_textos)
@@ -231,6 +249,21 @@ index 0000000000000000000000000000000000000000..193e4f98dcad15f9d547f301fc133827
 +- `colaboradores_curso_pkey` · `PRIMARY KEY (id)`
 +- `idx_colaboradores_curso_curso` · `CREATE INDEX idx_colaboradores_curso_curso ON public.colaboradores_curso USING btree (id_curso)`
 +- `idx_colaboradores_curso_utilizador` · `CREATE INDEX idx_colaboradores_curso_utilizador ON public.colaboradores_curso USING btree (id_utilizador)`
++
++## confirmacoes_email
++
++| Coluna | Tipo | Obrigatória | Predefinição |
++| --- | --- | --- | --- |
++| `email` | `text` | Sim | — |
++| `id` | `uuid` | Sim | — |
++| `codigo_resumo` | `bytea` | Sim | — |
++| `enviado_em` | `timestamp with time zone` | Sim | — |
++| `expira_em` | `timestamp with time zone` | Sim | — |
++| `tentativas` | `smallint` | Sim | `0` |
++
++- Chave primária por endereço e identificador UUID único.
++- Resumo de 32 bytes, validade posterior ao envio e entre 0 e 5 tentativas.
++- Índice em `expira_em` para apagar pedidos expirados.
 +
 +## consentimentos_utilizador
 +
@@ -775,10 +808,10 @@ index 0000000000000000000000000000000000000000..193e4f98dcad15f9d547f301fc133827
 +- `utilizadores_username_normalizado_uq` · `CREATE UNIQUE INDEX utilizadores_username_normalizado_uq ON public.utilizadores USING btree (lower(nome_utilizador))`
 diff --git a/docs/modelo-de-dados.md b/docs/modelo-de-dados.md
 new file mode 100644
-index 0000000000000000000000000000000000000000..1ec499fcb6e7810b19ed4e1f1a2736fa3eb5520f
+index 0000000000000000000000000000000000000000..a61bf0b051dfae7e5f76fe3ceb51cafd76573ffd
 --- /dev/null
 +++ b/docs/modelo-de-dados.md
-@@ -0,0 +1,52 @@
+@@ -0,0 +1,54 @@
 +# Modelo PostgreSQL do NEXO
 +
 +O NEXO usa relações com chaves e restrições para contas, conteúdos, inscrições, avaliações e comunicação. O [dicionário PostgreSQL](dicionario-postgresql.md) lista as colunas, os tipos, os valores predefinidos, as chaves e as restrições do esquema final.
@@ -817,6 +850,8 @@ index 0000000000000000000000000000000000000000..1ec499fcb6e7810b19ed4e1f1a2736fa
 +A migração 016 retira as colunas de tempo de estudo sem utilização e a preferência de visibilidade associada. O progresso continua a ser calculado a partir das aulas concluídas.
 +
 +A migração 017 limpa campos sem utilização em perfis, espaços, categorias e cursos. Retira também as recompensas de XP, a pontuação fixa dos certificados e as tabelas antigas de denúncias, tentativas de questionário e recuperação por email. As submissões e as notas dos questionários pertencem ao fluxo de avaliação atual.
++
++A migração 018 cria `confirmacoes_email`. Existe um pedido ativo por endereço, com um identificador UUID, um resumo do código, data de validade e número de tentativas. O servidor só cria a conta depois de verificar o código. O pedido é consumido na mesma transação que cria a conta.
 +
 +Com as dependências do backend instaladas e `DATABASE_URL` a apontar para a base pretendida, corre a partir da raiz.
 +

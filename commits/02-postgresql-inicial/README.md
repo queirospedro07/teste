@@ -1,6 +1,6 @@
 # 02 · Preparar o PostgreSQL e criar as primeiras contas
 
-[Índice da evolução](../README.md) · [Etapa anterior](../01-estrutura/README.md) · [Etapa seguinte](../03-componentes-de-interface/README.md)
+[Índice da evolução](../README.md) · [Etapa anterior](../01-estrutura/README.md) · [Etapa seguinte](../03-base-visual/README.md)
 
 **Perfil de demonstração** · Tiago Martins  
 **Ficheiros prontos** · [Abrir ficheiros/](ficheiros/) · 5 ficheiros · [Patch Git opcional](alteracoes.patch)  

@@ -1,4 +1,4 @@
-From a61993b063a6465d24257de45db7c01e39c790f7 Mon Sep 17 00:00:00 2001
+From 8cd773cd3845c3f397f78e239e29abcebb34cb3a Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Tiago=20Martins=20=28Simula=C3=A7=C3=A3o=29?=
  <tiago.martins@example.invalid>
 Date: Wed, 11 Nov 2026 16:40:00 +0000
@@ -9,6 +9,8 @@ Content-Type: text/plain; charset=UTF-8
 Content-Transfer-Encoding: 8bit
 
 Separar a leitura do catálogo do acesso a conteúdo inscrito, identificar aulas bloqueadas e aplicar regras de conclusão. A publicação segue revisão administrativa.
+
+Cria o catálogo com categorias referenciadas, valores monetários exatos, documentos com conteúdo binário e progresso calculado a partir das aulas concluídas. O progresso importado tem uma relação própria.
 
 Cria o catálogo com categorias referenciadas, valores monetários exatos, documentos com conteúdo binário e progresso calculado a partir das aulas concluídas. O progresso importado tem uma relação própria.
 

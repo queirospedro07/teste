@@ -3,7 +3,7 @@
 [Índice da evolução](../README.md) · [Etapa anterior](../09-identidade-e-navegacao/README.md) · [Etapa seguinte](../11-api-de-cursos/README.md)
 
 **Perfil de demonstração** · Tiago Martins  
-**Ficheiros prontos** · [Abrir ficheiros/](ficheiros/) · 11 ficheiros · [Patch Git opcional](alteracoes.patch)  
+**Ficheiros prontos** · [Abrir ficheiros/](ficheiros/) · 14 ficheiros · [Patch Git opcional](alteracoes.patch)  
 **Origem** · Reorganização dos passos 14 do histórico de demonstração de origem.
 
 ## O que muda
@@ -44,6 +44,9 @@ git commit -m "Integrar pesquisa global, notificações e metadados"
 ## Ficheiros do commit
 
 - Adicionado · backend/src/database/migrations/001_10_notificacoes.sql
+- Adicionado · frontend/src/components/Dialog/Dialog.css
+- Adicionado · frontend/src/components/Dialog/Dialog.jsx
+- Adicionado · frontend/src/components/Dialog/index.js
 - Adicionado · frontend/src/components/GlobalSearch/GlobalSearch.css
 - Adicionado · frontend/src/components/GlobalSearch/GlobalSearch.jsx
 - Adicionado · frontend/src/components/GlobalSearch/index.js

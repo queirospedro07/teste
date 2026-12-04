@@ -2,7 +2,7 @@
 
 [Regras de normalização e atualização](modelo-de-dados.md)
 
-Inventário das tabelas físicas depois de aplicar a migração 017. Os tipos, valores predefinidos, chaves e índices foram obtidos diretamente do catálogo PostgreSQL. As vistas de leitura mantêm os formatos de compatibilidade da aplicação.
+Inventário das tabelas físicas depois de aplicar a migração 018. Os tipos, valores predefinidos, chaves e índices foram obtidos diretamente do catálogo PostgreSQL. As vistas de leitura mantêm os formatos de compatibilidade da aplicação.
 
 ## Tabelas
 
@@ -14,6 +14,7 @@ Inventário das tabelas físicas depois de aplicar a migração 017. Os tipos, v
 - [categorias](#categorias)
 - [certificados](#certificados)
 - [colaboradores_curso](#colaboradores_curso)
+- [confirmacoes_email](#confirmacoes_email)
 - [consentimentos_utilizador](#consentimentos_utilizador)
 - [curso_documentos](#curso_documentos)
 - [curso_textos](#curso_textos)
@@ -193,6 +194,21 @@ Inventário das tabelas físicas depois de aplicar a migração 017. Os tipos, v
 - `colaboradores_curso_pkey` · `PRIMARY KEY (id)`
 - `idx_colaboradores_curso_curso` · `CREATE INDEX idx_colaboradores_curso_curso ON public.colaboradores_curso USING btree (id_curso)`
 - `idx_colaboradores_curso_utilizador` · `CREATE INDEX idx_colaboradores_curso_utilizador ON public.colaboradores_curso USING btree (id_utilizador)`
+
+## confirmacoes_email
+
+| Coluna | Tipo | Obrigatória | Predefinição |
+| --- | --- | --- | --- |
+| `email` | `text` | Sim | — |
+| `id` | `uuid` | Sim | — |
+| `codigo_resumo` | `bytea` | Sim | — |
+| `enviado_em` | `timestamp with time zone` | Sim | — |
+| `expira_em` | `timestamp with time zone` | Sim | — |
+| `tentativas` | `smallint` | Sim | `0` |
+
+- Chave primária por endereço e identificador UUID único.
+- Resumo de 32 bytes, validade posterior ao envio e entre 0 e 5 tentativas.
+- Índice em `expira_em` para apagar pedidos expirados.
 
 ## consentimentos_utilizador
 

@@ -1,6 +1,6 @@
 # 04 · Organizar as ligações externas dos perfis
 
-[Índice da evolução](../README.md) · [Etapa anterior](../03-componentes-de-interface/README.md) · [Etapa seguinte](../05-contas-e-http/README.md)
+[Índice da evolução](../README.md) · [Etapa anterior](../03-base-visual/README.md) · [Etapa seguinte](../05-contas-e-http/README.md)
 
 **Perfil de demonstração** · Tiago Martins  
 **Ficheiros prontos** · [Abrir ficheiros/](ficheiros/) · 1 ficheiros · [Patch Git opcional](alteracoes.patch)  

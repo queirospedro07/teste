@@ -105,24 +105,24 @@ O bundle e os patches preservam os perfis da demonstração. A aplicação atual
 | ---: | --- | --- | ---: |
 | 01 | [Preparar a estrutura e as dependências](01-estrutura/README.md) | Mariana Rocha | 7 |
 | 02 | [Preparar o PostgreSQL e criar as primeiras contas](02-postgresql-inicial/README.md) | Tiago Martins | 5 |
-| 03 | [Criar os componentes comuns da interface](03-componentes-de-interface/README.md) | Mariana Rocha | 33 |
+| 03 | [Preparar a base visual da interface](03-base-visual/README.md) | Mariana Rocha | 2 |
 | 04 | [Organizar as ligações externas dos perfis](04-migracoes-e-progressao/README.md) | Tiago Martins | 1 |
-| 05 | [Implementar contas, sessões e proteções HTTP](05-contas-e-http/README.md) | Mariana Rocha | 14 |
-| 06 | [Criar os formulários de entrada e registo](06-formularios-de-acesso/README.md) | Tiago Martins | 10 |
-| 07 | [Preparar as páginas de recuperação da palavra-passe](07-recuperacao-em-preparacao/README.md) | Mariana Rocha | 6 |
+| 05 | [Implementar contas, sessões e confirmação de email](05-contas-e-http/README.md) | Mariana Rocha | 17 |
+| 06 | [Criar formulários de entrada e confirmação de email](06-formularios-de-acesso/README.md) | Tiago Martins | 16 |
+| 07 | [Preparar as páginas de recuperação da palavra-passe](07-recuperacao-em-preparacao/README.md) | Mariana Rocha | 9 |
 | 08 | [Definir acesso, publicação e progressão dos cursos](08-regras-de-aprendizagem/README.md) | Tiago Martins | 7 |
-| 09 | [Montar a identidade visual e a navegação](09-identidade-e-navegacao/README.md) | Mariana Rocha | 26 |
-| 10 | [Integrar pesquisa global, notificações e metadados](10-pesquisa-e-notificacoes/README.md) | Tiago Martins | 11 |
+| 09 | [Montar a identidade visual e a navegação](09-identidade-e-navegacao/README.md) | Mariana Rocha | 30 |
+| 10 | [Integrar pesquisa global, notificações e metadados](10-pesquisa-e-notificacoes/README.md) | Tiago Martins | 14 |
 | 11 | [Criar o catálogo e as inscrições na API](11-api-de-cursos/README.md) | Mariana Rocha | 4 |
-| 12 | [Construir a exploração, o detalhe e a inscrição](12-catalogo-e-inscricao/README.md) | Tiago Martins | 16 |
+| 12 | [Construir a exploração, o detalhe e a inscrição](12-catalogo-e-inscricao/README.md) | Tiago Martins | 22 |
 | 13 | [Implementar a gestão de cursos e alunos](13-api-de-formadores/README.md) | Mariana Rocha | 5 |
 | 14 | [Construir o editor e a configuração de preços](14-editor-de-cursos/README.md) | Tiago Martins | 7 |
-| 15 | [Criar o estúdio, as candidaturas e a gestão de alunos](15-estudio-do-formador/README.md) | Mariana Rocha | 13 |
+| 15 | [Criar o estúdio, as candidaturas e a gestão de alunos](15-estudio-do-formador/README.md) | Mariana Rocha | 16 |
 | 16 | [Guardar questionários, projetos e notas pessoais](16-avaliacoes-e-notas/README.md) | Tiago Martins | 11 |
 | 17 | [Montar o leitor, o vídeo e os recursos](17-leitor-e-recursos/README.md) | Mariana Rocha | 15 |
 | 18 | [Apresentar questionários, entregas e revisão](18-interface-de-avaliacoes/README.md) | Tiago Martins | 9 |
 | 19 | [Emitir e descarregar certificados em PDF](19-certificados/README.md) | Mariana Rocha | 5 |
-| 20 | [Apresentar a biblioteca, o progresso e os certificados](20-painel-e-biblioteca/README.md) | Tiago Martins | 14 |
+| 20 | [Apresentar a biblioteca, o progresso e os certificados](20-painel-e-biblioteca/README.md) | Tiago Martins | 17 |
 | 21 | [Criar comunidades e controlar o acesso aos canais](21-comunidades-e-permissoes/README.md) | Mariana Rocha | 6 |
 | 22 | [Construir canais, listas de membros e conversas](22-interface-de-canais/README.md) | Tiago Martins | 21 |
 | 23 | [Construir salas de chamada e partilha de ecrã](23-salas-e-media/README.md) | Mariana Rocha | 12 |
@@ -133,7 +133,7 @@ O bundle e os patches preservam os perfis da demonstração. A aplicação atual
 | 28 | [Integrar apoio e pagamentos simulados](28-apoio-e-pagamentos/README.md) | Tiago Martins | 9 |
 | 29 | [Criar a apresentação pública e as páginas institucionais](29-paginas-publicas/README.md) | Mariana Rocha | 47 |
 | 30 | [Preparar os cursos e as contas de demonstração](30-dados-de-demonstracao/README.md) | Tiago Martins | 3 |
-| 31 | [Integrar sessão, serviços, rotas e administração](31-integracao-da-aplicacao/README.md) | Mariana Rocha | 33 |
+| 31 | [Integrar sessão, serviços, rotas e administração](31-integracao-da-aplicacao/README.md) | Mariana Rocha | 36 |
 | 32 | [Ligar a API, a interface e o PostgreSQL no Windows](32-arranque-no-windows/README.md) | Tiago Martins | 6 |
 | 33 | [Configurar a compilação e a publicação](33-publicacao-inicial/README.md) | Mariana Rocha | 2 |
 | 34 | [Documentar a instalação, o pgAdmin e a entrega](34-instalacao-e-pgadmin/README.md) | Tiago Martins | 2 |
@@ -144,7 +144,7 @@ O bundle e os patches preservam os perfis da demonstração. A aplicação atual
 | 39 | [Generalizar a entrega por link](39-projeto-por-link/README.md) | Mariana Rocha | 1 |
 | 40 | [Documentar o estado da aplicação integrada](40-estado-da-versao/README.md) | Tiago Martins | 1 |
 | 41 | [Proteger a integridade de aulas e inscrições](41-tipos-e-integridade/README.md) | Mariana Rocha | 2 |
-| 42 | [Consolidar as migrações de publicação](42-relacoes-normalizadas/README.md) | Tiago Martins | 31 |
+| 42 | [Consolidar as migrações de publicação](42-relacoes-normalizadas/README.md) | Tiago Martins | 33 |
 | 43 | [Testar a migração com uma base legada preenchida](43-testar-migracao/README.md) | Mariana Rocha | 2 |
 | 44 | [Documentar o modelo e o dicionário de dados](44-documentar-modelo-final/README.md) | Tiago Martins | 3 |
 
@@ -152,6 +152,6 @@ O bundle e os patches preservam os perfis da demonstração. A aplicação atual
 
 O bundle, a aplicação dos 44 patches e a preparação dos 44 commits a partir das pastas produzem a mesma árvore final. A comparação com a versão de trabalho aceita a diferença entre finais de linha LF e CRLF em texto.
 
-A base começa com três tabelas da aplicação e chega a 37 na etapa 28, além do registo de migrações. A transição das etapas 41 e 42 preservou os registos criados durante o percurso. A base evoluída e a instalação de raiz coincidiram em colunas, vistas, índices, restrições, funções e regras de integridade.
+A base começa com três tabelas da aplicação e chega a 38 na etapa 28, além do registo de migrações. A transição das etapas 41 e 42 preservou os registos criados durante o percurso. A base evoluída e a instalação de raiz coincidiram em colunas, vistas, índices, restrições, funções e regras de integridade.
 
 A API arrancou nas etapas 32, 38 e 44. A interface final compilou e foram testados no navegador a autenticação, os cursos, a conclusão de aulas, os questionários e as entregas por link.

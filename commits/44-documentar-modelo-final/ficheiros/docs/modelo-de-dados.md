@@ -37,6 +37,8 @@ A migração 016 retira as colunas de tempo de estudo sem utilização e a prefe
 
 A migração 017 limpa campos sem utilização em perfis, espaços, categorias e cursos. Retira também as recompensas de XP, a pontuação fixa dos certificados e as tabelas antigas de denúncias, tentativas de questionário e recuperação por email. As submissões e as notas dos questionários pertencem ao fluxo de avaliação atual.
 
+A migração 018 cria `confirmacoes_email`. Existe um pedido ativo por endereço, com um identificador UUID, um resumo do código, data de validade e número de tentativas. O servidor só cria a conta depois de verificar o código. O pedido é consumido na mesma transação que cria a conta.
+
 Com as dependências do backend instaladas e `DATABASE_URL` a apontar para a base pretendida, corre a partir da raiz.
 
 ~~~powershell

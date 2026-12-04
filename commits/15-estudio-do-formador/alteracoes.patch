@@ -1,4 +1,4 @@
-From d5928d200c4586d052f68802e8b84a9730af3abc Mon Sep 17 00:00:00 2001
+From 3df016555c5986ced06bdef90de58f9ec2e69278 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Mariana=20Rocha=20=28Simula=C3=A7=C3=A3o=29?=
  <mariana.rocha@example.invalid>
 Date: Sun, 15 Nov 2026 16:40:00 +0000
@@ -16,6 +16,9 @@ Cria as candidaturas a formador.
  .../InstructorTools/InstructorTools.css       |  147 ++
  .../InstructorTools/InstructorTools.jsx       |  427 ++++++
  .../src/components/InstructorTools/index.js   |    1 +
+ .../src/components/StatusPage/StatusPage.css  |   36 +
+ .../src/components/StatusPage/StatusPage.jsx  |   40 +
+ frontend/src/components/StatusPage/index.js   |    1 +
  .../InstructorApplicationPage.css             | 1363 +++++++++++++++++
  .../InstructorApplicationPage.jsx             |  890 +++++++++++
  .../pages/InstructorApplicationPage/index.js  |    3 +
@@ -25,11 +28,14 @@ Cria as candidaturas a formador.
  .../InstructorMembersPage.css                 |  898 +++++++++++
  .../InstructorMembersPage.jsx                 |  600 ++++++++
  .../src/pages/InstructorMembersPage/index.js  |    3 +
- 13 files changed, 5475 insertions(+)
+ 16 files changed, 5552 insertions(+)
  create mode 100644 backend/src/database/migrations/001_15_candidaturas.sql
  create mode 100644 frontend/src/components/InstructorTools/InstructorTools.css
  create mode 100644 frontend/src/components/InstructorTools/InstructorTools.jsx
  create mode 100644 frontend/src/components/InstructorTools/index.js
+ create mode 100644 frontend/src/components/StatusPage/StatusPage.css
+ create mode 100644 frontend/src/components/StatusPage/StatusPage.jsx
+ create mode 100644 frontend/src/components/StatusPage/index.js
  create mode 100644 frontend/src/pages/InstructorApplicationPage/InstructorApplicationPage.css
  create mode 100644 frontend/src/pages/InstructorApplicationPage/InstructorApplicationPage.jsx
  create mode 100644 frontend/src/pages/InstructorApplicationPage/index.js
@@ -707,6 +713,101 @@ index 0000000000000000000000000000000000000000..5906c3b015e72870c3255d03d3e487c5
 +++ b/frontend/src/components/InstructorTools/index.js
 @@ -0,0 +1 @@
 +export * from './InstructorTools';
+diff --git a/frontend/src/components/StatusPage/StatusPage.css b/frontend/src/components/StatusPage/StatusPage.css
+new file mode 100644
+index 0000000000000000000000000000000000000000..8ce2ed6afbd77af4c9a16ce96fcf84117346684f
+--- /dev/null
++++ b/frontend/src/components/StatusPage/StatusPage.css
+@@ -0,0 +1,36 @@
++@layer ui {
++  .page-state {
++    display: grid;
++    justify-items: center;
++    align-content: center;
++    gap: 1rem;
++    min-height: 45vh;
++    margin: 2rem auto;
++    padding: 2rem;
++    max-width: 40rem;
++    text-align: center;
++    color: var(--text-primary);
++  }
++  .page-state > svg {
++    width: 2rem;
++    height: 2rem;
++    color: var(--text-secondary);
++  }
++  .page-state h1 {
++    font-size: 1.1rem;
++    font-weight: 700;
++  }
++  .page-state p {
++    font-size: 0.9rem;
++    line-height: 1.7;
++    color: var(--text-secondary);
++  }
++  .page-state__spinner {
++    animation: spin 1s linear infinite;
++  }
++  @media (prefers-reduced-motion: reduce) {
++    .page-state__spinner {
++      animation: none;
++    }
++  }
++}
+diff --git a/frontend/src/components/StatusPage/StatusPage.jsx b/frontend/src/components/StatusPage/StatusPage.jsx
+new file mode 100644
+index 0000000000000000000000000000000000000000..4fd002704862b048c8375225f01f3e3e61452771
+--- /dev/null
++++ b/frontend/src/components/StatusPage/StatusPage.jsx
+@@ -0,0 +1,40 @@
++import { LuCircleAlert as AlertCircle } from 'react-icons/lu';
++import { Botao } from '../Button';
++import { EsqueletoPagina } from '../Skeleton';
++import './StatusPage.css';
++
++export function PaginaEstado({
++  loading: carregamento = false,
++  title: titulo,
++  message: mensagem,
++  onRetry,
++  loadingVariant: varianteCarregamento = 'default',
++}) {
++  if (carregamento) {
++    return (
++      <EsqueletoPagina
++        variant={varianteCarregamento}
++        label={titulo || 'A carregar conteúdo'}
++      />
++    );
++  }
++
++  return (
++    <section
++      className="page-state"
++      role="alert"
++    >
++      <AlertCircle aria-hidden="true" />
++      <h1>{titulo}</h1>
++      {mensagem && <p>{mensagem}</p>}
++      {onRetry && (
++        <Botao
++          onClick={onRetry}
++          variant="outline"
++        >
++          Tentar novamente
++        </Botao>
++      )}
++    </section>
++  );
++}
+diff --git a/frontend/src/components/StatusPage/index.js b/frontend/src/components/StatusPage/index.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..86b2bc8d89ec26a7faaad80d9e8c3fc05ea4ff2a
+--- /dev/null
++++ b/frontend/src/components/StatusPage/index.js
+@@ -0,0 +1 @@
++export * from './StatusPage';
 diff --git a/frontend/src/pages/InstructorApplicationPage/InstructorApplicationPage.css b/frontend/src/pages/InstructorApplicationPage/InstructorApplicationPage.css
 new file mode 100644
 index 0000000000000000000000000000000000000000..463cb78e7b0ce20bc514df24a11e1033f8055acb

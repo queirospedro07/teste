@@ -5,6 +5,7 @@ const { Router } = require('express');
 const { body } = require('express-validator');
 const {
   registar: registar,
+  enviarCodigoRegisto,
   iniciarSessao: iniciarSessao,
   obterUtilizadorAtual: obterMe,
   demonstracaoIniciarSessao,
@@ -33,6 +34,8 @@ const registarValidation = [
     .matches(/^[a-zA-Z0-9_]{3,30}$/)
     .withMessage('Nome de utilizador deve ter 3–30 caracteres (letras, números ou _)'),
   body('email').isEmail().withMessage('Endereço de email inválido').normalizeEmail(),
+  body('confirmacaoId').isUUID(4).withMessage('Pede um código de confirmação.'),
+  body('codigo').isString().bail().matches(/^\d{8}$/).withMessage('Introduz o código de oito algarismos enviado por email.'),
   body('password').custom((valor) => {
     const erro = erroPalavraPasse(valor);
     if (erro) throw new Error(erro);
@@ -74,6 +77,8 @@ const iniciarSessaoValidation = [
     .withMessage('Palavra-passe inválida.'),
 ];
 
+router.post(['/registar/codigo', '/register/code'],
+  body('email').isEmail().normalizeEmail(), assincronoTratador(enviarCodigoRegisto));
 router.post(['/registar', '/register'], registarValidation, assincronoTratador(registar));
 router.post(['/entrar', '/login'], iniciarSessaoValidation, assincronoTratador(iniciarSessao));
 router.get(['/eu', '/me'], proteger, assincronoTratador(obterMe));

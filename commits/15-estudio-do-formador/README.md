@@ -3,7 +3,7 @@
 [Índice da evolução](../README.md) · [Etapa anterior](../14-editor-de-cursos/README.md) · [Etapa seguinte](../16-avaliacoes-e-notas/README.md)
 
 **Perfil de demonstração** · Mariana Rocha  
-**Ficheiros prontos** · [Abrir ficheiros/](ficheiros/) · 13 ficheiros · [Patch Git opcional](alteracoes.patch)  
+**Ficheiros prontos** · [Abrir ficheiros/](ficheiros/) · 16 ficheiros · [Patch Git opcional](alteracoes.patch)  
 **Origem** · Reorganização dos passos 20 do histórico de demonstração de origem.
 
 ## O que muda
@@ -47,6 +47,9 @@ git commit -m "Criar o estúdio, as candidaturas e a gestão de alunos"
 - Adicionado · frontend/src/components/InstructorTools/InstructorTools.css
 - Adicionado · frontend/src/components/InstructorTools/InstructorTools.jsx
 - Adicionado · frontend/src/components/InstructorTools/index.js
+- Adicionado · frontend/src/components/StatusPage/StatusPage.css
+- Adicionado · frontend/src/components/StatusPage/StatusPage.jsx
+- Adicionado · frontend/src/components/StatusPage/index.js
 - Adicionado · frontend/src/pages/InstructorApplicationPage/InstructorApplicationPage.css
 - Adicionado · frontend/src/pages/InstructorApplicationPage/InstructorApplicationPage.jsx
 - Adicionado · frontend/src/pages/InstructorApplicationPage/index.js

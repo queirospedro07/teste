@@ -3,7 +3,7 @@
 [Índice da evolução](../README.md) · [Etapa anterior](../11-api-de-cursos/README.md) · [Etapa seguinte](../13-api-de-formadores/README.md)
 
 **Perfil de demonstração** · Tiago Martins  
-**Ficheiros prontos** · [Abrir ficheiros/](ficheiros/) · 16 ficheiros · [Patch Git opcional](alteracoes.patch)  
+**Ficheiros prontos** · [Abrir ficheiros/](ficheiros/) · 22 ficheiros · [Patch Git opcional](alteracoes.patch)  
 **Origem** · Reorganização dos passos 16, 17 do histórico de demonstração de origem.
 
 ## O que muda
@@ -31,6 +31,9 @@ git commit -m "Construir a exploração, o detalhe e a inscrição"
 
 ## Ficheiros do commit
 
+- Adicionado · frontend/src/components/Badge/Badge.css
+- Adicionado · frontend/src/components/Badge/Badge.jsx
+- Adicionado · frontend/src/components/Badge/index.js
 - Adicionado · frontend/src/components/CourseCard/CourseCard.css
 - Adicionado · frontend/src/components/CourseCard/CourseCard.jsx
 - Adicionado · frontend/src/components/CourseEnrollmentDialog/CourseEnrollmentDialog.css
@@ -38,6 +41,9 @@ git commit -m "Construir a exploração, o detalhe e a inscrição"
 - Adicionado · frontend/src/components/CourseEnrollmentDialog/index.js
 - Adicionado · frontend/src/components/CourseReview/CourseReview.css
 - Adicionado · frontend/src/components/CourseReview/CourseReview.jsx
+- Adicionado · frontend/src/components/Select/Select.css
+- Adicionado · frontend/src/components/Select/Select.jsx
+- Adicionado · frontend/src/components/Select/index.js
 - Adicionado · frontend/src/pages/CourseDetailsPage/CourseDetailsPage.css
 - Adicionado · frontend/src/pages/CourseDetailsPage/CourseDetailsPage.jsx
 - Adicionado · frontend/src/pages/CourseDetailsPage/index.js

@@ -69,7 +69,7 @@ async function inserirDadosLegados(client) {
   await client.query("INSERT INTO mensagens (id, id_canal, id_utilizador, conteudo, anexos, criado_em, atualizado_em) VALUES ('mensagem', 'canal', 'aluno', 'Mensagem', '[{\"url\":\"https://example.test/ficheiro\"}]', $1, $1)", [data]);
 }
 
-test('migrar o esquema anterior para o modelo normalizado e conservar os dados', { timeout: 90000 }, async () => {
+test('migrar o esquema anterior, conservar os dados e confirmar o email no registo', { timeout: 90000 }, async (contexto) => {
   const { default: Postgres } = await import('embedded-postgres');
   const pasta = await mkdtemp(join(tmpdir(), 'nexo-normalizacao-'));
   const password = randomBytes(32).toString('hex');
@@ -165,6 +165,50 @@ test('migrar o esquema anterior para o modelo normalizado e conservar os dados',
     const progresso = await client.query("SELECT \"percentagemProgresso\", \"idUltimaAula\" FROM consulta_inscricoes WHERE id = 'inscricao'");
     assert.equal(Number(progresso.rows[0].percentagemProgresso), 100);
     assert.equal(progresso.rows[0].idUltimaAula, 'quiz');
+
+    const codigos = new Map();
+    contexto.mock.method(require('../src/config/email.js'), 'enviarCodigoRegisto', async (email, codigo) => {
+      if (email === 'recusado@example.test') throw new Error('Destinatário recusado no teste.');
+      codigos.set(email, codigo);
+    });
+    const app = require('../src/app.js');
+    const servidor = await new Promise(resolve => {
+      const instancia = app.listen(0, '127.0.0.1', () => resolve(instancia));
+    });
+    const baseHttp = `http://127.0.0.1:${servidor.address().port}/api/autenticacao`;
+    const enviar = (rota, corpo) => fetch(baseHttp + rota, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo),
+    });
+    try {
+      const dados = { email: 'confirmado@example.test', name: 'Aluno Confirmado', username: 'confirmado', password: 'TesteConfirmacao!42', termosAceites: true };
+      assert.equal((await enviar('/registar', dados)).status, 400);
+      assert.equal((await enviar('/registar/codigo', { email: 'recusado@example.test' })).status, 503);
+      assert.equal((await client.query("SELECT id FROM confirmacoes_email WHERE email = 'recusado@example.test'")).rowCount, 0);
+      const pedido = await enviar('/registar/codigo', { email: dados.email });
+      assert.equal(pedido.status, 201);
+      const desafio = await pedido.json();
+      assert.deepEqual(Object.keys(desafio), ['confirmacaoId']);
+      assert.equal((await enviar('/registar/codigo', { email: dados.email })).status, 429);
+      assert.equal((await client.query('SELECT id FROM utilizadores WHERE email = $1', [dados.email])).rowCount, 0);
+      const codigo = codigos.get(dados.email);
+      assert.match(codigo, /^\d{8}$/);
+      const corpo = { ...dados, ...desafio, codigo };
+      assert.equal((await enviar('/registar', { ...corpo, email: 'outro@example.test' })).status, 400);
+      assert.equal((await enviar('/registar', { ...corpo, codigo: codigo === '00000000' ? '00000001' : '00000000' })).status, 400);
+      const criado = await enviar('/registar', corpo);
+      assert.equal(criado.status, 201, await criado.clone().text());
+      assert.equal((await criado.json()).user.email, dados.email);
+      assert.equal((await client.query('SELECT id FROM confirmacoes_email WHERE email = $1', [dados.email])).rowCount, 0);
+      assert.equal((await enviar('/registar', corpo)).status, 409);
+
+      const expirado = { ...dados, email: 'expirado@example.test', username: 'expirado' };
+      const pedidoExpirado = await enviar('/registar/codigo', { email: expirado.email });
+      const desafioExpirado = await pedidoExpirado.json();
+      await client.query("UPDATE confirmacoes_email SET enviado_em = now() - interval '20 minutes', expira_em = now() - interval '1 minute' WHERE id = $1", [desafioExpirado.confirmacaoId]);
+      assert.equal((await enviar('/registar', { ...expirado, ...desafioExpirado, codigo: codigos.get(expirado.email) })).status, 400);
+    } finally {
+      await new Promise(resolve => servidor.close(resolve));
+    }
   } finally {
     await fecharBaseDados?.();
     await client.end();

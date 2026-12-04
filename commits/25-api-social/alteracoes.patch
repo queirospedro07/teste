@@ -1,4 +1,4 @@
-From f98de4c36b675d1929c56bc5c16aa132356653da Mon Sep 17 00:00:00 2001
+From 6345d96f3dbdf127ce3bb1cb5ad13581462fbbbf Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Mariana=20Rocha=20=28Simula=C3=A7=C3=A3o=29?=
  <mariana.rocha@example.invalid>
 Date: Sat, 21 Nov 2026 10:15:00 +0000
@@ -8,6 +8,8 @@ Content-Type: text/plain; charset=UTF-8
 Content-Transfer-Encoding: 8bit
 
 Implementar as operações de perfil, seguimento, amizades e mensagens diretas. A API preserva o histórico e envia eventos apenas aos destinatários previstos pelo fluxo.
+
+Cria amizades, seguidores e mensagens diretas com referências às contas.
 
 Cria amizades, seguidores e mensagens diretas com referências às contas.
 

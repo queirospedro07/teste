@@ -38,6 +38,7 @@ Depois de cada commit da tabela abaixo, executa `npm.cmd --prefix backend run mi
 | --- | --- |
 | [02](../02-postgresql-inicial/README.md) | Utilizadores, perfis, consentimentos, tipos nativos e unicidade das contas |
 | [04](../04-migracoes-e-progressao/README.md) | Ligações externas separadas por rede e utilizador |
+| [05](../05-contas-e-http/README.md) | Pedidos temporários de confirmação do email de registo |
 | [08](../08-regras-de-aprendizagem/README.md) | Categorias, cursos, módulos, aulas, inscrições, progresso calculado e materiais de curso normalizados |
 | [10](../10-pesquisa-e-notificacoes/README.md) | Notificações persistentes |
 | [11](../11-api-de-cursos/README.md) | Avaliações dos cursos |
@@ -49,7 +50,7 @@ Depois de cada commit da tabela abaixo, executa `npm.cmd --prefix backend run mi
 | [25](../25-api-social/README.md) | Amizades, seguidores e mensagens diretas |
 | [28](../28-apoio-e-pagamentos/README.md) | Pagamentos simulados, com montantes exatos e código de moeda |
 | [41](../41-tipos-e-integridade/README.md) | Proteção das relações entre aulas, módulos, inscrições e progresso. Registo das migrações oficiais na base faseada |
-| [42](../42-relacoes-normalizadas/README.md) | Migrações oficiais 001 a 017. Numa base faseada, a etapa 41 preserva o esquema e os registos de aprendizagem durante a transição |
+| [42](../42-relacoes-normalizadas/README.md) | Migrações oficiais 001 a 018. Numa base faseada, a etapa 41 preserva o esquema e os registos de aprendizagem durante a transição |
 
 Para observar a diferença entre etapas, abre o pgAdmin com a porta indicada e a credencial guardada localmente. Depois de aplicar a etapa 02, a primeira consulta mostra três tabelas da aplicação. Depois da etapa 08, já inclui cursos, aulas e progresso.
 

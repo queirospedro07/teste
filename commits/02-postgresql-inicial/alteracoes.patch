@@ -1,4 +1,4 @@
-From 6ca31717ceb0abf0bf1d1cdbffc6049c9f6e2e96 Mon Sep 17 00:00:00 2001
+From 6e3d93afcca30db170ad24d27731b5e243b5d396 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Tiago=20Martins=20=28Simula=C3=A7=C3=A3o=29?=
  <tiago.martins@example.invalid>
 Date: Sat, 7 Nov 2026 10:15:00 +0000
@@ -8,6 +8,8 @@ Content-Type: text/plain; charset=UTF-8
 Content-Transfer-Encoding: 8bit
 
 Introduz a ligação ao PostgreSQL e o executor de migrações. O primeiro esquema contém contas, perfis e consentimentos.
+
+Cria contas, perfis e consentimentos com datas com fuso horário, valores booleanos e unicidade de email e nome de utilizador sem distinguir maiúsculas.
 
 Cria contas, perfis e consentimentos com datas com fuso horário, valores booleanos e unicidade de email e nome de utilizador sem distinguir maiúsculas.
 

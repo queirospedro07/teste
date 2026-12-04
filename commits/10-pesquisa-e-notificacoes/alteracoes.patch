@@ -1,4 +1,4 @@
-From 4a35c55bb6cf74e3b4b2c09b33c02dbf622073d1 Mon Sep 17 00:00:00 2001
+From 6dbd7941cc827cec822158404f2f5df52471912a Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Tiago=20Martins=20=28Simula=C3=A7=C3=A3o=29?=
  <tiago.martins@example.invalid>
 Date: Thu, 12 Nov 2026 16:40:00 +0000
@@ -13,6 +13,9 @@ Juntar a pesquisa na navegação, a apresentação de avisos de conta e os metad
 Acrescenta notificações persistentes por utilizador.
 ---
  .../migrations/001_10_notificacoes.sql        |  38 ++
+ frontend/src/components/Dialog/Dialog.css     | 166 ++++++++
+ frontend/src/components/Dialog/Dialog.jsx     | 127 ++++++
+ frontend/src/components/Dialog/index.js       |   1 +
  .../components/GlobalSearch/GlobalSearch.css  | 393 ++++++++++++++++++
  .../components/GlobalSearch/GlobalSearch.jsx  | 279 +++++++++++++
  frontend/src/components/GlobalSearch/index.js |   3 +
@@ -23,8 +26,11 @@ Acrescenta notificações persistentes por utilizador.
  .../src/pages/NotFoundPage/NotFoundPage.css   |  34 ++
  .../src/pages/NotFoundPage/NotFoundPage.jsx   |  24 ++
  frontend/src/pages/NotFoundPage/index.js      |   3 +
- 11 files changed, 1359 insertions(+)
+ 14 files changed, 1653 insertions(+)
  create mode 100644 backend/src/database/migrations/001_10_notificacoes.sql
+ create mode 100644 frontend/src/components/Dialog/Dialog.css
+ create mode 100644 frontend/src/components/Dialog/Dialog.jsx
+ create mode 100644 frontend/src/components/Dialog/index.js
  create mode 100644 frontend/src/components/GlobalSearch/GlobalSearch.css
  create mode 100644 frontend/src/components/GlobalSearch/GlobalSearch.jsx
  create mode 100644 frontend/src/components/GlobalSearch/index.js
@@ -80,6 +86,318 @@ index 0000000000000000000000000000000000000000..836da2ab93721657c72ccf12ddaff10b
 +    "isRead" AS "estaLida",
 +    "createdAt" AS "criadoEm"
 +   FROM notifications;
+diff --git a/frontend/src/components/Dialog/Dialog.css b/frontend/src/components/Dialog/Dialog.css
+new file mode 100644
+index 0000000000000000000000000000000000000000..2480f8940866b08cfeaeb095df0c1604f0103d39
+--- /dev/null
++++ b/frontend/src/components/Dialog/Dialog.css
+@@ -0,0 +1,166 @@
++@layer ui {
++  .modal-modal-body-class-name {
++    min-height: 0px;
++    flex: 1 1 0%;
++    overflow-y: auto;
++    padding: 1.5rem;
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++  }
++
++  @media (min-width: 640px) {
++    .modal-modal-body-class-name {
++      padding: 2rem;
++    }
++  }
++
++  .modal-max-widths-sm {
++    max-width: 24rem;
++  }
++
++  .modal-max-widths-md {
++    max-width: 28rem;
++  }
++
++  .modal-max-widths-lg {
++    max-width: 32rem;
++  }
++
++  .modal-max-widths-xl {
++    max-width: 36rem;
++  }
++
++  .modal-max-widths-2xl {
++    max-width: 42rem;
++  }
++
++  .modal-max-widths-4xl {
++    max-width: 56rem;
++  }
++
++  .modal-panel {
++    position: fixed;
++    inset: 0px;
++    z-index: 9999;
++    display: flex;
++    align-items: center;
++    justify-content: center;
++    overflow-y: auto;
++    padding: 1rem;
++  }
++
++  @media (min-width: 640px) {
++    .modal-panel {
++      padding: 1.5rem;
++    }
++  }
++
++  .modal-panel-2 {
++    position: fixed;
++    inset: 0px;
++    background-color: rgb(0 0 0 / 0.35);
++    transition-property: opacity;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 150ms;
++  }
++
++  .modal-panel-3 {
++    position: relative;
++    width: 100%;
++  }
++
++  .modal-panel-4 {
++    z-index: 10;
++    display: flex;
++    max-height: calc(100dvh - 2rem);
++    animation: fadeIn 0.15s ease-out forwards;
++    flex-direction: column;
++    overflow: hidden;
++    border-radius: 1rem;
++    border-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(229 229 229 / var(--nexo-border-opacity, 1));
++    --nexo-bg-opacity: 1;
++    background-color: rgb(255 255 255 / var(--nexo-bg-opacity, 1));
++    text-align: left;
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++    --nexo-shadow: 0 25px 50px -12px rgb(0 0 0 / 0.25);
++    --nexo-shadow-colored: 0 25px 50px -12px var(--nexo-shadow-color);
++    box-shadow:
++      var(--nexo-ring-offset-shadow, 0 0 #0000), var(--nexo-ring-shadow, 0 0 #0000),
++      var(--nexo-shadow);
++  }
++
++  @media (min-width: 640px) {
++    .modal-panel-4 {
++      max-height: calc(100dvh - 3rem);
++    }
++  }
++
++  .modal-panel-5 {
++    display: flex;
++    flex-shrink: 0;
++    align-items: center;
++    justify-content: space-between;
++    border-bottom-width: 1px;
++    --nexo-border-opacity: 1;
++    border-color: rgb(243 243 243 / var(--nexo-border-opacity, 1));
++    background-color: transparent;
++    padding-left: 1.5rem;
++    padding-right: 1.5rem;
++  }
++
++  .modal-subheading {
++    font-size: 1rem;
++    line-height: 1.5rem;
++    font-weight: 650;
++    letter-spacing: -0.025em;
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++  }
++
++  .modal-button {
++    display: flex;
++    min-height: 2.5rem;
++    min-width: 2.5rem;
++    cursor: pointer;
++    align-items: center;
++    justify-content: center;
++    border-radius: 0.5rem;
++    --nexo-text-opacity: 1;
++    color: rgb(150 150 150 / var(--nexo-text-opacity, 1));
++    transition-property: color, background-color, border-color, text-decoration-color, fill, stroke;
++    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
++    transition-duration: 150ms;
++  }
++
++  .modal-button:hover {
++    --nexo-bg-opacity: 1;
++    background-color: rgb(243 243 243 / var(--nexo-bg-opacity, 1));
++    --nexo-text-opacity: 1;
++    color: rgb(28 28 28 / var(--nexo-text-opacity, 1));
++  }
++
++  .modal-x {
++    height: 1.25rem;
++    width: 1.25rem;
++  }
++}
++
++@layer ui {
++
++  div.modal-panel.inset-0[class~='bg-black/80'],
++  div.modal-panel-2.inset-0[class~='bg-black/80'] {
++    background-color: rgb(15 23 42 / 0.56);
++    backdrop-filter: blur(5px);
++    -webkit-backdrop-filter: blur(5px);
++    animation: modal-backdrop-in 180ms ease-out both;
++  }
++}
++
++@layer ui {
++  .modal-header-spacing {
++    padding-block: 1.125rem;
++  }
++}
+diff --git a/frontend/src/components/Dialog/Dialog.jsx b/frontend/src/components/Dialog/Dialog.jsx
+new file mode 100644
+index 0000000000000000000000000000000000000000..671bbcead0ab904ca83465b270972731db3384cd
+--- /dev/null
++++ b/frontend/src/components/Dialog/Dialog.jsx
+@@ -0,0 +1,127 @@
++import './Dialog.css';
++import { bloquearJanelaDeslocar } from '../../utils/windowPositioning';
++import { useEffect, useState, useRef } from 'react';
++import { createPortal } from 'react-dom';
++import { LuX as X } from 'react-icons/lu';
++
++export const Janela = ({
++  isOpen: isAbrir,
++  onClose: onFechar,
++  title: titulo,
++  children: conteudoFilho,
++  maxWidth = 'lg',
++  bodyClassName: bodyTurmaNome = 'modal-modal-body-class-name custom-scrollbar',
++}) => {
++  const [mounted, definirMounted] = useState(false);
++  const dialogRef = useRef(null);
++  const fecharRef = useRef(onFechar);
++
++  useEffect(() => {
++    fecharRef.current = onFechar;
++  }, [onFechar]);
++  useEffect(() => {
++    definirMounted(true);
++  }, []);
++  useEffect(() => {
++    if (!isAbrir || !mounted) return;
++    const previouslyFocused = document.activeElement;
++    const releaseDeslocar = bloquearJanelaDeslocar();
++    const dialog = dialogRef.current;
++    const focusable = () =>
++      [
++        ...dialog.querySelectorAll(
++          'a[href], button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex="0"]',
++        ),
++      ].filter((el) => el.getClientRects().length > 0);
++    const tratarChaveDown = (evento) => {
++      const dialogs = document.querySelectorAll('[role="dialog"][aria-modal="true"]');
++      if (dialogs[dialogs.length - 1] !== dialog) return;
++      if (evento.key === 'Escape') {
++        evento.preventDefault();
++        fecharRef.current();
++      }
++
++      if (evento.key !== 'Tab') return;
++      const elements = focusable();
++      const first = elements[0];
++      const ultima = elements.at(-1);
++      if (!first) {
++        evento.preventDefault();
++        dialog.focus();
++
++        return;
++      }
++
++      if (
++        evento.shiftKey &&
++        (document.activeElement === first || !dialog.contains(document.activeElement))
++      ) {
++        evento.preventDefault();
++        ultima.focus();
++      } else if (
++        !evento.shiftKey &&
++        (document.activeElement === ultima || !dialog.contains(document.activeElement))
++      ) {
++        evento.preventDefault();
++        first.focus();
++      }
++    };
++
++    window.addEventListener('keydown', tratarChaveDown);
++    (focusable()[0] || dialog)?.focus();
++
++    return () => {
++      releaseDeslocar();
++      window.removeEventListener('keydown', tratarChaveDown);
++      if (previouslyFocused?.isConnected) previouslyFocused.focus();
++    };
++  }, [isAbrir, mounted]);
++  if (!isAbrir || !mounted) return null;
++  const maxWidths = {
++    sm: 'modal-max-widths-sm',
++    md: 'modal-max-widths-md',
++    lg: 'modal-max-widths-lg',
++    xl: 'modal-max-widths-xl',
++    '2xl': 'modal-max-widths-2xl',
++    '4xl': 'modal-max-widths-4xl',
++  };
++  const janelaConteudo = (
++    <div className="modal-panel dialog-layer">
++
++      <div
++        className="modal-panel-2"
++        onClick={onFechar}
++        aria-hidden="true"
++      />
++
++      <div
++        className={`modal-panel-3 ${maxWidths[maxWidth]} modal-panel-4`}
++        onClick={(evento) => evento.stopPropagation()}
++        ref={dialogRef}
++        tabIndex={-1}
++        role="dialog"
++        aria-modal="true"
++        aria-label={titulo || 'Janela de diálogo'}
++      >
++        {titulo && (
++          <div className="modal-panel-5 modal-header-spacing">
++            <h3 className="modal-subheading">{titulo}</h3>
++            <button
++              type="button"
++              onClick={onFechar}
++              className="modal-button"
++              aria-label="Fechar diálogo"
++              title="Fechar"
++            >
++              <X className="modal-x" />
++            </button>
++          </div>
++        )}
++
++        <div className={bodyTurmaNome}>{conteudoFilho}</div>
++      </div>
++    </div>
++  );
++
++  return createPortal(janelaConteudo, document.body);
++};
+diff --git a/frontend/src/components/Dialog/index.js b/frontend/src/components/Dialog/index.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..a5d315972615635641b461a8dd41ba4a04a4b65b
+--- /dev/null
++++ b/frontend/src/components/Dialog/index.js
+@@ -0,0 +1 @@
++export * from './Dialog';
 diff --git a/frontend/src/components/GlobalSearch/GlobalSearch.css b/frontend/src/components/GlobalSearch/GlobalSearch.css
 new file mode 100644
 index 0000000000000000000000000000000000000000..6e4b20a1ea903750ff7c840c8e84614ae302bc3c

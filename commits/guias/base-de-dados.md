@@ -64,6 +64,7 @@ Na base faseada, estas alterações entram por grupos de funcionalidades. As mig
 | `015_integridade_do_percurso.sql` | Validação das relações entre cursos, módulos, aulas e inscrições |
 | `016_remover_metricas_de_estudo.sql` | Remoção das métricas de estudo sem utilização e da preferência de visibilidade associada |
 | `017_remover_campos_sem_efeito.sql` | Remoção dos últimos campos e tabelas da versão antiga sem utilização na aplicação |
+| `018_confirmacao_email.sql` | Pedidos de confirmação do endereço antes de criar a conta |
 
 ## Ligações, alterações e concorrência
 

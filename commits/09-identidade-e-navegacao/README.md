@@ -3,7 +3,7 @@
 [Índice da evolução](../README.md) · [Etapa anterior](../08-regras-de-aprendizagem/README.md) · [Etapa seguinte](../10-pesquisa-e-notificacoes/README.md)
 
 **Perfil de demonstração** · Mariana Rocha  
-**Ficheiros prontos** · [Abrir ficheiros/](ficheiros/) · 26 ficheiros · [Patch Git opcional](alteracoes.patch)  
+**Ficheiros prontos** · [Abrir ficheiros/](ficheiros/) · 30 ficheiros · [Patch Git opcional](alteracoes.patch)  
 **Origem** · Reorganização dos passos 13 do histórico de demonstração de origem.
 
 ## O que muda
@@ -31,8 +31,13 @@ git commit -m "Montar a identidade visual e a navegação"
 
 ## Ficheiros do commit
 
-- Adicionado · frontend/index.html
 - Adicionado · frontend/src/App.css
+- Adicionado · frontend/src/components/Alerts/Alerts.css
+- Adicionado · frontend/src/components/Alerts/Alerts.jsx
+- Adicionado · frontend/src/components/Alerts/index.js
+- Adicionado · frontend/src/components/Avatar/Avatar.css
+- Adicionado · frontend/src/components/Avatar/Avatar.jsx
+- Adicionado · frontend/src/components/Avatar/index.js
 - Adicionado · frontend/src/components/Footer/Footer.css
 - Adicionado · frontend/src/components/Footer/Footer.jsx
 - Adicionado · frontend/src/components/Footer/index.js
@@ -51,7 +56,6 @@ git commit -m "Montar a identidade visual e a navegação"
 - Adicionado · frontend/src/components/Sidebar/Sidebar.css
 - Adicionado · frontend/src/components/Sidebar/Sidebar.jsx
 - Adicionado · frontend/src/components/Sidebar/index.js
-- Adicionado · frontend/src/index.css
 - Adicionado · frontend/src/styles/editor-management.css
 - Adicionado · frontend/src/styles/identity.css
 - Adicionado · frontend/src/styles/management.css

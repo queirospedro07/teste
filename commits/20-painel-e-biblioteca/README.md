@@ -3,7 +3,7 @@
 [Índice da evolução](../README.md) · [Etapa anterior](../19-certificados/README.md) · [Etapa seguinte](../21-comunidades-e-permissoes/README.md)
 
 **Perfil de demonstração** · Tiago Martins  
-**Ficheiros prontos** · [Abrir ficheiros/](ficheiros/) · 14 ficheiros · [Patch Git opcional](alteracoes.patch)  
+**Ficheiros prontos** · [Abrir ficheiros/](ficheiros/) · 17 ficheiros · [Patch Git opcional](alteracoes.patch)  
 **Origem** · Reorganização dos passos 26 do histórico de demonstração de origem.
 
 ## O que muda
@@ -36,6 +36,9 @@ git commit -m "Apresentar a biblioteca, o progresso e os certificados"
 - Adicionado · frontend/src/components/CourseProgressChart/CourseProgressChart.css
 - Adicionado · frontend/src/components/CourseProgressChart/CourseProgressChart.jsx
 - Adicionado · frontend/src/components/CourseProgressChart/index.js
+- Adicionado · frontend/src/components/ProgressBar/ProgressBar.css
+- Adicionado · frontend/src/components/ProgressBar/ProgressBar.jsx
+- Adicionado · frontend/src/components/ProgressBar/index.js
 - Adicionado · frontend/src/pages/CertificateViewPage/CertificateViewPage.css
 - Adicionado · frontend/src/pages/CertificateViewPage/CertificateViewPage.jsx
 - Adicionado · frontend/src/pages/CertificateViewPage/index.js

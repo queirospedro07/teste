@@ -3,7 +3,7 @@
 [Índice da evolução](../README.md) · [Etapa anterior](../06-formularios-de-acesso/README.md) · [Etapa seguinte](../08-regras-de-aprendizagem/README.md)
 
 **Perfil de demonstração** · Mariana Rocha  
-**Ficheiros prontos** · [Abrir ficheiros/](ficheiros/) · 6 ficheiros · [Patch Git opcional](alteracoes.patch)  
+**Ficheiros prontos** · [Abrir ficheiros/](ficheiros/) · 9 ficheiros · [Patch Git opcional](alteracoes.patch)  
 **Origem** · Reorganização dos passos 11 do histórico de demonstração de origem.
 
 ## O que muda
@@ -29,6 +29,9 @@ git commit -m "Preparar as páginas de recuperação da palavra-passe"
 
 ## Ficheiros do commit
 
+- Adicionado · frontend/src/components/Card/Card.css
+- Adicionado · frontend/src/components/Card/Card.jsx
+- Adicionado · frontend/src/components/Card/index.js
 - Adicionado · frontend/src/pages/ForgotPasswordPage/ForgotPasswordPage.css
 - Adicionado · frontend/src/pages/ForgotPasswordPage/ForgotPasswordPage.jsx
 - Adicionado · frontend/src/pages/ForgotPasswordPage/index.js

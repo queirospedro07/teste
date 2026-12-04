@@ -9,7 +9,7 @@ A API Express reúne as rotas em `backend/src/app.js`. A interface usa os endere
 | Grupo | Exemplos | Resultado |
 | --- | --- | --- |
 | Estado | `GET /api/estado` | Confirma a disponibilidade da API e do PostgreSQL |
-| Autenticação | `POST /api/autenticacao/registar`, `POST /api/autenticacao/entrar`, `GET /api/autenticacao/eu` | Criar conta, iniciar sessão e ler dados da própria conta |
+| Autenticação | `POST /api/autenticacao/registar/codigo`, `POST /api/autenticacao/registar`, `POST /api/autenticacao/entrar`, `GET /api/autenticacao/eu` | Pedir o código por email, criar conta, iniciar sessão e ler dados da própria conta |
 | Catálogo | `GET /api/cursos`, `GET /api/cursos/:id` | Listar os cursos e consultar os detalhes permitidos |
 | Aprendizagem | `POST /api/cursos/:id/inscrever`, `GET /api/cursos/minha-aprendizagem`, `POST /api/cursos/:id/aulas/:aulaId/concluir` | Aceder a um curso, ver inscrições e guardar progresso |
 | Questionários, projetos e notas | `/api/questionarios`, `/api/projetos`, `/api/notas` | Abrir avaliações, guardar respostas, submissões e notas |
@@ -33,7 +33,7 @@ O servidor resolve o papel a partir da conta na base de dados. A interface escon
 
 ## Sessão e validação
 
-O registo valida campos, aceitação dos termos e requisitos da palavra-passe. O servidor guarda um hash bcrypt e emite um JWT HS256. O middleware verifica a validade do token, a versão da sessão e o estado da conta. O socket verifica esses dados ao ligar e acompanha a expiração do token.
+O registo valida campos, aceitação dos termos e requisitos da palavra-passe. O primeiro pedido envia o código por SMTP e devolve o identificador da confirmação. O segundo recebe esse identificador e o código, cria a conta, guarda um hash bcrypt para a palavra-passe e emite um JWT HS256. O middleware verifica a validade do token, a versão da sessão e o estado da conta. O socket verifica esses dados ao ligar e acompanha a expiração do token.
 
 Origens CORS, limite de pedidos e integração do proxy são configurados no servidor. Dados inválidos devolvem tipicamente `400`. Uma sessão em falta ou inválida pode devolver `401`. Falta de acesso, `403`. Recursos ausentes, `404`. Conflitos como e-mail ou nome de utilizador já existentes podem devolver `409`. A API também usa `503` quando não consegue confirmar a disponibilidade da base.
 

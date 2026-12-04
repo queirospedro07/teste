@@ -5,6 +5,7 @@ BEGIN
     FROM (VALUES
       ('001_02_contas-e-perfis.sql', '9ad25be5f5ffcd3a455f59067a76ac807ff17823ae450c849fc7e968d5472bde', '93e7fa5def87c70f1ced52214beff51f35c599c0fa14c29998e5cb0b03b6e4c6'),
       ('001_04_ligacoes-de-perfil.sql', '3b9b8d54b47f87c2374195334787c703238893bb8669f54e0a05648ab8421023', '728153fabc7ee7df6c2927f3fad24eaeabc204a4483b47a5d4c745ee2c2de901'),
+      ('001_05_confirmacao-email.sql', '4979af634d8319743696c11fa5e0516f44d5d986a17f2d5cc46104f63d45fcad', 'b5bd93e4f2f09ababc7fd70e195deb10e53b8ed0acd11aaa18b85e6b0f12fde5'),
       ('001_08_cursos-e-inscricoes.sql', '514cdbd8cdb2fc542453a02afd4c2f762209dbdffa546febba13dd5a8e9cb801', 'a0715fbf90286936d8495580217020f8bd4936d24f1d492cb8a13ccb2736ca4a'),
       ('001_10_notificacoes.sql', 'da81fdab688bbc642b141597e714aea19bdccf812fa928b8b996fa1989d9b5e8', '9783df847a8d9bc9a4326905c245f3cd61d3a8e8effa30f60e627fad78586484'),
       ('001_11_avaliacoes-de-curso.sql', '7ca1067e743d756ca5a564c3617be60bfa78d173685b4152ac71131fed014d8d', '4b1e97caec07abfdf21a3b2da52f08d1a21d86817204fb56b5e9af708cf4e107'),
@@ -44,7 +45,8 @@ BEGIN
     ('014_ficheiros_e_opcoes_de_resposta.sql', 'fb6d67a13b332971814c478121f9b547739236b0121921f9a3d96f87c76c7206'),
     ('015_integridade_do_percurso.sql', '801278c40e11c3bd9c8179c624c3ecfa1da89fb13342d4a1a1c5e2d997f645b7'),
     ('016_remover_metricas_de_estudo.sql', '353a0b2b2a155090701acfb1cf448e106e6d2b6091f9095b8017575ee7950e6c'),
-    ('017_remover_campos_sem_efeito.sql', 'ad07eb07aa011bbc0fa964c29458858eb191f5e2bf585b44234d3c48ab220823')
+    ('017_remover_campos_sem_efeito.sql', 'ad07eb07aa011bbc0fa964c29458858eb191f5e2bf585b44234d3c48ab220823'),
+    ('018_confirmacao_email.sql', '22f2a23fbc6f3178798937c04d0d505bd4975cd97299ec8388ecdec41d98ddd6')
   ON CONFLICT (name) DO NOTHING;
 END;
 $consolidar_evolucao$;

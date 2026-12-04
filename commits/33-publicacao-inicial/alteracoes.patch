@@ -1,4 +1,4 @@
-From 140526eb3642d8e37feec32a0bed1a87b9493003 Mon Sep 17 00:00:00 2001
+From 8e467cc8799593e56743595617aac8dc90749fb3 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Mariana=20Rocha=20=28Simula=C3=A7=C3=A3o=29?=
  <mariana.rocha@example.invalid>
 Date: Wed, 25 Nov 2026 16:40:00 +0000
@@ -10,9 +10,9 @@ Content-Transfer-Encoding: 8bit
 
 Preparar o frontend estático para a Vercel, a API para o Render e metadados associados ao domínio. Definir variáveis públicas e de servidor por ambiente.
 ---
- frontend/vercel.json | 40 ++++++++++++++++++++++++++++++++++++++++
- render.yaml          | 36 ++++++++++++++++++++++++++++++++++++
- 2 files changed, 76 insertions(+)
+ frontend/vercel.json | 40 ++++++++++++++++++++++++++++++++++++
+ render.yaml          | 48 ++++++++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 88 insertions(+)
  create mode 100644 frontend/vercel.json
  create mode 100644 render.yaml
 
@@ -64,10 +64,10 @@ index 0000000000000000000000000000000000000000..00ed2ac2fe52c4ca09cd0384f8ea7764
 +}
 diff --git a/render.yaml b/render.yaml
 new file mode 100644
-index 0000000000000000000000000000000000000000..b847afd918ae58c047984764fd057f94f342c704
+index 0000000000000000000000000000000000000000..0d64243643f065f31efc72240cf66c9550f8e7d9
 --- /dev/null
 +++ b/render.yaml
-@@ -0,0 +1,36 @@
+@@ -0,0 +1,48 @@
 +services:
 +  - type: web
 +    name: nexo-api
@@ -104,3 +104,15 @@ index 0000000000000000000000000000000000000000..b847afd918ae58c047984764fd057f94
 +        value: 'false'
 +      - key: ENABLE_PAYMENT_SIMULATION
 +        value: 'false'
++      - key: SMTP_HOST
++        sync: false
++      - key: SMTP_PORT
++        sync: false
++      - key: SMTP_SECURE
++        sync: false
++      - key: SMTP_USER
++        sync: false
++      - key: SMTP_PASS
++        sync: false
++      - key: SMTP_FROM
++        sync: false

@@ -3,7 +3,7 @@
 [Índice da evolução](../README.md) · [Etapa anterior](../30-dados-de-demonstracao/README.md) · [Etapa seguinte](../32-arranque-no-windows/README.md)
 
 **Perfil de demonstração** · Mariana Rocha  
-**Ficheiros prontos** · [Abrir ficheiros/](ficheiros/) · 33 ficheiros · [Patch Git opcional](alteracoes.patch)  
+**Ficheiros prontos** · [Abrir ficheiros/](ficheiros/) · 36 ficheiros · [Patch Git opcional](alteracoes.patch)  
 **Origem** · Reorganização dos passos 37, 38 do histórico de demonstração de origem.
 
 ## O que muda
@@ -32,6 +32,9 @@ git commit -m "Integrar sessão, serviços, rotas e administração"
 ## Ficheiros do commit
 
 - Adicionado · frontend/src/App.jsx
+- Adicionado · frontend/src/components/AppState/AppState.css
+- Adicionado · frontend/src/components/AppState/AppState.jsx
+- Adicionado · frontend/src/components/AppState/index.js
 - Adicionado · frontend/src/components/PaymentHistory/PaymentHistory.css
 - Adicionado · frontend/src/components/PaymentHistory/PaymentHistory.jsx
 - Adicionado · frontend/src/components/PaymentHistory/index.js
