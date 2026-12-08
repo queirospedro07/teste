@@ -3,11 +3,11 @@
 [Índice da evolução](../README.md) · [Etapa anterior](../41-tipos-e-integridade/README.md) · [Etapa seguinte](../43-testar-migracao/README.md)
 
 **Perfil de demonstração** · Tiago Martins  
-**Ficheiros prontos** · [Abrir ficheiros/](ficheiros/) · 18 ficheiros · [Patch Git opcional](alteracoes.patch)
+**Ficheiros prontos** · [Abrir ficheiros/](ficheiros/) · 19 ficheiros · [Patch Git opcional](alteracoes.patch)
 
 ## O que muda
 
-Troca os ficheiros SQL de aprendizagem pelos dezoito ficheiros oficiais. A migração 018 acrescenta a confirmação de email a instalações anteriores. Uma base faseada reutiliza os registos da etapa 41.
+Troca os ficheiros SQL de aprendizagem pelos dezanove ficheiros oficiais. Uma base faseada reutiliza os registos da etapa 41.
 
 ## Como confirmar
 
@@ -15,11 +15,11 @@ Executa a migração na base evoluída e confirma que os registos de aprendizage
 
 ## Origem dos ficheiros e comandos
 
-Os dezoito SQL oficiais passam a acompanhar a aplicação. Aplica primeiro a etapa 41 na base de evolução.
+Os dezanove SQL oficiais passam a acompanhar a aplicação. Aplica primeiro a etapa 41 na base de evolução.
 
 ## Evolução da base de dados
 
-Mantém a mesma ligação PostgreSQL. Troca os ficheiros SQL de aprendizagem pelos dezoito ficheiros oficiais. A migração 018 acrescenta a confirmação de email a instalações anteriores. Uma base faseada reutiliza os registos da etapa 41.
+Mantém a mesma ligação PostgreSQL. Troca os ficheiros SQL de aprendizagem pelos dezanove ficheiros oficiais. Uma base faseada reutiliza os registos da etapa 41.
 
 ~~~powershell
 npm.cmd --prefix backend run migrate
@@ -41,7 +41,6 @@ git commit -m "Consolidar as migrações de publicação"
 
 - Removido · backend/src/database/migrations/001_02_contas-e-perfis.sql
 - Removido · backend/src/database/migrations/001_04_ligacoes-de-perfil.sql
-- Removido · backend/src/database/migrations/001_05_confirmacao-email.sql
 - Removido · backend/src/database/migrations/001_08_cursos-e-inscricoes.sql
 - Removido · backend/src/database/migrations/001_10_notificacoes.sql
 - Removido · backend/src/database/migrations/001_11_avaliacoes-de-curso.sql
@@ -72,5 +71,6 @@ git commit -m "Consolidar as migrações de publicação"
 - Adicionado · backend/src/database/migrations/016_remover_metricas_de_estudo.sql
 - Adicionado · backend/src/database/migrations/017_remover_campos_sem_efeito.sql
 - Adicionado · backend/src/database/migrations/018_confirmacao_email.sql
+- Adicionado · backend/src/database/migrations/019_remover_confirmacao_email.sql
 
 [Guia relacionado](../guias/base-de-dados.md)

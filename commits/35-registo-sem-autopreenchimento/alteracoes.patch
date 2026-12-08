@@ -1,4 +1,4 @@
-From 29d6f37c8d57d1aff52ae8fcd2144ffa59d2b7b9 Mon Sep 17 00:00:00 2001
+From 9f767bb99a3a82fbd874ff060dda061502992a77 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Mariana=20Rocha=20=28Simula=C3=A7=C3=A3o=29?=
  <mariana.rocha@example.invalid>
 Date: Tue, 1 Dec 2026 23:26:01 +0000
@@ -38,10 +38,10 @@ index d62d77fa142ad0dad5b383f65e79a51d96b9ff24..14c37a074bf6cb3fa69a0a8e2a3532d2
      display: grid;
      grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
 diff --git a/frontend/src/pages/RegisterPage/RegisterPage.jsx b/frontend/src/pages/RegisterPage/RegisterPage.jsx
-index 5efdc33d303994a636af0817d9be1830d4ba3ce3..fcc9f6b86ddc22de0ebac1acb5e8107552bab9cc 100644
+index 15c3d70b145e05fd6f4de76b6d438498731b2fcb..604735a29e984ef3c7e2e7f14324c2778200866a 100644
 --- a/frontend/src/pages/RegisterPage/RegisterPage.jsx
 +++ b/frontend/src/pages/RegisterPage/RegisterPage.jsx
-@@ -54,21 +54,6 @@ export function PaginaRegisto() {
+@@ -52,21 +52,6 @@ export function PaginaRegisto() {
      definirFalha('');
    }
  
@@ -63,15 +63,15 @@ index 5efdc33d303994a636af0817d9be1830d4ba3ce3..fcc9f6b86ddc22de0ebac1acb5e81075
    async function submeter(evento) {
      evento.preventDefault();
      if (envioEmCurso.current) return;
-@@ -117,11 +102,6 @@ export function PaginaRegisto() {
+@@ -105,11 +90,6 @@ export function PaginaRegisto() {
        <EstruturaAcesso titulo="Criar conta">
          {falha && <p className="public-auth__error" role="alert">{falha}</p>}
          <form className="public-auth__form" onSubmit={submeter} onChange={limparCampo} noValidate aria-busy={aEnviar}>
--          {emDesenvolvimentoLocal && !confirmacaoId && (
+-          {emDesenvolvimentoLocal && (
 -            <button type="button" className="public-auth__test-fill" disabled={aEnviar} onClick={preencherDadosDeTeste}>
 -              Preencher dados de teste
 -            </button>
 -          )}
            <CampoAcesso id="register-name" name="name" label="Nome completo" autoComplete="name" erro={erros.name} />
            <CampoAcesso id="register-username" name="username" label="Nome de utilizador" autoComplete="username" autoCapitalize="none" spellCheck={false} erro={erros.username} />
-           <CampoAcesso id="register-email" name="email" label="E-mail" type="email" autoComplete="email" readOnly={Boolean(confirmacaoId)} erro={erros.email} />
+           <CampoAcesso id="register-email" name="email" label="E-mail" type="email" autoComplete="email" erro={erros.email} />

@@ -3,7 +3,6 @@ const { obterPerfilSocialLigacoes } = require('../models/profileSocialLinks.js')
 const { validationResult: validationResultado } = require('express-validator');
 const Utilizador = require('../models/user.js');
 const { assinarJwtToken } = require('../middleware/authentication.js');
-const { pedirCodigo, confirmarCodigo } = require('../services/emailVerification.js');
 const gerarToken = (utilizador) => assinarJwtToken(utilizador);
 const conflitosRegisto = {
   email: 'Este e-mail já está registado.',
@@ -14,23 +13,6 @@ function registoDuplicado(resposta, campo) {
   const mensagem = conflitosRegisto[campo];
   return resposta.status(409).json({ field: campo, message: mensagem, error: mensagem });
 }
-
-const enviarCodigoRegisto = async (pedido, resposta) => {
-  const erros = validationResultado(pedido);
-  if (!erros.isEmpty()) return resposta.status(400).json({ message: 'Introduz um endereço de email válido.' });
-
-  const { email } = pedido.body;
-  if (await Utilizador.procurarPorEmail(email)) return registoDuplicado(resposta, 'email');
-  try {
-    const confirmacaoId = await pedirCodigo(email);
-    if (!confirmacaoId)
-      return resposta.status(429).json({ message: 'Espera um minuto antes de pedir outro código.' });
-    return resposta.status(201).json({ confirmacaoId });
-  } catch (erro) {
-    console.error('Envio de código de registo:', erro.code || erro.name);
-    return resposta.status(503).json({ message: 'Não foi possível enviar o código. Confirma o endereço e tenta novamente.' });
-  }
-};
 
 const registar = async (pedido, resposta) => {
   const erros = validationResultado(pedido);
@@ -44,25 +26,21 @@ const registar = async (pedido, resposta) => {
   }
 
   try {
-    const { name: nome, username: nomeUtilizador, email, password: palavraPasse, confirmacaoId, codigo } = pedido.body;
+    const { name: nome, username: nomeUtilizador, email, password: palavraPasse } = pedido.body;
     const existenteEmail = await Utilizador.procurarPorEmail(email);
     if (existenteEmail) return registoDuplicado(resposta, 'email');
 
     const existenteUtilizador = await Utilizador.procurarPorNomeUtilizador(nomeUtilizador);
     if (existenteUtilizador) return registoDuplicado(resposta, 'username');
 
-    const novoUtilizador = await confirmarCodigo(email, confirmacaoId, codigo, () => Utilizador.criar({
+    const novoUtilizador = await Utilizador.criar({
       name: nome,
       username: nomeUtilizador,
       email,
       password: palavraPasse,
       role: 'STUDENT',
       termosAceites: true,
-    }));
-    if (!novoUtilizador) {
-      const message = 'Código inválido, expirado ou sem tentativas disponíveis. Pede outro código se necessário.';
-      return resposta.status(400).json({ field: 'codigo', message });
-    }
+    });
     const token = gerarToken(novoUtilizador);
 
     return resposta.status(201).json({
@@ -266,7 +244,6 @@ const demonstracaoIniciarSessao = async (pedido, resposta) => {
 };
 
 exports.registar = registar;
-exports.enviarCodigoRegisto = enviarCodigoRegisto;
 exports.iniciarSessao = iniciarSessao;
 exports.obterUtilizadorAtual = obterMe;
 exports.demonstracaoIniciarSessao = demonstracaoIniciarSessao;

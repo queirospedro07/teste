@@ -1,4 +1,4 @@
-From f61930680bed8b4962a16d69b497c2a55f2fc6ac Mon Sep 17 00:00:00 2001
+From b7c054ae989f5a2d4f941648a945b7dfca4ee524 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Tiago=20Martins=20=28Simula=C3=A7=C3=A3o=29?=
  <tiago.martins@example.invalid>
 Date: Mon, 16 Nov 2026 16:40:00 +0000
@@ -9,6 +9,8 @@ Content-Type: text/plain; charset=UTF-8
 Content-Transfer-Encoding: 8bit
 
 Persistir tentativas de questionário, submissões de projeto e notas por aula. A avaliação pode envolver classificação automática e revisão do formador. As notas são pessoais.
+
+Cria o modelo relacional de questionários e respostas, com linhas para perguntas, opções, palavras-chave e escolhas. Inclui entregas de projetos por link e notas privadas.
 
 Cria o modelo relacional de questionários e respostas, com linhas para perguntas, opções, palavras-chave e escolhas. Inclui entregas de projetos por link e notas privadas.
 

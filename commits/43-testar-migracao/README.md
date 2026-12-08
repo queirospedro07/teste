@@ -7,7 +7,7 @@
 
 ## O que muda
 
-O teste cria uma base no modelo 008, insere dados, migra duas vezes e verifica tipos, materiais, relações, respostas, progresso e certificados. Exercita também as regras para mover aulas, módulos e inscrições e testa o registo com códigos válidos, inválidos e expirados.
+O teste cria uma base no modelo 008, insere dados, migra duas vezes e verifica tipos, materiais, relações, respostas, progresso e certificados. Exercita também as regras para mover aulas, módulos e inscrições.
 
 ## Como confirmar
 

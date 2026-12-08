@@ -1,6 +1,6 @@
 # 44 · Documentar o modelo e o dicionário de dados
 
-[Índice da evolução](../README.md) · [Etapa anterior](../43-testar-migracao/README.md)
+[Índice da evolução](../README.md) · [Etapa anterior](../43-testar-migracao/README.md) · [Etapa seguinte](../45-consolidar-migracoes/README.md)
 
 **Perfil de demonstração** · Tiago Martins  
 **Ficheiros prontos** · [Abrir ficheiros/](ficheiros/) · 3 ficheiros · [Patch Git opcional](alteracoes.patch)

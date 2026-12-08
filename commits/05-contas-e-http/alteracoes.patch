@@ -1,39 +1,36 @@
-From 0cdba61594d7353d717368d41cccd18ce5f53240 Mon Sep 17 00:00:00 2001
+From 23282b2acb24d528044665d1b74f347f7d939d98 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?Mariana=20Rocha=20=28Simula=C3=A7=C3=A3o=29?=
  <mariana.rocha@example.invalid>
 Date: Tue, 10 Nov 2026 10:15:00 +0000
-Subject: [PATCH] =?UTF-8?q?Implementar=20contas,=20sess=C3=B5es=20e=20conf?=
- =?UTF-8?q?irma=C3=A7=C3=A3o=20de=20email?=
+Subject: [PATCH] =?UTF-8?q?Implementar=20contas,=20sess=C3=B5es=20e=20prot?=
+ =?UTF-8?q?e=C3=A7=C3=B5es=20HTTP?=
 MIME-Version: 1.0
 Content-Type: text/plain; charset=UTF-8
 Content-Transfer-Encoding: 8bit
 
-Acrescenta a API de contas e sessões e o envio do código de confirmação por SMTP. O código tem validade de 15 minutos e é consumido quando a conta é criada.
+Acrescenta a API de registo, início de sessão e consulta da conta autenticada.
 ---
- backend/.env.example                          |   8 +-
- backend/src/config/email.js                   |  68 +++++
+ backend/.env.example                          |   2 +-
+ backend/src/config/email.js                   |  58 ++++
  backend/src/config/production.js              |  72 +++++
  backend/src/config/sessionSecret.js           |  33 +++
  backend/src/config/storage.js                 |   9 +
- .../controllers/authentication.controller.js  | 272 ++++++++++++++++++
- .../migrations/001_05_confirmacao-email.sql   |  20 ++
+ .../controllers/authentication.controller.js  | 249 ++++++++++++++++++
  backend/src/middleware/asyncHandler.js        |   4 +
- backend/src/middleware/authentication.js      | 182 ++++++++++++
- backend/src/middleware/security.js            | 171 +++++++++++
- backend/src/models/authentication.js          |  44 +++
- backend/src/models/user.js                    | 135 +++++++++
- backend/src/routes/authentication.routes.js   |  94 ++++++
+ backend/src/middleware/authentication.js      | 182 +++++++++++++
+ backend/src/middleware/security.js            | 171 ++++++++++++
+ backend/src/models/authentication.js          |  44 ++++
+ backend/src/models/user.js                    | 135 ++++++++++
+ backend/src/routes/authentication.routes.js   |  89 +++++++
  backend/src/services/defaultAvatar.js         |   8 +
- backend/src/services/emailVerification.js     |  57 ++++
  backend/src/services/userRoles.js             |  81 ++++++
  backend/src/validation/password.js            |  12 +
- 17 files changed, 1269 insertions(+), 1 deletion(-)
+ 15 files changed, 1148 insertions(+), 1 deletion(-)
  create mode 100644 backend/src/config/email.js
  create mode 100644 backend/src/config/production.js
  create mode 100644 backend/src/config/sessionSecret.js
  create mode 100644 backend/src/config/storage.js
  create mode 100644 backend/src/controllers/authentication.controller.js
- create mode 100644 backend/src/database/migrations/001_05_confirmacao-email.sql
  create mode 100644 backend/src/middleware/asyncHandler.js
  create mode 100644 backend/src/middleware/authentication.js
  create mode 100644 backend/src/middleware/security.js
@@ -41,32 +38,25 @@ Acrescenta a API de contas e sessões e o envio do código de confirmação por 
  create mode 100644 backend/src/models/user.js
  create mode 100644 backend/src/routes/authentication.routes.js
  create mode 100644 backend/src/services/defaultAvatar.js
- create mode 100644 backend/src/services/emailVerification.js
  create mode 100644 backend/src/services/userRoles.js
  create mode 100644 backend/src/validation/password.js
 
 diff --git a/backend/.env.example b/backend/.env.example
-index a30d9d449846dc6691dcab64a0190423e564f21c..710c1ce2d8218da85950949a4d87f6755a18e528 100644
+index a30d9d449846dc6691dcab64a0190423e564f21c..53de6d38cdabfd2794be27e065f149eb73ddf9c5 100644
 --- a/backend/.env.example
 +++ b/backend/.env.example
-@@ -9,4 +9,10 @@ FRONTEND_URL=https://O-TEU-SITE.vercel.app
+@@ -9,4 +9,4 @@ FRONTEND_URL=https://O-TEU-SITE.vercel.app
  TRUST_PROXY_HOPS=1
  LOCAL_POSTGRES_DOCKER=false
  ENABLE_DEMO_LOGIN=false
 -ENABLE_PAYMENT_SIMULATION=false
 +ENABLE_PAYMENT_SIMULATION=false
-+SMTP_HOST=
-+SMTP_PORT=587
-+SMTP_SECURE=false
-+SMTP_USER=
-+SMTP_PASS=
-+SMTP_FROM=
 diff --git a/backend/src/config/email.js b/backend/src/config/email.js
 new file mode 100644
-index 0000000000000000000000000000000000000000..a64bcdc9f6b5ec71f83a8aae8c9daeb860376fb1
+index 0000000000000000000000000000000000000000..bb9d77faf5122c27649502f4c8992bd1fa21d057
 --- /dev/null
 +++ b/backend/src/config/email.js
-@@ -0,0 +1,68 @@
+@@ -0,0 +1,58 @@
 +const nodemailer = require('nodemailer');
 +
 +function temEmailTransporte() {
@@ -123,16 +113,6 @@ index 0000000000000000000000000000000000000000..a64bcdc9f6b5ec71f83a8aae8c9daeb8
 +}
 +
 +exports.temEmailTransporte = temEmailTransporte;
-+exports.enviarCodigoRegisto = async (email, codigo) => {
-+  if (!temEmailTransporte()) throw new Error('SMTP por configurar.');
-+  const entrega = await criarEmailTransporte().sendMail({
-+    from: process.env.SMTP_FROM || process.env.SMTP_USER,
-+    to: email,
-+    subject: 'Confirma o teu email no NEXO',
-+    text: `O teu código de confirmação é ${codigo}. É válido durante 15 minutos.\n\nSe não pediste para criar uma conta no NEXO, ignora este email.`,
-+  });
-+  if (!entrega.accepted?.length) throw new Error('O servidor de email recusou o destinatário.');
-+};
 +exports.verificarEmailTransporte = verificarEmailTransporte;
 +exports.enviarPalavraPasseReporEmail = enviarPalavraPasseReporEmail;
 diff --git a/backend/src/config/production.js b/backend/src/config/production.js
@@ -269,16 +249,15 @@ index 0000000000000000000000000000000000000000..f1bc2fa99a9577eb10c2ba2ccf10c9d6
 +exports.obterDadosDiretorio = obterDadosDiretorio;
 diff --git a/backend/src/controllers/authentication.controller.js b/backend/src/controllers/authentication.controller.js
 new file mode 100644
-index 0000000000000000000000000000000000000000..f36f4954e18e2893315690ea0875738a513ac772
+index 0000000000000000000000000000000000000000..506dca66f63aeb8003d450e431d65ad6756392fa
 --- /dev/null
 +++ b/backend/src/controllers/authentication.controller.js
-@@ -0,0 +1,272 @@
+@@ -0,0 +1,249 @@
 +const Autenticacao = require('../models/authentication.js');
 +const { obterPerfilSocialLigacoes } = require('../models/profileSocialLinks.js');
 +const { validationResult: validationResultado } = require('express-validator');
 +const Utilizador = require('../models/user.js');
 +const { assinarJwtToken } = require('../middleware/authentication.js');
-+const { pedirCodigo, confirmarCodigo } = require('../services/emailVerification.js');
 +const gerarToken = (utilizador) => assinarJwtToken(utilizador);
 +const conflitosRegisto = {
 +  email: 'Este e-mail já está registado.',
@@ -289,23 +268,6 @@ index 0000000000000000000000000000000000000000..f36f4954e18e2893315690ea0875738a
 +  const mensagem = conflitosRegisto[campo];
 +  return resposta.status(409).json({ field: campo, message: mensagem, error: mensagem });
 +}
-+
-+const enviarCodigoRegisto = async (pedido, resposta) => {
-+  const erros = validationResultado(pedido);
-+  if (!erros.isEmpty()) return resposta.status(400).json({ message: 'Introduz um endereço de email válido.' });
-+
-+  const { email } = pedido.body;
-+  if (await Utilizador.procurarPorEmail(email)) return registoDuplicado(resposta, 'email');
-+  try {
-+    const confirmacaoId = await pedirCodigo(email);
-+    if (!confirmacaoId)
-+      return resposta.status(429).json({ message: 'Espera um minuto antes de pedir outro código.' });
-+    return resposta.status(201).json({ confirmacaoId });
-+  } catch (erro) {
-+    console.error('Envio de código de registo:', erro.code || erro.name);
-+    return resposta.status(503).json({ message: 'Não foi possível enviar o código. Confirma o endereço e tenta novamente.' });
-+  }
-+};
 +
 +const registar = async (pedido, resposta) => {
 +  const erros = validationResultado(pedido);
@@ -319,25 +281,21 @@ index 0000000000000000000000000000000000000000..f36f4954e18e2893315690ea0875738a
 +  }
 +
 +  try {
-+    const { name: nome, username: nomeUtilizador, email, password: palavraPasse, confirmacaoId, codigo } = pedido.body;
++    const { name: nome, username: nomeUtilizador, email, password: palavraPasse } = pedido.body;
 +    const existenteEmail = await Utilizador.procurarPorEmail(email);
 +    if (existenteEmail) return registoDuplicado(resposta, 'email');
 +
 +    const existenteUtilizador = await Utilizador.procurarPorNomeUtilizador(nomeUtilizador);
 +    if (existenteUtilizador) return registoDuplicado(resposta, 'username');
 +
-+    const novoUtilizador = await confirmarCodigo(email, confirmacaoId, codigo, () => Utilizador.criar({
++    const novoUtilizador = await Utilizador.criar({
 +      name: nome,
 +      username: nomeUtilizador,
 +      email,
 +      password: palavraPasse,
 +      role: 'STUDENT',
 +      termosAceites: true,
-+    }));
-+    if (!novoUtilizador) {
-+      const message = 'Código inválido, expirado ou sem tentativas disponíveis. Pede outro código se necessário.';
-+      return resposta.status(400).json({ field: 'codigo', message });
-+    }
++    });
 +    const token = gerarToken(novoUtilizador);
 +
 +    return resposta.status(201).json({
@@ -541,36 +499,9 @@ index 0000000000000000000000000000000000000000..f36f4954e18e2893315690ea0875738a
 +};
 +
 +exports.registar = registar;
-+exports.enviarCodigoRegisto = enviarCodigoRegisto;
 +exports.iniciarSessao = iniciarSessao;
 +exports.obterUtilizadorAtual = obterMe;
 +exports.demonstracaoIniciarSessao = demonstracaoIniciarSessao;
-diff --git a/backend/src/database/migrations/001_05_confirmacao-email.sql b/backend/src/database/migrations/001_05_confirmacao-email.sql
-new file mode 100644
-index 0000000000000000000000000000000000000000..ad60d5aa53aa0660ee7efe83b277955794381a59
---- /dev/null
-+++ b/backend/src/database/migrations/001_05_confirmacao-email.sql
-@@ -0,0 +1,20 @@
-+CREATE TABLE confirmacoes_email (
-+  email text CONSTRAINT confirmacoes_email_email_not_null NOT NULL,
-+  id uuid CONSTRAINT confirmacoes_email_id_not_null NOT NULL,
-+  codigo_resumo bytea CONSTRAINT confirmacoes_email_codigo_resumo_not_null NOT NULL,
-+  enviado_em timestamp with time zone CONSTRAINT confirmacoes_email_enviado_em_not_null NOT NULL,
-+  expira_em timestamp with time zone CONSTRAINT confirmacoes_email_expira_em_not_null NOT NULL,
-+  tentativas smallint DEFAULT 0 CONSTRAINT confirmacoes_email_tentativas_not_null NOT NULL
-+);
-+
-+ALTER TABLE confirmacoes_email ADD CONSTRAINT confirmacoes_email_check CHECK ((expira_em > enviado_em));
-+
-+ALTER TABLE confirmacoes_email ADD CONSTRAINT confirmacoes_email_codigo_resumo_check CHECK ((octet_length(codigo_resumo) = 32));
-+
-+ALTER TABLE confirmacoes_email ADD CONSTRAINT confirmacoes_email_id_key UNIQUE (id);
-+
-+ALTER TABLE confirmacoes_email ADD CONSTRAINT confirmacoes_email_pkey PRIMARY KEY (email);
-+
-+ALTER TABLE confirmacoes_email ADD CONSTRAINT confirmacoes_email_tentativas_check CHECK (((tentativas >= 0) AND (tentativas <= 5)));
-+
-+CREATE INDEX confirmacoes_email_expiracao_idx ON confirmacoes_email USING btree (expira_em);
 diff --git a/backend/src/middleware/asyncHandler.js b/backend/src/middleware/asyncHandler.js
 new file mode 100644
 index 0000000000000000000000000000000000000000..4bd5fe8b29980b77a9013a4a44bc4efc43d8221b
@@ -1139,10 +1070,10 @@ index 0000000000000000000000000000000000000000..6ec7efc3cbc714a71f07708c8726f386
 +module.exports = Utilizador;
 diff --git a/backend/src/routes/authentication.routes.js b/backend/src/routes/authentication.routes.js
 new file mode 100644
-index 0000000000000000000000000000000000000000..b940370ae60e8f3928124deacd5b757c3a33d3ea
+index 0000000000000000000000000000000000000000..c2cde6666ff98e957f1df304036665e722a8de22
 --- /dev/null
 +++ b/backend/src/routes/authentication.routes.js
-@@ -0,0 +1,94 @@
+@@ -0,0 +1,89 @@
 +const { assincronoTratador } = require('../middleware/asyncHandler.js');
 +const { isSeguroImagem } = require('../validation/content.js');
 +const { erroPalavraPasse } = require('../validation/password.js');
@@ -1150,7 +1081,6 @@ index 0000000000000000000000000000000000000000..b940370ae60e8f3928124deacd5b757c
 +const { body } = require('express-validator');
 +const {
 +  registar: registar,
-+  enviarCodigoRegisto,
 +  iniciarSessao: iniciarSessao,
 +  obterUtilizadorAtual: obterMe,
 +  demonstracaoIniciarSessao,
@@ -1179,8 +1109,6 @@ index 0000000000000000000000000000000000000000..b940370ae60e8f3928124deacd5b757c
 +    .matches(/^[a-zA-Z0-9_]{3,30}$/)
 +    .withMessage('Nome de utilizador deve ter 3–30 caracteres (letras, números ou _)'),
 +  body('email').isEmail().withMessage('Endereço de email inválido').normalizeEmail(),
-+  body('confirmacaoId').isUUID(4).withMessage('Pede um código de confirmação.'),
-+  body('codigo').isString().bail().matches(/^\d{8}$/).withMessage('Introduz o código de oito algarismos enviado por email.'),
 +  body('password').custom((valor) => {
 +    const erro = erroPalavraPasse(valor);
 +    if (erro) throw new Error(erro);
@@ -1222,8 +1150,6 @@ index 0000000000000000000000000000000000000000..b940370ae60e8f3928124deacd5b757c
 +    .withMessage('Palavra-passe inválida.'),
 +];
 +
-+router.post(['/registar/codigo', '/register/code'],
-+  body('email').isEmail().normalizeEmail(), assincronoTratador(enviarCodigoRegisto));
 +router.post(['/registar', '/register'], registarValidation, assincronoTratador(registar));
 +router.post(['/entrar', '/login'], iniciarSessaoValidation, assincronoTratador(iniciarSessao));
 +router.get(['/eu', '/me'], proteger, assincronoTratador(obterMe));
@@ -1251,69 +1177,6 @@ index 0000000000000000000000000000000000000000..aac9c3aecc5f9d5cfbef03edde2a7995
 +}
 +
 +module.exports = { sortearAvatarInicial };
-diff --git a/backend/src/services/emailVerification.js b/backend/src/services/emailVerification.js
-new file mode 100644
-index 0000000000000000000000000000000000000000..543f42a65586bfe24444bde33c93447cedf9d229
---- /dev/null
-+++ b/backend/src/services/emailVerification.js
-@@ -0,0 +1,57 @@
-+const { createHmac, randomInt, randomUUID, timingSafeEqual } = require('node:crypto');
-+const { consultarUm, executar, transacao } = require('../database/connection.js');
-+const { obterSegredoSessao } = require('../config/sessionSecret.js');
-+const { enviarCodigoRegisto } = require('../config/email.js');
-+
-+function resumirCodigo(id, codigo) {
-+  return createHmac('sha256', obterSegredoSessao())
-+    .update(`nexo:registo:${id}:${codigo}`)
-+    .digest();
-+}
-+
-+async function pedirCodigo(email) {
-+  const id = randomUUID();
-+  const codigo = String(randomInt(100_000_000)).padStart(8, '0');
-+  await executar('DELETE FROM confirmacoes_email WHERE expira_em <= now()');
-+  const pedido = await consultarUm(
-+    `INSERT INTO confirmacoes_email (email, id, codigo_resumo, enviado_em, expira_em)
-+     VALUES ($1, $2, $3, now(), now() + interval '15 minutes')
-+     ON CONFLICT (email) DO UPDATE SET
-+       id = excluded.id, codigo_resumo = excluded.codigo_resumo,
-+       enviado_em = excluded.enviado_em, expira_em = excluded.expira_em, tentativas = 0
-+     WHERE confirmacoes_email.enviado_em <= now() - interval '1 minute'
-+     RETURNING id`,
-+    [email, id, resumirCodigo(id, codigo)],
-+  );
-+  if (!pedido) return null;
-+
-+  try {
-+    await enviarCodigoRegisto(email, codigo);
-+  } catch (erro) {
-+    await executar('DELETE FROM confirmacoes_email WHERE id = $1', [id]);
-+    throw erro;
-+  }
-+  return id;
-+}
-+
-+async function confirmarCodigo(email, id, codigo, criarConta) {
-+  return transacao(async () => {
-+    const pedido = await consultarUm(
-+      `SELECT codigo_resumo FROM confirmacoes_email
-+       WHERE email = $1 AND id = $2 AND expira_em > now() AND tentativas < 5
-+       FOR UPDATE`,
-+      [email, id],
-+    );
-+    if (!pedido) return null;
-+    if (!timingSafeEqual(pedido.codigo_resumo, resumirCodigo(id, codigo))) {
-+      await executar('UPDATE confirmacoes_email SET tentativas = tentativas + 1 WHERE id = $1', [id]);
-+      return null;
-+    }
-+
-+    const conta = await criarConta();
-+    await executar('DELETE FROM confirmacoes_email WHERE id = $1', [id]);
-+    return conta;
-+  });
-+}
-+
-+module.exports = { pedirCodigo, confirmarCodigo };
 diff --git a/backend/src/services/userRoles.js b/backend/src/services/userRoles.js
 new file mode 100644
 index 0000000000000000000000000000000000000000..e157f67e149d40279b7772e94abfd707d3a176b8

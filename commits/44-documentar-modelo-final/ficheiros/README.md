@@ -9,7 +9,6 @@ O histórico Git desta edição é uma simulação de colaboração. Os nomes, a
 - **Aulas**. «Concluir e continuar» guarda o progresso e abre a próxima aula quando ela fica disponível. Nas aulas de leitura sem lista de passos, basta usar o botão de conclusão.
 - **Projetos**. A entrega aceita um link para um documento Word, PDF, pasta partilhada, site ou repositório. O formador precisa de permissão para abrir a ligação.
 - **Questionários**. A área «Questionários disponíveis» permite percorrer o formulário até «Submeter respostas», com rato, teclado ou toque.
-- **Registo**. Uma conta nova só é criada depois de o utilizador introduzir o código que recebeu por email.
 - **Publicação**. A interface foi compilada e testada no navegador com uma base PostgreSQL temporária. Para publicar, configura os endereços reais da interface e da API e liga o Render à base de produção.
 
 ## Estrutura
@@ -51,8 +50,6 @@ Preencher as variáveis solicitadas:
 | `JWT_SECRET`                                                                   | Gerado automaticamente pelo Blueprint; num serviço manual, gerar um segredo aleatório com pelo menos 32 caracteres |
 
 As restantes variáveis estão em `render.yaml` e `backend/.env.example`. Num serviço manual, configurar também essas variáveis. Não definir `PORT`: o Render fornece a porta. A API escuta em `0.0.0.0` e aplica as migrações no arranque. Usa uma base de produção sem contas de demonstração. A API verifica essa condição antes de aceitar pedidos.
-
-Para abrir o registo a utilizadores, configura `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS` e `SMTP_FROM` com os dados do teu fornecedor de email. Usa um remetente autorizado pelo fornecedor. Em desenvolvimento, configura as mesmas variáveis no `backend/.env`. O código expira ao fim de 15 minutos. Uma falha de envio impede a criação da conta e permite tentar de novo.
 
 Em produção, a API não arranca sem um `JWT_SECRET` aleatório com pelo menos 32 caracteres e uma origem HTTPS válida em `CLIENT_URL` ou `FRONTEND_URL`. As origens CORS são comparadas exatamente; para previews da Vercel, configurar no Render o endereço específico que se pretende autorizar.
 

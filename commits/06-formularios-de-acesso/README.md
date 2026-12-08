@@ -1,4 +1,4 @@
-# 06 · Criar formulários de entrada e confirmação de email
+# 06 · Criar os formulários de entrada e registo
 
 [Índice da evolução](../README.md) · [Etapa anterior](../05-contas-e-http/README.md) · [Etapa seguinte](../07-recuperacao-em-preparacao/README.md)
 
@@ -8,11 +8,11 @@
 
 ## O que muda
 
-Adiciona os ecrãs de entrada e registo. O formulário pede o código por email e usa-o para concluir a criação da conta.
+Adiciona os ecrãs de entrada e de criação de conta, com validação dos formulários.
 
 ## Como confirmar
 
-Quando tiveres o arranque integrado da [etapa 32](../32-arranque-no-windows/README.md), testa o registo com um endereço a que tenhas acesso e entra com a conta confirmada.
+Depois do arranque integrado da [etapa 32](../32-arranque-no-windows/README.md), cria uma conta e confirma que o registo abre o painel.
 
 ## Origem dos ficheiros e comandos
 
@@ -24,7 +24,7 @@ Copia o conteúdo de [ficheiros/](ficheiros/) para a raiz do teu repositório, m
 
 ~~~powershell
 git add -A
-git commit -m "Criar formulários de entrada e confirmação de email"
+git commit -m "Criar os formulários de entrada e registo"
 ~~~
 
 ## Ficheiros do commit

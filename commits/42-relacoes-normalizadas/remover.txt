@@ -1,6 +1,5 @@
 backend/src/database/migrations/001_02_contas-e-perfis.sql
 backend/src/database/migrations/001_04_ligacoes-de-perfil.sql
-backend/src/database/migrations/001_05_confirmacao-email.sql
 backend/src/database/migrations/001_08_cursos-e-inscricoes.sql
 backend/src/database/migrations/001_10_notificacoes.sql
 backend/src/database/migrations/001_11_avaliacoes-de-curso.sql

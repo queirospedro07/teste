@@ -11,7 +11,7 @@ Acrescenta regras que mantêm as aulas e o progresso no curso correto. Regista n
 
 ## Como confirmar
 
-Na base usada desde o início, aplica a etapa e confirma que as dezoito migrações oficiais estão registadas em `nexo_migrations`.
+Na base usada desde o início, aplica a etapa e confirma que as dezanove migrações oficiais estão registadas em `nexo_migrations`.
 
 ## Origem dos ficheiros e comandos
 

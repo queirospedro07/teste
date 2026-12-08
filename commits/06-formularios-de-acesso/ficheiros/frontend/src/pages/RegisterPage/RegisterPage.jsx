@@ -4,7 +4,6 @@ import { EstruturaAcesso } from '../../components/PublicPages/PublicPages';
 import { CampoAcesso, mostrarErrosAcesso } from '../../components/PublicPages/CamposAcesso';
 import { SEO } from '../../components/SEO';
 import { useAutenticacao } from '../../contexts/AuthContext';
-import { api } from '../../services/api';
 
 const emDesenvolvimentoLocal = import.meta.env.DEV &&
   ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname);
@@ -39,7 +38,6 @@ export function PaginaRegisto() {
   const [falha, definirFalha] = useState('');
   const [aEnviar, definirEnvio] = useState(false);
   const [palavraPasseAtual, definirPalavraPasseAtual] = useState('');
-  const [confirmacaoId, definirConfirmacaoId] = useState('');
   const envioEmCurso = useRef(false);
   const navigate = useNavigate();
 
@@ -87,21 +85,11 @@ export function PaginaRegisto() {
     envioEmCurso.current = true;
     definirEnvio(true);
     try {
-      if (!confirmacaoId) {
-        const { data } = await api.post('/autenticacao/registar/codigo', { email: dados.email });
-        definirConfirmacaoId(data.confirmacaoId);
-        return;
-      }
-
-      const codigo = campos.get('codigo')?.trim() || '';
-      if (mostrarErrosAcesso(formulario, /^\d{8}$/.test(codigo) ? {} : {
-        codigo: 'Introduz os oito algarismos do email.',
-      }, definirErros)) return;
-      await registar({ ...dados, codigo, confirmacaoId });
+      await registar(dados);
       navigate('/painel');
     } catch (erro) {
       if (!mostrarErrosAcesso(formulario, erro.campos || {}, definirErros)) {
-        if (erro.status && (erro.status < 500 || erro.status === 503)) definirFalha(erro.message);
+        if (erro.status && erro.status < 500) definirFalha(erro.message);
         else if (emDesenvolvimentoLocal) definirFalha('A API do NEXO não respondeu. Abre o start.bat e usa o endereço indicado na janela.');
         else definirFalha('Não foi possível criar a conta. Tenta novamente.');
       }
@@ -117,14 +105,14 @@ export function PaginaRegisto() {
       <EstruturaAcesso titulo="Criar conta">
         {falha && <p className="public-auth__error" role="alert">{falha}</p>}
         <form className="public-auth__form" onSubmit={submeter} onChange={limparCampo} noValidate aria-busy={aEnviar}>
-          {emDesenvolvimentoLocal && !confirmacaoId && (
+          {emDesenvolvimentoLocal && (
             <button type="button" className="public-auth__test-fill" disabled={aEnviar} onClick={preencherDadosDeTeste}>
               Preencher dados de teste
             </button>
           )}
           <CampoAcesso id="register-name" name="name" label="Nome completo" autoComplete="name" erro={erros.name} />
           <CampoAcesso id="register-username" name="username" label="Nome de utilizador" autoComplete="username" autoCapitalize="none" spellCheck={false} erro={erros.username} />
-          <CampoAcesso id="register-email" name="email" label="E-mail" type="email" autoComplete="email" readOnly={Boolean(confirmacaoId)} erro={erros.email} />
+          <CampoAcesso id="register-email" name="email" label="E-mail" type="email" autoComplete="email" erro={erros.email} />
           <div className="public-auth__columns">
             <CampoAcesso id="register-password" name="password" label="Palavra-passe" type="password" autoComplete="new-password" erro={erros.password} aria-describedby="register-password-rules" />
             <CampoAcesso id="register-confirmPassword" name="confirmPassword" label="Confirmar palavra-passe" type="password" autoComplete="new-password" textoVisibilidade="confirmação da palavra-passe" erro={erros.confirmPassword} />
@@ -146,19 +134,7 @@ export function PaginaRegisto() {
             </div>
             {erros.termosAceites && <p className="public-auth__field-error" id="accept-terms-message">{erros.termosAceites}</p>}
           </div>
-          {confirmacaoId && <>
-            <p role="status">Enviámos um código para o teu email. Tens 15 minutos para o introduzir.</p>
-            <CampoAcesso id="register-code" name="codigo" label="Código de confirmação" inputMode="numeric"
-              autoComplete="one-time-code" maxLength={8} erro={erros.codigo} />
-            <button type="button" disabled={aEnviar} className="public-auth__submit" onClick={() => {
-              definirConfirmacaoId('');
-              definirErros({});
-              definirFalha('');
-            }}>Alterar o email ou pedir outro código</button>
-          </>}
-          <button type="submit" disabled={aEnviar} className="public-auth__submit">
-            {aEnviar ? 'A processar…' : confirmacaoId ? 'Confirmar email e criar conta' : 'Enviar código de confirmação'}
-          </button>
+          <button type="submit" disabled={aEnviar} className="public-auth__submit">{aEnviar ? 'A criar conta…' : 'Criar conta'}</button>
         </form>
         <p className="public-auth__alternate">Já tens conta? <Link to="/entrar">Iniciar sessão</Link></p>
       </EstruturaAcesso>

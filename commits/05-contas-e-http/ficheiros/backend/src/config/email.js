@@ -54,15 +54,5 @@ async function enviarPalavraPasseReporEmail({ to, name: nome, resetUrl: reporUrl
 }
 
 exports.temEmailTransporte = temEmailTransporte;
-exports.enviarCodigoRegisto = async (email, codigo) => {
-  if (!temEmailTransporte()) throw new Error('SMTP por configurar.');
-  const entrega = await criarEmailTransporte().sendMail({
-    from: process.env.SMTP_FROM || process.env.SMTP_USER,
-    to: email,
-    subject: 'Confirma o teu email no NEXO',
-    text: `O teu código de confirmação é ${codigo}. É válido durante 15 minutos.\n\nSe não pediste para criar uma conta no NEXO, ignora este email.`,
-  });
-  if (!entrega.accepted?.length) throw new Error('O servidor de email recusou o destinatário.');
-};
 exports.verificarEmailTransporte = verificarEmailTransporte;
 exports.enviarPalavraPasseReporEmail = enviarPalavraPasseReporEmail;
